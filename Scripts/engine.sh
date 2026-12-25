@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Prueft den Linux-Buildserver, holt den UE5-Quellcode und baut die Engine.
+# Aufruf: Scripts/engine.sh check|fetch|build|verify
+set -euo pipefail
+
+# Engine-Version des Projekts. Nur bewusst und fuer alle gemeinsam aendern.
+UE_TAG="${UE_TAG:-5.8.4-release}"
+UE_DIR="${UE_DIR:-$HOME/UnrealEngine}"
+UE_REPO="${UE_REPO:-git@github.com:EpicGames/UnrealEngine.git}"
+
+MIN_DISK_GB=200; GOOD_DISK_GB=300
+MIN_RAM_GB=15;   GOOD_RAM_GB=31   # 16/32-GB-Maschinen melden etwas weniger
+
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}"
+
+FAILED=0
+ok()   { echo "[ OK ]   $*"; }
+warn() { echo "[WARN]   $*"; }
+bad()  { echo "[FEHLER] $*"; FAILED=1; }
+die()  { echo "[FEHLER] $*" >&2; exit 1; }
+
+no_root() {
+  [ "$(id -u)" -ne 0 ] || die "Nicht als root ausfuehren: Unreal verweigert den Start als root."
+}
+
+# level IST MINDESTWERT EMPFOHLEN TEXT
+level() {
+  if   [ "$1" -lt "$2" ]; then bad  "$4: $1 GB (mindestens $2 GB)"
+  elif [ "$1" -lt "$3" ]; then warn "$4: $1 GB (empfohlen ab $3 GB)"
+  else ok "$4: $1 GB"; fi
+}
+
+cmd_check() {
+  local cmd parent disk ram swap out
+  if [ "$(id -u)" -eq 0 ]; then bad "Als root gestartet, bitte normalen Benutzer verwenden"; fi
+
+  if [ "$(uname -m)" = x86_64 ]; then ok "Architektur: x86_64"
+  else bad "Architektur: $(uname -m) (x86_64 noetig)"; fi
+  ok "System: $(. /etc/os-release && echo "$PRETTY_NAME"), $(nproc) CPU-Threads"
+
+  parent="$UE_DIR"
+  while [ ! -d "$parent" ]; do parent="$(dirname "$parent")"; done
+  disk="$(df -BG --output=avail "$parent" | tail -1 | tr -dc 0-9)"
+  if [ -d "$UE_DIR/.git" ]; then ok "Frei bei $UE_DIR: $disk GB (Quellcode schon vorhanden)"
+  else level "$disk" "$MIN_DISK_GB" "$GOOD_DISK_GB" "Frei fuer $UE_DIR"; fi
+
+  ram="$(awk '/^MemTotal/{print int($2/1048576)}' /proc/meminfo)"
+  swap="$(awk '/^SwapTotal/{print int($2/1048576)}' /proc/meminfo)"
+  level "$ram" "$MIN_RAM_GB" "$GOOD_RAM_GB" "Arbeitsspeicher"
+  if [ "$ram" -lt "$GOOD_RAM_GB" ] && [ "$swap" -lt 16 ]; then
+    warn "Swap: $swap GB (bei wenig RAM mindestens 16 GB einrichten)"
+  fi
+
+  for cmd in git curl python3 xz unzip ssh; do
+    if command -v "$cmd" >/dev/null; then ok "Programm: $cmd"
+    else bad "Programm fehlt: $cmd"; fi
+  done
+
+  if command -v git >/dev/null; then
+    if out="$(git ls-remote --tags "$UE_REPO" "refs/tags/$UE_TAG" 2>&1)"; then
+      if grep -q "refs/tags/$UE_TAG" <<<"$out"; then ok "Epic-Repo erreichbar, Tag $UE_TAG vorhanden"
+      else bad "Epic-Repo erreichbar, aber Tag $UE_TAG fehlt"; fi
+    else
+      bad "Kein Zugriff auf $UE_REPO"
+      sed 's/^/           /' <<<"$out"
+    fi
+  fi
+
+  [ "$FAILED" -eq 0 ] || die "Pruefung nicht bestanden, siehe oben."
+  echo "Pruefung bestanden."
+}
+
+cmd_fetch() {
+  no_root
+  if [ -d "$UE_DIR/.git" ]; then
+    # HEAD muss genau der Projekt-Tag sein, sonst nichts anfassen.
+    [ "$(git -C "$UE_DIR" describe --tags --exact-match 2>/dev/null)" = "$UE_TAG" ] ||
+      die "$UE_DIR enthaelt nicht $UE_TAG. Bitte pruefen oder UE_DIR anders setzen."
+    echo "Quellcode $UE_TAG ist schon da."
+  else
+    git clone --depth 1 --branch "$UE_TAG" "$UE_REPO" "$UE_DIR"
+  fi
+  cd "$UE_DIR"
+  ./Setup.sh
+  ./GenerateProjectFiles.sh
+  echo "Fertig. Weiter mit: Scripts/engine.sh build"
+}
+
+cmd_build() {
+  no_root
+  local build="$UE_DIR/Engine/Build/BatchFiles/Linux/Build.sh" target
+  [ -x "$build" ] || die "Engine fehlt in $UE_DIR. Zuerst: Scripts/engine.sh fetch"
+  for target in ShaderCompileWorker UnrealPak UnrealEditor; do
+    echo "=== $target ==="
+    "$build" "$target" Linux Development -WaitMutex
+  done
+  cmd_verify
+}
+
+cmd_verify() {
+  local bin="$UE_DIR/Engine/Binaries/Linux" f missing
+  for f in ShaderCompileWorker UnrealPak UnrealEditor UnrealEditor-Cmd; do
+    if [ ! -x "$bin/$f" ]; then bad "Fehlt: $bin/$f"; continue; fi
+    missing="$(ldd "$bin/$f" 2>/dev/null | grep 'not found' || true)"
+    if [ -n "$missing" ]; then bad "$f: Bibliotheken fehlen"; echo "$missing"
+    else ok "$f"; fi
+  done
+  [ "$FAILED" -eq 0 ] || die "Engine ist nicht vollstaendig."
+  echo "Engine $UE_TAG ist einsatzbereit: $UE_DIR"
+}
+
+case "${1:-}" in
+  check|fetch|build|verify) "cmd_$1" ;;
+  *) echo "Aufruf: $0 check|fetch|build|verify" >&2; exit 2 ;;
+esac
