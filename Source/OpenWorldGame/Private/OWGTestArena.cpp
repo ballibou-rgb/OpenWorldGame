@@ -14,6 +14,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
+#include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
 #include "OWGTerrainChunk.h"
 #include "UObject/ConstructorHelpers.h"
@@ -58,6 +59,14 @@ AOWGTestArena::AOWGTestArena()
 	Sun->SetupAttachment(RootComponent);
 	Sun->SetMobility(EComponentMobility::Movable);
 	Sun->bAtmosphereSunLight = true;
+
+	// Der Mond steht der Sonne gegenueber und faerbt auch den Nachthimmel leicht blau.
+	Moon = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Moon"));
+	Moon->SetupAttachment(RootComponent);
+	Moon->SetMobility(EComponentMobility::Movable);
+	Moon->SetLightColor(FLinearColor(0.55f, 0.68f, 1.f));
+	Moon->bAtmosphereSunLight = true;
+	Moon->AtmosphereSunLightIndex = 1;
 
 	USkyAtmosphereComponent* Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
 	Atmosphere->SetupAttachment(RootComponent);
@@ -215,14 +224,21 @@ void AOWGTestArena::Tick(float DeltaSeconds)
 	if (const AOWGGameState* State = GetWorld()->GetGameState<AOWGGameState>())
 	{
 		// 6 Uhr: Sonne am Horizont, 12 Uhr: im Zenit, nachts unter dem Boden
-		Sun->SetRelativeRotation(FRotator((6.f - State->GetHour()) * 15.f, 30.f, 0.f));
+		const float SunPitch = (6.f - State->GetHour()) * 15.f;
+		Sun->SetRelativeRotation(FRotator(SunPitch, 30.f, 0.f));
+		Moon->SetRelativeRotation(FRotator(-SunPitch, 210.f, 0.f));
 
 		// Wetter dort, wo der Spieler gerade ist
 		const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 		const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
 		const FOWGWeather Weather = State->GetWeather(Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector);
 		constexpr float ClearSun = 10.f;
-		Sun->SetIntensity(ClearSun * (1.f - 0.85f * Weather.Clouds) + Flash * 40.f);
+		// 1 = senkrecht oben, unter 0 = unter dem Horizont. Der Uebergang in der Daemmerung ist weich.
+		const float SunHeight = float(FMath::Sin(FMath::DegreesToRadians(-SunPitch)));
+		const float Day = FMath::Clamp(SunHeight * 8.f + 0.5f, 0.f, 1.f);
+		const float MoonLight = OWGSettings::Get(TEXT("MoonLight"));
+		Sun->SetIntensity(Day * (ClearSun * (1.f - 0.85f * Weather.Clouds) + Flash * 40.f));
+		Moon->SetIntensity((1.f - Day) * (MoonLight * (1.f - 0.6f * Weather.Clouds) + Flash * 40.f));
 		Fog->SetFogDensity(0.005f + 0.15f * FMath::Max3(Weather.Fog, Weather.Sand, Weather.Rain * 0.3f));
 	}
 }

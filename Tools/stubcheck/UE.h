@@ -97,7 +97,7 @@ struct UStaticMeshComponent:UPrimitiveComponent{ UStaticMesh* GetStaticMesh()con
 struct USphereComponent:UPrimitiveComponent{ void InitSphereRadius(float); };
 struct FProcMeshTangent{}; struct UProceduralMeshComponent:UPrimitiveComponent{ void CreateMeshSection(int32,const TArray<FVector>&,const TArray<int32>&,const TArray<FVector>&,const TArray<FVector2D>&,const TArray<FColor>&,const TArray<FProcMeshTangent>&,bool); void ClearMeshSection(int32); };
 struct UProjectileMovementComponent:UActorComponent{ FVector Velocity; float ProjectileGravityScale; bool bRotationFollowsVelocity; };
-struct UExponentialHeightFogComponent:USceneComponent{void SetFogDensity(float);}; struct UDirectionalLightComponent:USceneComponent{void SetIntensity(float);bool bAtmosphereSunLight;}; struct USkyAtmosphereComponent:USceneComponent{}; struct USkyLightComponent:USceneComponent{bool bRealTimeCapture;};
+struct UExponentialHeightFogComponent:USceneComponent{void SetFogDensity(float);}; struct UDirectionalLightComponent:USceneComponent{void SetIntensity(float);void SetLightColor(FLinearColor);int32 AtmosphereSunLightIndex;bool bAtmosphereSunLight;}; struct USkyAtmosphereComponent:USceneComponent{}; struct USkyLightComponent:USceneComponent{bool bRealTimeCapture;};
 struct UPointLightComponent:USceneComponent{void SetLightColor(FLinearColor);void SetAttenuationRadius(float);}; struct USpringArmComponent:USceneComponent{static const FName SocketName;float TargetArmLength;bool bUsePawnControlRotation;}; struct UCameraComponent:USceneComponent{};
 struct UInputComponent:UActorComponent{};
 struct FTimerHandle{}; struct FTimerDelegate{ template<class U,class...P,class...A> static FTimerDelegate CreateUObject(U*,void(U::*)(P...),A...); };

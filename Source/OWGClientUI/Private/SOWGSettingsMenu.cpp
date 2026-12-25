@@ -192,7 +192,7 @@ FReply SOWGSettingsMenu::ShowGraphics()
 		{
 			float Normalized = 0.f, Value = 100.f, Min = 0.f, Max = 0.f;
 			Graphics().GetResolutionScaleInformationEx(Normalized, Value, Min, Max);
-			return Value;
+			return Value > 0.f ? Value : 100.f; // 0 heisst bei Unreal: Vorgabe, also volle Aufloesung
 		},
 		[](float Value) { Graphics().SetResolutionScaleValueEx(Value); });
 	for (const FQualityOption& Option : QualityOptions)

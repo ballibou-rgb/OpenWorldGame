@@ -6,7 +6,7 @@
 Sekunde, lädt alle Spieldaten, legt den Spielstand an und lauscht auf UDP 7777 (`Welt bereit`). Noch offen: sauberes Beenden,
 Neustart mit vorhandenem Spielstand und die erste Verbindung eines Clients.
 25.12.: Ein Linux-Client (Debian, GTX 1070) hat sich verbunden, den Boden und die Rohstoffe geladen und die Welt betreten.
-Danach entstandener Code (Wetter, Feuer, Kampf, Begleiter, Graben, neue Menüs) wurde noch nie mit der Engine gebaut.
+Am selben Abend liefen auch Wetter, Feuer, Kampf, Begleiter, Graben und die neuen Menüs durch den echten Build. Server und Client starten,
 Der Linux-Client ist auf `datanet` ebenfalls gebaut und gepackt (alter Stand `fd137ad`). Auf dem Gentoo-Rechner startet er und zeigt das Menü, eine Verbindung zum Server kam noch nicht zustande. Auf dem Gentoo-Rechner fehlt noch die Engine.
 
 ## Phasen

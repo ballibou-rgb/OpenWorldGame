@@ -52,5 +52,8 @@ private:
 	TObjectPtr<UDirectionalLightComponent> Sun;
 
 	UPROPERTY()
+	TObjectPtr<UDirectionalLightComponent> Moon;
+
+	UPROPERTY()
 	TObjectPtr<UExponentialHeightFogComponent> Fog;
 };

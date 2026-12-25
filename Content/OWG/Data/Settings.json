@@ -108,5 +108,6 @@
 	{"Name": "SprintSpeedFactor", "Value": 1.45, "Info": "Rennen: So viel schneller als normales Gehen"},
 	{"Name": "StaminaSprinting", "Value": 9.0, "Info": "Rennen: Ausdauer pro Sekunde"},
 	{"Name": "SkillGainFactor", "Value": 1.0, "Info": "Fertigkeiten: Lerntempo für alle (2 = doppelt so schnell)"},
-	{"Name": "SkillLossPercent", "Value": 5.0, "Info": "Fertigkeiten: So viel Prozent verliert man beim Tod"}
+	{"Name": "SkillLossPercent", "Value": 5.0, "Info": "Fertigkeiten: So viel Prozent verliert man beim Tod"},
+	{"Name": "MoonLight", "Value": 0.6, "Info": "Nacht: Helligkeit des Mondes (Sonne = 10). Höher = hellere Nächte"}
 ]
