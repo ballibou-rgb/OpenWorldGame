@@ -88,6 +88,20 @@ namespace
 		{ TEXT("Kantenglättung"), &UGameUserSettings::GetAntiAliasingQuality, &UGameUserSettings::SetAntiAliasingQuality },
 		{ TEXT("Nachbearbeitung"), &UGameUserSettings::GetPostProcessingQuality, &UGameUserSettings::SetPostProcessingQuality },
 	};
+
+	/** Gesamtstufe, wenn alle Einzelwerte gleich sind, sonst -1. Unreal vergleicht dabei auch Werte, die hier niemand sieht. */
+	int32 GetOverallQuality()
+	{
+		const int32 First = (Graphics().*QualityOptions[0].Get)();
+		for (const FQualityOption& Option : QualityOptions)
+		{
+			if ((Graphics().*Option.Get)() != First)
+			{
+				return INDEX_NONE;
+			}
+		}
+		return First;
+	}
 }
 
 void SOWGSettingsMenu::Construct(const FArguments& InArgs)
@@ -180,10 +194,10 @@ FReply SOWGSettingsMenu::ShowGraphics()
 			Graphics().SetFrameRateLimit(float(Limits[Cycle(Index, Step, Count)]));
 		});
 	AddChoice(Box, TEXT("Grafikqualität gesamt"),
-		[] { return GetQualityName(Graphics().GetOverallScalabilityLevel()); },
+		[] { return GetQualityName(GetOverallQuality()); },
 		[](int32 Step)
 		{
-			const int32 Level = Graphics().GetOverallScalabilityLevel();
+			const int32 Level = GetOverallQuality();
 			// "Kino" ist fuer Filme gedacht und nur einzeln waehlbar.
 			Graphics().SetOverallScalabilityLevel(Level < 0 ? 2 : Cycle(FMath::Min(Level, 3), Step, 4));
 		});
