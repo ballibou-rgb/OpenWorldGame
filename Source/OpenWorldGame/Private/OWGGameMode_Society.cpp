@@ -29,6 +29,39 @@ namespace
 
 // ---------------------------------------------------------------- Aufgaben
 
+bool AOWGGameMode::IsForeignGoods(FName Item, FName Epoch) const
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Item);
+	if (!Row || !Row->Biomes.IsEmpty())
+	{
+		return false; // waechst oder liegt in der Natur
+	}
+	bool bForeign = false;
+	bool bOwn = false;
+	Data.Recipes->ForeachRow<FOWGRecipeRow>(TEXT("IsForeignGoods"), [&](const FName&, const FOWGRecipeRow& Recipe)
+	{
+		if (Recipe.Output == Item)
+		{
+			(Recipe.Epoch.IsNone() || Recipe.Epoch == Epoch ? bOwn : bForeign) = true;
+		}
+	});
+	return bForeign && !bOwn;
+}
+
+void AOWGGameMode::CountForeignGoods(AOWGPlayerController* Player, const TMap<FName, int32>& Used)
+{
+	int32 Count = 0;
+	for (const TPair<FName, int32>& Pair : Used)
+	{
+		Count += IsForeignGoods(Pair.Key, Player->ActiveCharacter->Summary.Epoch) ? Pair.Value : 0;
+	}
+	if (Count > 0)
+	{
+		AddProgress(Player, EOWGQuestType::Exchange, FName(), Count);
+	}
+}
+
 void AOWGGameMode::AddProgress(AOWGPlayerController* Player, EOWGQuestType Type, FName Target, int32 Count)
 {
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
@@ -36,6 +69,8 @@ void AOWGGameMode::AddProgress(AOWGPlayerController* Player, EOWGQuestType Type,
 	bool bChanged = false;
 	bool bStageHasQuests = false;
 	bool bStageDone = true;
+	// Auf einem Server mit nur einer Epoche gibt es niemanden zum Austauschen, dort gilt diese Bedingung als erfuellt.
+	const bool bNoForeigners = GetDefault<UOWGServerConfig>()->EpochMode == EOWGEpochMode::Fixed;
 
 	Data.Quests->ForeachRow<FOWGQuestRow>(TEXT("AddProgress"), [&](const FName& Id, const FOWGQuestRow& Quest)
 	{
@@ -45,6 +80,10 @@ void AOWGGameMode::AddProgress(AOWGPlayerController* Player, EOWGQuestType Type,
 		}
 		bStageHasQuests = true;
 		FOWGQuestProgress* Progress = Record.Quests.FindByPredicate([&](const FOWGQuestProgress& Entry) { return Entry.Quest == Id; });
+		if (Quest.Type == EOWGQuestType::Exchange && bNoForeigners)
+		{
+			return;
+		}
 		if (Quest.Type == Type && Quest.Target == Target && (!Progress || Progress->Count < Quest.Count))
 		{
 			if (!Progress)
@@ -215,6 +254,7 @@ void AOWGGameMode::Teach(AOWGPlayerController* Player, AOWGPlayerState* Target)
 		{
 			const FString& Name = Data.Find<FOWGItemRow>(Data.Items, Recipe->Output)->DisplayName;
 			Student->ActiveCharacter->LearnedRecipes.Add(Id);
+			AddProgress(Student, EOWGQuestType::Exchange, FName(), FMath::RoundToInt32(OWGSettings::Get(TEXT("ExchangePerRecipe"))));
 			Student->SyncProgress();
 			SavePlayer(Student);
 			Player->ClientNotify(FString::Printf(TEXT("Du lehrst: %s"), *Name));

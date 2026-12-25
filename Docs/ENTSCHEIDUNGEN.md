@@ -32,7 +32,10 @@ Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spie
 
 ## Fortschritt
 - Weiter kommt man, wenn bestimmte Dinge erfüllt sind, nicht nach Zeit. Eine Stufe darf Tage oder Wochen dauern.
-  Heute sind das die Aufgaben in `Quests.json`. Wissen als eigene Bedingung fehlt noch, die Mengen sind viel zu klein dafür.
+  Die Bedingungen stehen in `Quests.json` (Mengen sind ein erster Entwurf, beim Testen anpassen):
+  Stufe 1 auf 2 Grundversorgung, 2 auf 3 Metall, Tierzucht, erste große Bauten, 3 auf 4 Großbauten, zwei Bosse und Austausch.
+- **Für die höchste Stufe ist eine andere Epoche zwingend nötig** (vom Nutzer entschieden): 40 Punkte aus gelernten Rezepten (je 5) oder
+  verbauten und verarbeiteten fremden Waren (je 1), egal ob durch Handel, Bündnis oder Raub. Auf Servern mit nur einer Epoche entfällt das.
 
 ## Welt (Code da)
 - Jeder Server erzeugt seine Welt beim ersten Start einmalig und behält sie für immer. Ohne Vorgabe ist sie zufällig.

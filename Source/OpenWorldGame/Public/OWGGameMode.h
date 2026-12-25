@@ -153,6 +153,10 @@ private:
 	bool AreFriends(const FGuid& First, const FGuid& Second) const;
 	/** Nach den PvP-Regeln des Servers */
 	bool CanHarm(const FGuid& Attacker, const FGuid& Victim) const;
+	/** Ware, die nur andere Epochen herstellen koennen */
+	bool IsForeignGoods(FName Item, FName Epoch) const;
+	/** Zaehlt verbrauchte fremde Waren fuer den Aufstieg. */
+	void CountForeignGoods(AOWGPlayerController* Player, const TMap<FName, int32>& Used);
 	void AddProgress(AOWGPlayerController* Player, EOWGQuestType Type, FName Target, int32 Count);
 	void SetGroup(AOWGPlayerController* Player, const FGuid& Group);
 	/** bRemember: Wer offline ist, liest es beim naechsten Einloggen. */

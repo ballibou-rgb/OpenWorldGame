@@ -64,7 +64,13 @@ def check_progression(epoch):
         animals = {row["Name"] for row in tables["Animals"]} | {"Boss"}
         crops = {row["Name"] for row in tables["Items"] if row["GrowMinutes"] > 0}
         tameable = {row["Name"] for row in tables["Animals"] if row["bTameable"]}
-        possible = {"Gather": have, "Craft": have, "Build": built, "Harvest": have & crops, "Tame": tameable, "Hunt": animals}
+        natural = {row["Name"] for row in tables["Items"] if row["Biomes"]}
+        own = {row["Output"] for row in tables["Recipes"] if row["Epoch"] in ("None", epoch["Name"])}
+        foreign = {row["Output"] for row in tables["Recipes"]} - own - natural
+        uses = {item for row in tables["Buildables"] if usable(row, stage) for item in row["Cost"]}
+        uses |= {item for row in tables["Recipes"] if usable(row, stage) for item in row["Ingredients"]}
+        # Austausch geht nie allein, muss aber moeglich sein: Es gibt fremde Ware, die man verwenden kann.
+        possible = {"Exchange": {"None"} if foreign & uses else set(), "Gather": have, "Craft": have, "Build": built, "Harvest": have & crops, "Tame": tameable, "Hunt": animals}
         quests = [row for row in tables["Quests"] if row["Epoch"] == epoch["Name"] and row["Stage"] == stage]
         if not quests:
             errors.append(f"Quests: {epoch['Name']} hat keine Aufgaben fuer Stufe {stage}")

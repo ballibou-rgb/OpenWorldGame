@@ -467,7 +467,8 @@ enum class EOWGQuestType : uint8
 	Build,
 	Harvest,
 	Tame,
-	Hunt
+	Hunt,
+	Exchange // Rezepte anderer Epochen lernen oder ihre Waren verwenden, Target ist None
 };
 
 USTRUCT()

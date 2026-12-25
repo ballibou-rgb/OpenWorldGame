@@ -15,19 +15,18 @@
 
 ## Muss besprochen werden
 **Zuerst, weil vieles davon abhängt**
-1. Fortschritt: Was muss je Stufe erfüllt sein? Mengen, bestimmte Bauten, erlerntes Wissen, Boss, Handel mit einer anderen Epoche?
-2. Kampf: Blocken mit Schild, Ausweichen, Bogen und Armbrust, Abnutzung von Waffen und Rüstung?
+1. Kampf: Blocken mit Schild, Ausweichen, Bogen und Armbrust, Abnutzung von Waffen und Rüstung?
 
 **Danach**
-3. Tiere: Zucht mit Nachwuchs, Futter im Stall, Altern und Sterben? Mammut zähmbar?
-4. Pflanzen: Liste durchgehen, Saatgut getrennt von der Frucht, Schädlinge, Wetterschäden?
-5. Verderb: Wert je Gegenstand durchgehen
-6. Handel: nur Tausch oder auch Geld, Marktstände, Läden?
-7. Wissen: Wie lernt man Rezepte fremder Epochen? Bisher lehrt ein Spieler sie sofort und kostenlos.
-8. Gruppen: Größe, Ränge, wer darf Krieg erklären?
-9. Fallen und Belagerung: Werte und Kosten je Stück
-10. Quests und Geschichte: Inhalt je Epoche
+2. Tiere: Zucht mit Nachwuchs, Futter im Stall, Altern und Sterben? Mammut zähmbar?
+3. Pflanzen: Liste durchgehen, Saatgut getrennt von der Frucht, Schädlinge, Wetterschäden?
+4. Verderb: Wert je Gegenstand durchgehen
+5. Handel: nur Tausch oder auch Geld, Marktstände, Läden?
+6. Wissen: Wie lernt man Rezepte fremder Epochen? Bisher lehrt ein Spieler sie sofort und kostenlos.
+7. Gruppen: Größe, Ränge, wer darf Krieg erklären?
+8. Fallen und Belagerung: Werte und Kosten je Stück
+9. Quests und Geschichte: Inhalt je Epoche
 
 **Vor der Veröffentlichung**
-11. Name des Spiels, Preis, Verkauf der Keys, Impressum und Datenschutz
-12. Weltgröße und Spielerzahl je Server endgültig festlegen, danach die Weltcodes einfrieren
+10. Name des Spiels, Preis, Verkauf der Keys, Impressum und Datenschutz
+11. Weltgröße und Spielerzahl je Server endgültig festlegen, danach die Weltcodes einfrieren

@@ -1125,6 +1125,7 @@ void AOWGGameMode::Craft(AOWGPlayerController* Player, FName RecipeId)
 	}
 	Player->ClientNotify(FString::Printf(TEXT("Hergestellt: %d x %s"), Recipe->Count, *FindItem(Recipe->Output)->DisplayName));
 	AddProgress(Player, EOWGQuestType::Craft, Recipe->Output, Recipe->Count);
+	CountForeignGoods(Player, Recipe->Ingredients);
 	SavePlayer(Player);
 }
 
@@ -1175,6 +1176,7 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, uint8 
 	SpawnBuilding(Record);
 	Player->ClientNotify(FString::Printf(TEXT("Gebaut: %s"), *Row->DisplayName));
 	AddProgress(Player, EOWGQuestType::Build, BuildableId, 1);
+	CountForeignGoods(Player, Row->Cost);
 	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
 }
 
