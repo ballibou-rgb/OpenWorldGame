@@ -24,7 +24,7 @@ void UOWGVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME_CONDITION(UOWGVitalsComponent, bInSmoke, COND_OwnerOnly);
 }
 
-void UOWGVitalsComponent::TickSecond(float FeltTemperature, bool bNewInSmoke)
+void UOWGVitalsComponent::TickSecond(float FeltTemperature, bool bNewInSmoke, float StaminaFactor)
 {
 	using OWGSettings::Get;
 	const float FoodPerSecond = 100.f / (Get(TEXT("FoodMinutes")) * 60.f);
@@ -52,7 +52,7 @@ void UOWGVitalsComponent::TickSecond(float FeltTemperature, bool bNewInSmoke)
 	Vitals.Health = Clamp100(Vitals.Health + HealthChange);
 
 	const bool bExhausted = Vitals.Food <= 0.f || Vitals.Water <= 0.f;
-	Vitals.Stamina = Clamp100(Vitals.Stamina + (bExhausted ? Get(TEXT("StaminaRegenExhausted")) : Get(TEXT("StaminaRegen"))));
+	Vitals.Stamina = Clamp100(Vitals.Stamina + (bExhausted ? Get(TEXT("StaminaRegenExhausted")) : Get(TEXT("StaminaRegen"))) * StaminaFactor);
 }
 
 void UOWGVitalsComponent::Eat(int32 Food, int32 Water)

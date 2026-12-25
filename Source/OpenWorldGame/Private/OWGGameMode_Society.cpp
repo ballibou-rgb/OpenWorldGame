@@ -466,7 +466,7 @@ void AOWGGameMode::Invite(AOWGPlayerController* Player, AOWGPlayerState* Target)
 		return;
 	}
 	Guest->PendingInvite = Player->ActiveCharacter->Group;
-	Guest->ClientNotify(FString::Printf(TEXT("%s lädt dich in die Gruppe %s ein. Annehmen im Menü (Tab)."),
+	Guest->ClientNotify(FString::Printf(TEXT("%s lädt dich in die Gruppe %s ein. Annehmen im Menü (J)."),
 		*Player->ActiveCharacter->Summary.Name, *GetWorldState()->FindGroup(Guest->PendingInvite)->Name));
 	Player->ClientNotify(TEXT("Einladung verschickt."));
 }

@@ -67,6 +67,13 @@ public:
 	void Dismount(AOWGPlayerController* Player);
 	void MoveStorage(AOWGPlayerController* Player, FName Item, bool bStore);
 	void Demolish(AOWGPlayerController* Player);
+	void RequestTrade(AOWGPlayerController* Player, AOWGPlayerState* Target);
+	void ChangeOffer(AOWGPlayerController* Player, FName Item, int32 Change);
+	void AcceptTrade(AOWGPlayerController* Player, int32 Revision);
+	/** Player ist einer der beiden */
+	void EndTrade(const AOWGPlayerController* Player, const FString& Message);
+	/** Uebernimmt das Tempo nach Rennen, Last, Reittier und Gelaende. */
+	void UpdateMoveSpeed(AOWGCharacter* Character) const;
 	void GiveItem(AOWGPlayerController* Player, AOWGPlayerState* Target, FName Item);
 	void Teach(AOWGPlayerController* Player, AOWGPlayerState* Target);
 	void CreateGroup(AOWGPlayerController* Player, const FString& Name);
@@ -120,7 +127,6 @@ private:
 	void TickBuildings();
 	/** Laesst Essen in Inventaren und Lagern altern. */
 	void TickSpoilage();
-	void UpdateMoveSpeed(AOWGCharacter* Character) const;
 	float GetFeltTemperature(const AOWGCharacter* Character) const;
 	bool IsUnderRoof(const AOWGCharacter* Character) const;
 	bool IsBuildingNear(const FVector& Location, double Distance, TFunctionRef<bool(const AOWGBuilding&)> Filter) const;
@@ -140,6 +146,28 @@ private:
 	void InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal, FName Item);
 	/** Hunter ist nullptr, wenn eine Falle das Tier erlegt hat. Dann bleibt die Beute liegen. */
 	void KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal);
+
+	// --- Fertigkeiten und Handel, siehe OWGGameMode_Trade.cpp
+	struct FTrade
+	{
+		TWeakObjectPtr<AOWGPlayerController> Players[2];
+		TMap<FName, int32> Offers[2];
+		bool bAccepted[2] = { false, false };
+		int32 Revision = 0;
+	};
+	/** Wirkung von 0 bis Bonus aus Skills.json */
+	float GetSkillBonus(const AOWGPlayerController* Player, FName Skill) const;
+	void TrainSkill(AOWGPlayerController* Player, FName Skill) const;
+	/** Rennen und Schwimmen: Ausdauer und Uebung, einmal pro Sekunde */
+	void TickMovementSkills(AOWGPlayerController* Player, AOWGCharacter* Character, bool bSwimming);
+	/** nullptr, wenn der Spieler nicht handelt. OutSide: 0 oder 1 */
+	FTrade* FindTrade(const AOWGPlayerController* Player, int32& OutSide);
+	/** Zerlegt das Inventar in Angebot und Rest. false, wenn die Ware nicht mehr da ist. */
+	bool CollectOffer(const FTrade& Trade, int32 Side, TArray<FOWGItemStack>& OutRest, TArray<FOWGItemStack>& OutOffer) const;
+	void ShowTrade(const FTrade& Trade) const;
+	/** Bricht Handel ab, deren Partner weg sind. false, wenn dabei einer endete. */
+	bool CheckTrades();
+	TArray<FTrade> Trades;
 
 	// --- Kampf und Begleiter
 	void HitAnimal(AOWGAnimal* Animal, const FOWGHit& Hit);

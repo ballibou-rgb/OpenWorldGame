@@ -22,8 +22,8 @@ public:
 
 	// --- Nur Server
 	void SetVitals(const FOWGVitals& NewVitals) { Vitals = NewVitals; }
-	/** FeltTemperature enthaelt schon Feuer und Kleidung. */
-	void TickSecond(float FeltTemperature, bool bNewInSmoke);
+	/** FeltTemperature enthaelt schon Feuer und Kleidung. StaminaFactor: wie schnell Ausdauer nachwaechst, 1 = normal */
+	void TickSecond(float FeltTemperature, bool bNewInSmoke, float StaminaFactor);
 	void Eat(int32 Food, int32 Water);
 	/** false, wenn die Ausdauer nicht reicht */
 	bool SpendStamina(float Amount);

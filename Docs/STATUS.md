@@ -27,6 +27,8 @@ Der Linux-Client ist auf `datanet` ebenfalls gebaut und gepackt (alter Stand `fd
   Baumenü mit Kategorien, Inventar mit Feldern, sichtbar ist nur, was man schon kann
 - **Ackerbau:** Acker anlegen, düngen, säen (nur im passenden Biom), bewässern, ernten
 - **Tiere:** 40 Arten und 4 Bosse, Flucht, Jagd, Zähmen durch Füttern, kämpfende Begleiter, regelmäßige Erträge, Heranwachsen mit eigener Beute für Jungtiere
+- **Fertigkeiten:** 15 Stück, wachsen durch Benutzen, Rennen mit Umschalt
+- **Handel:** direkter Tausch mit Zusage beider Seiten, Münzen je Epoche, Verwertung von Milch, Eiern, Federn, Wachs, Knochen und Geweih
 - **Kampf:** leichte und schwere Schläge, Blocken, Parade, Ausweichrolle, Rückstoß, Schadensarten, Bogen, Armbrust, Wurfwaffen, Abnutzung und Reparatur
 - **Menüs:** bewegte Hintergründe je Epoche, Charakterwahl mit Wappen, Leisten für Leben, Essen, Wasser und Ausdauer
 - **Graben:** Löcher, Tunnel mit Stützen, Aufschütten, Erde, Gestein und Erzadern, Einsturz untergrabener Häuser (kein Wasser)

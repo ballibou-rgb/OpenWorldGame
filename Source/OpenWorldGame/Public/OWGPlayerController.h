@@ -40,9 +40,42 @@ struct FOWGProgress
 	UPROPERTY()
 	TArray<uint8> Explored;
 
+	UPROPERTY()
+	TArray<FOWGSkill> Skills;
+
 	/** Gegenstaende und Gattungen, die der Charakter schon einmal hatte */
 	UPROPERTY()
 	TArray<FName> KnownItems;
+};
+
+/** Stand eines Handels aus der Sicht eines Spielers */
+USTRUCT()
+struct FOWGTradeView
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Partner;
+
+	/** Was nach Abzug des eigenen Angebots uebrig bleibt */
+	UPROPERTY()
+	TArray<FOWGItemStack> Own;
+
+	UPROPERTY()
+	TArray<FOWGItemStack> OwnOffer;
+
+	UPROPERTY()
+	TArray<FOWGItemStack> PartnerOffer;
+
+	UPROPERTY()
+	bool bOwnAccepted = false;
+
+	UPROPERTY()
+	bool bPartnerAccepted = false;
+
+	/** Steigt mit jeder Aenderung. Zugesagt wird genau dieser Stand. */
+	UPROPERTY()
+	int32 Revision = 0;
 };
 
 /**
@@ -81,6 +114,12 @@ public:
 	/** Beide Seiten zusammen, damit die Anzeige zueinander passt */
 	UFUNCTION(Client, Reliable)
 	void ClientShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);
+
+	UFUNCTION(Client, Reliable)
+	void ClientShowTrade(const FOWGTradeView& View);
+
+	UFUNCTION(Client, Reliable)
+	void ClientCloseTrade();
 
 	// --- Client -> Server
 	UFUNCTION(Server, Reliable)
@@ -132,6 +171,19 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerGive(AOWGPlayerState* Target, FName Item);
 
+	/** Beginnt, sobald beide einander angefragt haben. */
+	UFUNCTION(Server, Reliable)
+	void ServerRequestTrade(AOWGPlayerState* Target);
+
+	UFUNCTION(Server, Reliable)
+	void ServerChangeOffer(FName Item, int32 Change);
+
+	UFUNCTION(Server, Reliable)
+	void ServerAcceptTrade(int32 Revision);
+
+	UFUNCTION(Server, Reliable)
+	void ServerEndTrade();
+
 	UFUNCTION(Server, Reliable)
 	void ServerTeach(AOWGPlayerState* Target);
 
@@ -160,6 +212,10 @@ public:
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnShowEvents, const TArray<FString>&);
 	FOnShowEvents OnShowEvents;
+
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnShowTrade, const FOWGTradeView&);
+	FOnShowTrade OnShowTrade;
+	FSimpleMulticastDelegate OnCloseTrade;
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnNotify, const FString&);
 	FOnNotify OnNotify;
@@ -196,6 +252,8 @@ public:
 
 	/** Gruppe, die den Spieler eingeladen hat */
 	FGuid PendingInvite;
+	/** Wen der Spieler zum Handeln angefragt hat */
+	TWeakObjectPtr<AOWGPlayerController> TradeRequest;
 	TWeakObjectPtr<AOWGBuilding> OpenStorage;
 	double NextActionTime = 0.0;
 

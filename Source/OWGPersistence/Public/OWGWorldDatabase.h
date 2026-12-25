@@ -81,6 +81,7 @@ private:
 	bool UpgradeToVersion5();
 	bool UpgradeToVersion6();
 	bool UpgradeToVersion7();
+	bool UpgradeToVersion8();
 	/** Inventar, gelernte Rezepte und Aufgaben */
 	bool WriteDetails(const FOWGCharacterRecord& Record);
 

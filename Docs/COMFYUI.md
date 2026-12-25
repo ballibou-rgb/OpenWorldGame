@@ -5,8 +5,8 @@ das Skript `Tools/comfyui/generate.py` arbeitet sie nacheinander ab.
 
 | Bereich | Anzahl | Ergebnis |
 |---|---|---|
-| `Items` | 213 | Symbole fürs Inventar, 1024 x 1024 |
-| `Buildables` | 56 | Symbole fürs Baumenü, 1024 x 1024 |
+| `Items` | 225 | Symbole fürs Inventar, 1024 x 1024 |
+| `Buildables` | 57 | Symbole fürs Baumenü, 1024 x 1024 |
 | `Textures` | 48 | nahtlose Böden, Wände, Dächer, Rinden und Stoffe mit Normal-Map, 1024 x 1024 |
 | `Scenes` | 22 | Titelbild, Epochen und Biome, 1344 x 768 |
 | `UI_Materials` | 6 | Holz, Bronze, Eisen, Leder, Pergament und Schiefer für die Menüs |

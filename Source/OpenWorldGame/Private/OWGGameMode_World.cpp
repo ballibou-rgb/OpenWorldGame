@@ -5,6 +5,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/DateTime.h"
 #include "OWGAnimal.h"
 #include "OWGBiomeMap.h"
@@ -39,7 +40,7 @@ namespace
 	bool IsFuel(FName Item, const FOWGItemRow& Row)
 	{
 		static const TSet<FName> Fuels = { TEXT("Charcoal"), TEXT("Coal"), TEXT("Peat"), TEXT("Resin"), TEXT("TrainOil"), TEXT("OliveOil") };
-		return Row.Category == EOWGItemCategory::Wood || Fuels.Contains(Item);
+		return Item == TEXT("Tallow") || Item == TEXT("Candle") || Row.Category == EOWGItemCategory::Wood || Fuels.Contains(Item);
 	}
 
 	int64 GetRespawnSeconds(const FOWGResourceNodeRow& Row)
@@ -317,14 +318,12 @@ void AOWGGameMode::TickSurvival()
 		{
 			SyncPlayer(*It);
 		}
-		// Schwimmen kostet mehr Ausdauer, als nachwaechst. Wer nicht mehr kann, ertrinkt.
-		const float SwimStamina = OWGSettings::Get(TEXT("StaminaSwimming")); // 7 reicht bei voller Ausdauer knapp fuer eine Kachel
-		const float DrownDamage = OWGSettings::Get(TEXT("DrownDamage"));
 		const bool bSwimming = !Character->SailedBoat.IsSet()
 			&& OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()))->bOpenWater;
-		if (bSwimming && !Character->GetVitals()->SpendStamina(SwimStamina))
+		TickMovementSkills(*It, Character, bSwimming);
+		if (Character->GetCharacterMovement()->IsCrouching() && Character->GetVelocity().Size2D() > 50.0)
 		{
-			Character->GetVitals()->ApplyDamage(DrownDamage);
+			TrainSkill(*It, TEXT("Sneaking"));
 		}
 
 		const bool bInSmoke = IsUnderRoof(Character)
@@ -332,13 +331,14 @@ void AOWGGameMode::TickSurvival()
 			{
 				return Building.IsLit() && Building.GetRow()->Function == EOWGBuildFunction::OpenFire;
 			});
-		Character->GetVitals()->TickSecond(GetFeltTemperature(Character), bInSmoke);
+		Character->GetVitals()->TickSecond(GetFeltTemperature(Character), bInSmoke, 1.f + GetSkillBonus(*It, TEXT("Endurance")));
 		if (Character->GetVitals()->IsDead())
 		{
 			KillPlayer(*It, Character);
 			continue;
 		}
 	}
+	CheckTrades();
 	TickWatchdogs();
 	TickLightning();
 }
@@ -409,6 +409,10 @@ void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()));
 	const float CombatFactor = GetWorld()->GetTimeSeconds() < Character->StaggerUntil ? 0.3f : Character->bBlocking ? 0.5f : 1.f;
 	float Speed = (Biome->bOpenWater ? SwimSpeed : WalkSpeed) * Character->GetInventory()->GetSpeedFactor() * CombatFactor;
+	if (Character->bSprinting && !Character->bBlocking && !Biome->bOpenWater)
+	{
+		Speed *= OWGSettings::Get(TEXT("SprintSpeedFactor"));
+	}
 	if (Character->SailedBoat.IsSet())
 	{
 		const bool bAfloat = Biome->WaterType != EOWGWaterType::None;
@@ -470,6 +474,12 @@ void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Chara
 
 	FOWGCharacterRecord& Record = Player->ActiveCharacter.GetValue();
 	const FVector DeathLocation = Character->GetActorLocation();
+	EndTrade(Player, TEXT("Handel abgebrochen."));
+	Character->bSprinting = false;
+	for (FOWGSkill& Skill : Record.Skills)
+	{
+		Skill.Level *= 1.f - OWGSettings::Get(TEXT("SkillLossPercent")) / 100.f;
+	}
 	const TArray<FOWGItemStack> Belongings = Character->GetInventory()->TakeEverything();
 	const bool bHadBelongings = !Belongings.IsEmpty();
 
@@ -624,9 +634,9 @@ void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Char
 {
 	const FOWGResourceNodeRow* Row = Node->GetRow();
 	UOWGInventoryComponent* Inventory = Character->GetInventory();
-	const int32 Damage = Row->RequiredTool == EOWGToolType::None ? 1 : Inventory->TakeInHand(
+	const int32 ToolDamage = Row->RequiredTool == EOWGToolType::None ? 1 : Inventory->TakeInHand(
 		[&](const FOWGItemRow& Tool) { return Tool.ToolType == Row->RequiredTool ? Tool.ToolPower : 0; });
-	if (Damage <= 0)
+	if (ToolDamage <= 0)
 	{
 		Player->ClientNotify(TEXT("Dafür fehlt dir das passende Werkzeug."));
 		return;
@@ -635,6 +645,9 @@ void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Char
 	{
 		WearDown(Player, Character, EOWGEquipSlot::MainHand);
 	}
+	const FName Skill = Row->RequiredTool == EOWGToolType::Axe ? TEXT("Woodcutting") : Row->RequiredTool == EOWGToolType::Pickaxe ? TEXT("Mining") : TEXT("None");
+	const int32 Damage = FMath::RoundToInt32(ToolDamage * (1.f + GetSkillBonus(Player, Skill)));
+	TrainSkill(Player, Skill);
 	if (Damage < Node->GetHealth())
 	{
 		Node->ApplyDamage(Damage);
@@ -727,7 +740,7 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 	const FOWGItemRow* ItemRow = FindItem(Item);
 	if (!ItemRow || !IsFuel(Item, *ItemRow))
 	{
-		Player->ClientNotify(TEXT("Wähle Holz, Kohle oder Öl zum Nachlegen."));
+		Player->ClientNotify(TEXT("Wähle Holz, Kohle, Öl, Talg oder Kerzen zum Nachlegen."));
 		return;
 	}
 	FOWGBuildingRecord Record = Building->GetRecord();
@@ -845,7 +858,7 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 		{
 			Character->GetInventory()->AddItem(Product, ScaleYield(OWGSettings::Get(TEXT("AnimalProductCount"))));
 		}
-		Animal->ProductReadyAt = Now + int64(OWGSettings::Get(TEXT("AnimalProductMinutes")) * 60.f);
+		Animal->ProductReadyAt = Now + int64(Row->ProductMinutes) * 60;
 		Player->ClientNotify(FString::Printf(TEXT("%s versorgt und Erträge eingesammelt."), *Name));
 		SaveWith(Player, [&] { return Database.SaveAnimal(MakeRecord(Animal)); });
 		return;

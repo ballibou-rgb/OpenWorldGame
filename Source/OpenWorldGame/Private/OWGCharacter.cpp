@@ -200,6 +200,7 @@ void AOWGCharacter::CreateInput()
 	MenuAction = MakeAction(EInputActionValueType::Boolean);
 	DismountAction = MakeAction(EInputActionValueType::Boolean);
 	SneakAction = MakeAction(EInputActionValueType::Boolean);
+	SprintAction = MakeAction(EInputActionValueType::Boolean);
 	AttackAction = MakeAction(EInputActionValueType::Boolean);
 	HeavyAction = MakeAction(EInputActionValueType::Boolean);
 	PetAction = MakeAction(EInputActionValueType::Boolean);
@@ -248,6 +249,7 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(SnapAction, EKeys::LeftAlt);
 	InputMapping->MapKey(DismountAction, EKeys::C);
 	InputMapping->MapKey(SneakAction, EKeys::LeftControl);
+	InputMapping->MapKey(SprintAction, EKeys::LeftShift);
 	InputMapping->MapKey(MapAction, EKeys::M);
 	InputMapping->MapKey(PauseAction, EKeys::Escape);
 	InputMapping->MapKey(RotateAction, EKeys::R);
@@ -289,6 +291,8 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleInventory);
 	Input->BindAction(SnapAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleSnapping);
 	Input->BindAction(DismountAction, ETriggerEvent::Started, this, &AOWGCharacter::Dismount);
+	Input->BindAction(SprintAction, ETriggerEvent::Started, this, &AOWGCharacter::StartSprinting);
+	Input->BindAction(SprintAction, ETriggerEvent::Completed, this, &AOWGCharacter::StopSprinting);
 	Input->BindAction(SneakAction, ETriggerEvent::Started, this, &AOWGCharacter::StartSneaking);
 	Input->BindAction(SneakAction, ETriggerEvent::Completed, this, &AOWGCharacter::StopSneaking);
 	Input->BindAction(RotateAction, ETriggerEvent::Started, this, &AOWGCharacter::RotatePreview);
@@ -560,6 +564,22 @@ void AOWGCharacter::Dismount()
 	{
 		Player->ServerDismount();
 	}
+}
+
+void AOWGCharacter::StartSprinting()
+{
+	ServerSetSprinting(true);
+}
+
+void AOWGCharacter::StopSprinting()
+{
+	ServerSetSprinting(false);
+}
+
+void AOWGCharacter::ServerSetSprinting_Implementation(bool bNewSprinting)
+{
+	bSprinting = bNewSprinting;
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->UpdateMoveSpeed(this);
 }
 
 void AOWGCharacter::StartSneaking()

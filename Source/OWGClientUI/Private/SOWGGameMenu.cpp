@@ -56,7 +56,9 @@ void SOWGGameMenu::Construct(const FArguments& InArgs)
 	const TSharedRef<SHorizontalBox> Columns = SNew(SHorizontalBox);
 	if (Player.IsValid())
 	{
-		AddQuests(AddColumn(Columns, TEXT("Aufgaben")));
+		const TSharedRef<SVerticalBox> Personal = AddColumn(Columns, TEXT("Aufgaben"));
+		AddQuests(Personal);
+		AddSkills(Personal);
 		const TSharedRef<SVerticalBox> Community = AddColumn(Columns, TEXT("Gemeinschaft"));
 		AddPlayers(Community);
 		AddGroups(Community);
@@ -107,6 +109,17 @@ void SOWGGameMenu::AddQuests(const TSharedRef<SVerticalBox>& Box)
 	});
 }
 
+void SOWGGameMenu::AddSkills(const TSharedRef<SVerticalBox>& Box)
+{
+	AddRow(Box, MakeText(TEXT("Fertigkeiten"), 18));
+	const FOWGProgress& Progress = Player->GetProgress();
+	UOWGDataSubsystem::Get().Skills->ForeachRow<FOWGSkillRow>(TEXT("AddSkills"), [&](const FName& Id, const FOWGSkillRow& Row)
+	{
+		const FOWGSkill* Known = Progress.Skills.FindByPredicate([&](const FOWGSkill& Entry) { return Entry.Skill == Id; });
+		AddRow(Box, MakeText(FString::Printf(TEXT("%s  %d   (%s)"), *Row.DisplayName, Known ? FMath::FloorToInt32(Known->Level) : 0, *Row.Info), 12), 1.f);
+	});
+}
+
 void SOWGGameMenu::AddPlayers(const TSharedRef<SVerticalBox>& Box)
 {
 	AddRow(Box, MakeText(TEXT("Mitspieler"), 18));
@@ -124,6 +137,10 @@ void SOWGGameMenu::AddPlayers(const TSharedRef<SVerticalBox>& Box)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
 				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::Give, Target)[MakeText(TEXT("Gegenstand geben"), 11)]
+			]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::Trade, Target)[MakeText(TEXT("Handeln"), 11)]
 			]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
@@ -227,6 +244,15 @@ FReply SOWGGameMenu::Give(TWeakObjectPtr<AOWGPlayerState> Target)
 	if (Inventory && Target.IsValid() && Inventory->GetStacks().IsValidIndex(Player->SelectedSlot))
 	{
 		Player->ServerGive(Target.Get(), Inventory->GetStacks()[Player->SelectedSlot].Item);
+	}
+	return FReply::Handled();
+}
+
+FReply SOWGGameMenu::Trade(TWeakObjectPtr<AOWGPlayerState> Target)
+{
+	if (Player.IsValid() && Target.IsValid())
+	{
+		Player->ServerRequestTrade(Target.Get());
 	}
 	return FReply::Handled();
 }

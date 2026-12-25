@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 8;
+	constexpr int32 SchemaVersion = 9;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
 	constexpr int32 EquipmentOffset = 1000;
 
@@ -186,12 +186,25 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 8 && !UpgradeToVersion8())
+		{
+			return false;
+		}
+		// Version 9: Fertigkeiten
+		return Run(TEXT("CREATE TABLE skill (character_id TEXT NOT NULL REFERENCES character (id), skill TEXT NOT NULL, level REAL NOT NULL, PRIMARY KEY (character_id, skill))"))
+			&& Run(TEXT("PRAGMA user_version = 9"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion8()
+{
+	return Transaction([this]
+	{
 		// Version 8: Abnutzung, Begleiter, Grabungen
 		return Run(TEXT("ALTER TABLE inventory ADD COLUMN wear INTEGER NOT NULL DEFAULT 0"))
 			&& Run(TEXT("ALTER TABLE building_item ADD COLUMN wear INTEGER NOT NULL DEFAULT 0"))
 			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN following INTEGER NOT NULL DEFAULT 0"))
-			&& Run(TEXT("CREATE TABLE dig (id INTEGER PRIMARY KEY, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, radius INTEGER NOT NULL, fill INTEGER NOT NULL)"))
-			&& Run(TEXT("PRAGMA user_version = 8"));
+			&& Run(TEXT("CREATE TABLE dig (id INTEGER PRIMARY KEY, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, radius INTEGER NOT NULL, fill INTEGER NOT NULL)"));
 	});
 }
 
@@ -349,6 +362,8 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 		TEXT("SELECT item FROM known_item WHERE character_id = ?1"), IdText);
 	FSQLitePreparedStatement Quests = Prepare(
 		TEXT("SELECT quest, count FROM quest_progress WHERE character_id = ?1"), IdText);
+	FSQLitePreparedStatement Skills = Prepare(
+		TEXT("SELECT skill, level FROM skill WHERE character_id = ?1"), IdText);
 	return ReadRows(Items, [&]
 		{
 			const int32 Worn = ReadInt(Items, 3) - EquipmentOffset;
@@ -361,6 +376,12 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 			Stack.Count = ReadInt(Items, 1);
 			Stack.SpoilIn = ReadInt(Items, 2);
 			Stack.Wear = ReadInt(Items, 4);
+		})
+		&& ReadRows(Skills, [&]
+		{
+			FOWGSkill& Skill = Out.Skills.AddDefaulted_GetRef();
+			Skill.Skill = ReadName(Skills, 0);
+			Skill.Level = FMath::Clamp(float(ReadDouble(Skills, 1)), 0.f, 100.f);
 		})
 		&& ReadRows(Known, [&] { Out.KnownItems.Add(ReadName(Known, 0)); })
 		&& ReadRows(Recipes, [&] { Out.LearnedRecipes.Add(ReadName(Recipes, 0)); })
@@ -451,6 +472,13 @@ bool FOWGWorldDatabase::WriteDetails(const FOWGCharacterRecord& Record)
 	{
 		if (!Run(TEXT("INSERT OR REPLACE INTO quest_progress (character_id, quest, count) VALUES (?1, ?2, ?3)"),
 			Id, Progress.Quest.ToString(), Progress.Count))
+		{
+			return false;
+		}
+	}
+	for (const FOWGSkill& Skill : Record.Skills)
+	{
+		if (!Run(TEXT("INSERT OR REPLACE INTO skill (character_id, skill, level) VALUES (?1, ?2, ?3)"), Id, Skill.Skill.ToString(), double(Skill.Level)))
 		{
 			return false;
 		}

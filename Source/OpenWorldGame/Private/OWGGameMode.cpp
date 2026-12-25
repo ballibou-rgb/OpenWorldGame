@@ -199,6 +199,7 @@ void AOWGGameMode::StartWorld()
 	Timers.SetTimer(TrapTimer, this, &AOWGGameMode::TickTraps, 0.2f, /*bLoop*/ true);
 	LastWarCheck = FDateTime::UtcNow().ToUnixTimestamp();
 	AOWGAnimal::OnStrike = [this](AOWGAnimal& Animal, AActor& Target) { HandleStrike(Animal, Target); };
+	AOWGAnimal::GetSneakFactor = [this](const APawn& Pawn) { return 1.f - GetSkillBonus(Pawn.GetController<AOWGPlayerController>(), TEXT("Sneaking")); };
 	AOWGAnimal::FindOwnerPawn = [this](const FGuid& Id) -> APawn*
 	{
 		const AOWGPlayerController* Master = FindPlayer(Id);
@@ -219,6 +220,7 @@ void AOWGGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	AOWGBuilding::CanSeeTrap = nullptr;
 	AOWGAnimal::OnStrike = nullptr;
 	AOWGAnimal::FindOwnerPawn = nullptr;
+	AOWGAnimal::GetSneakFactor = nullptr;
 	AOWGProjectile::OnImpact = nullptr;
 	if (Database.IsOpen())
 	{

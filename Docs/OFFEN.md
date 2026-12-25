@@ -2,6 +2,8 @@
 
 ## Besprochen, fehlt noch
 - Animationen und Geräusche für Kampf, Begleiter und Graben (Client)
+- Tauchen, zusammen mit dem Wasser
+- Händler als NPC, vielleicht später
 - Echte Grafik statt Platzhalter, automatisch nach Ordnernamen gefunden (Client)
 - Bilder aus ComfyUI (`COMFYUI.md`) importieren und in Inventar, Baumenü und auf Böden und Wänden anzeigen (Client)
 - Einstellungen: Tasten umbelegen, Sprache, getrennte Lautstärken an echten Ton anschließen (Client)
@@ -22,13 +24,11 @@
 ## Muss besprochen werden
 **Zuerst, weil vieles davon abhängt**
 1. Wasser: Wie schnell füllt Regen ein Loch, wie wird man es wieder los (Eimer, Abfluss, Pumpe)?
-2. Fertigkeiten: Wird man wie in Valheim durch Benutzen besser, etwa bei Schwert, Bogen, Holzfällen? Verliert man beim Tod etwas davon?
 
 **Danach**
 3. Tiere: Zucht mit Nachwuchs, Futter im Stall, Altern und Sterben? Mammut zähmbar?
 4. Pflanzen: Liste durchgehen, Saatgut getrennt von der Frucht, Schädlinge, Wetterschäden?
 5. Verderb: Wert je Gegenstand durchgehen
-6. Handel: nur Tausch oder auch Geld, Marktstände, Läden?
 7. Wissen: Wie lernt man Rezepte fremder Epochen? Bisher lehrt ein Spieler sie sofort und kostenlos.
 8. Gruppen: Größe, Ränge, wer darf Krieg erklären?
 9. Fallen und Belagerung: Werte und Kosten je Stück

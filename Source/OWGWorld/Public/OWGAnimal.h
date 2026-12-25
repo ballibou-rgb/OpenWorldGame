@@ -40,6 +40,8 @@ public:
 
 	/** Setzt der GameMode: Biss oder Tritt gegen Spieler und andere Tiere */
 	static TFunction<void(AOWGAnimal&, AActor&)> OnStrike;
+	/** Setzt der GameMode: Sichtweite gegen diesen Schleichenden, 1 = ungeuebt */
+	static TFunction<float(const APawn&)> GetSneakFactor;
 	/** Setzt der GameMode: Figur des Besitzers, nullptr wenn er nicht da ist */
 	static TFunction<APawn*(const FGuid&)> FindOwnerPawn;
 

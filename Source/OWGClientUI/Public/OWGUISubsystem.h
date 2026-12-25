@@ -9,6 +9,7 @@
 class AOWGPlayerController;
 class SOWGBackdrop;
 class SWidget;
+struct FOWGTradeView;
 class UOWGVitalsComponent;
 
 /** Zeigt je nach Lage Verbindungsmenue, Charakterwahl oder Spielanzeige. Fehlt im Server-Build. */
@@ -35,6 +36,7 @@ private:
 	void CloseSettings();
 	/** Uebernimmt Lautstaerke und Sichtfeld. */
 	void ApplyPlayerSettings();
+	void ShowTrade(const FOWGTradeView& View);
 	void ShowInventory();
 	void ShowBuildMenu();
 	void ShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);

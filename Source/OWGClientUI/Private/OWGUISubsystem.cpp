@@ -26,6 +26,7 @@
 #include "SOWGMenus.h"
 #include "SOWGSettingsMenu.h"
 #include "SOWGStorageMenu.h"
+#include "SOWGTradeMenu.h"
 
 void UOWGUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -60,6 +61,8 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnEnterWorld.AddUObject(this, &UOWGUISubsystem::ShowHud);
 	Player->OnNotify.AddUObject(this, &UOWGUISubsystem::Notify);
 	Player->OnShowStorage.AddUObject(this, &UOWGUISubsystem::ShowStorage);
+	Player->OnShowTrade.AddUObject(this, &UOWGUISubsystem::ShowTrade);
+	Player->OnCloseTrade.AddUObject(this, &UOWGUISubsystem::ShowHud);
 	Player->OnShowEvents.AddUObject(this, &UOWGUISubsystem::ShowEvents);
 	Player->OnToggleInventory.AddUObject(this, &UOWGUISubsystem::ShowInventory);
 	Player->OnToggleBuildMenu.AddUObject(this, &UOWGUISubsystem::ShowBuildMenu);
@@ -128,6 +131,11 @@ void UOWGUISubsystem::ShowStorage(const FString& Title, const TArray<FOWGItemSta
 		.Own(Own)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+}
+
+void UOWGUISubsystem::ShowTrade(const FOWGTradeView& View)
+{
+	SetWidget(SNew(SOWGTradeMenu).Player(Player).View(View).Notice_UObject(this, &UOWGUISubsystem::GetNoticeText), true);
 }
 
 void UOWGUISubsystem::ShowInventory()

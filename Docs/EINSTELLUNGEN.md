@@ -6,6 +6,7 @@
 | Haltbarkeit, Nährwert, Wachstumszeit, Schaden, Rüstung je Gegenstand | `Content/OWG/Data/Items.json` | beide neu bauen* |
 | Tiere: Leben, Größe, Beute, Wiederkehr, Heranwachsen, Anzahl | `Content/OWG/Data/Animals.json` | beide neu bauen* |
 | Bäume, Felsen, Pflanzen: Nachwachsen, Ertrag, Dichte, Aussehen | `Content/OWG/Data/ResourceNodes.json` | beide neu bauen* |
+| Fertigkeiten: Lerntempo und Wirkung | `Content/OWG/Data/Skills.json` | beide neu bauen* |
 | Rezepte | `Content/OWG/Data/Recipes.json` | beide neu bauen* |
 | Bauteile, Türen, Fallen, Belagerung, Boote | `Content/OWG/Data/Buildables.json` | beide neu bauen* |
 | Aufgaben und Aufstieg | `Content/OWG/Data/Quests.json` | beide neu bauen* |

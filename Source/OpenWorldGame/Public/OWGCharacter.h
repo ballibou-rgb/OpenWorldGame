@@ -43,6 +43,9 @@ public:
 	TOptional<FOWGTamedAnimalRecord> RiddenAnimal;
 	TOptional<FOWGBuildingRecord> SailedBoat;
 
+	/** Nur Server */
+	bool bSprinting = false;
+
 	// --- Kampf, nur Server
 	bool bBlocking = false;
 	double BlockStart = 0.0;
@@ -73,6 +76,8 @@ private:
 	void UseSelectedItem();
 	void Demolish();
 	void Dismount();
+	void StartSprinting();
+	void StopSprinting();
 	void StartSneaking();
 	void StopSneaking();
 	void RotatePreview();
@@ -113,6 +118,8 @@ private:
 
 	UFUNCTION(Server, Reliable)
 	void ServerSetBlocking(bool bNewBlocking);
+	UFUNCTION(Server, Reliable)
+	void ServerSetSprinting(bool bNewSprinting);
 	UFUNCTION(Server, Reliable)
 	void ServerDodge(FVector Direction);
 	UFUNCTION(Server, Reliable)
@@ -191,6 +198,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> SneakAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> SprintAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> AttackAction;

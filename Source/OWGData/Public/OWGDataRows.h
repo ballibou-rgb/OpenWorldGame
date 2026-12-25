@@ -198,6 +198,10 @@ struct OWGDATA_API FOWGItemRow : public FTableRowBase
 	UPROPERTY()
 	EOWGDamageType DamageType = EOWGDamageType::Blunt;
 
+	/** Fertigkeit beim Kaempfen damit, ID aus Skills. None = keine */
+	UPROPERTY()
+	FName Skill;
+
 	/** Wie stark ein Treffer zurueckstoesst (100 = 1 m/s) */
 	UPROPERTY()
 	float Knockback = 0.f;
@@ -304,6 +308,10 @@ struct OWGDATA_API FOWGAnimalRow : public FTableRowBase
 	UPROPERTY()
 	int32 CarryBonus = 0;
 
+	/** Abstand zwischen zwei Ertraegen (Renewables) eines zahmen Tiers */
+	UPROPERTY()
+	int32 ProductMinutes = 0;
+
 	/** So lange dauert es, bis nach dem Erlegen ein neues Tier kommt. */
 	UPROPERTY()
 	int32 RespawnMinutes = 10;
@@ -361,6 +369,28 @@ struct OWGDATA_API FOWGEpochRow : public FTableRowBase
 	/** Hex-Farbe der Platzhalterfigur */
 	UPROPERTY()
 	FString Color;
+};
+
+/** Fertigkeit, die durch Benutzen waechst */
+USTRUCT()
+struct OWGDATA_API FOWGSkillRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString DisplayName;
+
+	/** Was sie bringt, fuer die Anzeige */
+	UPROPERTY()
+	FString Info;
+
+	/** Uebungspunkte je Benutzung oder je Sekunde */
+	UPROPERTY()
+	float Gain = 0.f;
+
+	/** Wirkung auf Stufe 100, 0.5 = 50 Prozent besser */
+	UPROPERTY()
+	float Bonus = 0.f;
 };
 
 USTRUCT()

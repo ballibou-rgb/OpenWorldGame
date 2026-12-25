@@ -30,6 +30,8 @@ public:
 	float Damage = 0.f;
 	EOWGDamageType DamageType;
 	float Knockback = 0.f;
+	/** Fertigkeit, die ein Treffer uebt */
+	FName Skill;
 	/** Geworfene Waffe, die man wieder aufheben kann. None bei Pfeilen. */
 	FName Thrown;
 

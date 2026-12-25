@@ -71,7 +71,8 @@ void AOWGGameMode::Attack(AOWGCharacter* Character, bool bHeavy)
 	}
 
 	FOWGHit Hit;
-	Hit.Damage = Inventory->GetAttackDamage() * (bHeavy ? OWGSettings::Get(TEXT("HeavyFactor")) : 1.f);
+	const FName Skill = Hand ? Hand->Skill : FName(TEXT("Fists"));
+	Hit.Damage = Inventory->GetAttackDamage() * (bHeavy ? OWGSettings::Get(TEXT("HeavyFactor")) : 1.f) * (1.f + GetSkillBonus(Player, Skill));
 	Hit.Type = Hand ? Hand->DamageType : EOWGDamageType::Blunt;
 	Hit.Knockback = (Hand ? Hand->Knockback : 100.f) * (bHeavy ? 1.5f : 1.f);
 	Hit.Source = Character;
@@ -90,6 +91,10 @@ void AOWGGameMode::Attack(AOWGCharacter* Character, bool bHeavy)
 	else
 	{
 		return; // Luftschlag nutzt nichts ab
+	}
+	if (!Cast<AOWGBuilding>(Target))
+	{
+		TrainSkill(Player, Skill); // An Waenden uebt man nichts.
 	}
 	WearDown(Player, Character, EOWGEquipSlot::MainHand);
 	CallPets(Player->ActiveCharacter->Summary.Id, Target);
@@ -141,7 +146,8 @@ void AOWGGameMode::Shoot(AOWGCharacter* Character, const FVector& Direction)
 	const FTransform Start(Aim.Rotation(), Character->GetActorLocation() + FVector(0.0, 0.0, 55.0) + Aim * 60.0);
 	AOWGProjectile* Projectile = GetWorld()->SpawnActorDeferred<AOWGProjectile>(
 		AOWGProjectile::StaticClass(), Start, nullptr, Character, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-	Projectile->Damage = (Weapon->Damage + AmmoDamage) * Draw;
+	Projectile->Damage = (Weapon->Damage + AmmoDamage) * Draw * (1.f + GetSkillBonus(Player, Weapon->Skill));
+	Projectile->Skill = Weapon->Skill;
 	Projectile->DamageType = Weapon->DamageType;
 	Projectile->Knockback = Weapon->Knockback;
 	Projectile->Thrown = Thrown;
@@ -168,11 +174,13 @@ void AOWGGameMode::HandleImpact(AOWGProjectile& Projectile, const FHitResult& Im
 		const AOWGPlayerController* Other = Victim ? Victim->GetController<AOWGPlayerController>() : nullptr;
 		if (Animal && (!Animal->IsTamed() || CanHarm(Self, Animal->OwnerCharacter)))
 		{
+			TrainSkill(Shooter->GetController<AOWGPlayerController>(), Projectile.Skill);
 			HitAnimal(Animal, Hit);
 			CallPets(Self, Target);
 		}
 		else if (Other && Other->ActiveCharacter.IsSet() && CanHarm(Self, Other->ActiveCharacter->Summary.Id))
 		{
+			TrainSkill(Shooter->GetController<AOWGPlayerController>(), Projectile.Skill);
 			HitPlayer(Victim, Hit);
 			CallPets(Self, Target);
 		}
@@ -247,7 +255,8 @@ void AOWGGameMode::HitPlayer(AOWGCharacter* Victim, const FOWGHit& Hit)
 		const EOWGEquipSlot Slot = Inventory->GetWorn(EOWGEquipSlot::OffHand) ? EOWGEquipSlot::OffHand : EOWGEquipSlot::MainHand;
 		const FOWGItemRow* Guard = Inventory->GetWorn(Slot);
 		const bool bParry = Now - Victim->BlockStart < OWGSettings::Get(TEXT("ParryWindow"));
-		const float Power = (Guard ? Guard->Block : 2) * (bParry ? OWGSettings::Get(TEXT("ParryFactor")) : 1.f);
+		const float Power = (Guard ? Guard->Block : 2) * (bParry ? OWGSettings::Get(TEXT("ParryFactor")) : 1.f) * (1.f + GetSkillBonus(Player, TEXT("Blocking")));
+		TrainSkill(Player, TEXT("Blocking"));
 		WearDown(Player, Victim, Slot);
 		if (Damage <= Power)
 		{
@@ -426,7 +435,8 @@ void AOWGGameMode::FeedWildAnimal(AOWGPlayerController* Player, AOWGCharacter* C
 
 	Character->GetInventory()->RemoveItems({ { Item, 1 } });
 	Animal->NextFeedTime = Now + OWGSettings::Get(TEXT("FeedPause"));
-	Animal->GainTrust(100.f / FMath::Max(1, Row->TameEffort) * (Animal->IsYoung() ? OWGSettings::Get(TEXT("YoungTrustFactor")) : 1.f));
+	Animal->GainTrust(100.f / FMath::Max(1, Row->TameEffort) * (Animal->IsYoung() ? OWGSettings::Get(TEXT("YoungTrustFactor")) : 1.f) * (1.f + GetSkillBonus(Player, TEXT("Taming"))));
+	TrainSkill(Player, TEXT("Taming"));
 	if (Animal->Trust < 99.5f)
 	{
 		Player->ClientNotify(FString::Printf(TEXT("%s fasst Vertrauen: %d %%"), *Name, FMath::RoundToInt32(Animal->Trust)));

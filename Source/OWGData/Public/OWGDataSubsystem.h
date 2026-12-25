@@ -46,6 +46,9 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<UDataTable> Settings;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> Skills;
+
 	/** nullptr, wenn es die ID nicht gibt */
 	template <typename RowType>
 	static const RowType* Find(const UDataTable* Table, FName Id)

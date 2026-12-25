@@ -1,0 +1,17 @@
+[
+	{"Name": "Running", "DisplayName": "Laufen", "Info": "Rennen kostet weniger Ausdauer", "Gain": 0.2, "Bonus": 0.5},
+	{"Name": "Swimming", "DisplayName": "Schwimmen", "Info": "Schwimmen kostet weniger Ausdauer", "Gain": 0.5, "Bonus": 0.5},
+	{"Name": "Endurance", "DisplayName": "Ausdauer", "Info": "Ausdauer kommt schneller zurück", "Gain": 0.12, "Bonus": 0.5},
+	{"Name": "Sneaking", "DisplayName": "Schleichen", "Info": "Tiere bemerken dich später", "Gain": 0.3, "Bonus": 0.5},
+	{"Name": "Swords", "DisplayName": "Schwerter", "Info": "Mehr Schaden mit Schwertern", "Gain": 1.0, "Bonus": 0.5},
+	{"Name": "Axes", "DisplayName": "Äxte", "Info": "Mehr Schaden mit Äxten", "Gain": 1.0, "Bonus": 0.5},
+	{"Name": "Spears", "DisplayName": "Speere", "Info": "Mehr Schaden mit Speeren und Pilum", "Gain": 1.0, "Bonus": 0.5},
+	{"Name": "Blunt", "DisplayName": "Stumpfe Waffen", "Info": "Mehr Schaden mit Keulen und Streitkolben", "Gain": 1.0, "Bonus": 0.5},
+	{"Name": "Fists", "DisplayName": "Faustkampf", "Info": "Mehr Schaden ohne Waffe", "Gain": 1.0, "Bonus": 1.0},
+	{"Name": "Bows", "DisplayName": "Bögen", "Info": "Mehr Schaden mit Bogen und Armbrust", "Gain": 1.0, "Bonus": 0.5},
+	{"Name": "Blocking", "DisplayName": "Blocken", "Info": "Fängt mehr Schaden ab", "Gain": 1.0, "Bonus": 0.5},
+	{"Name": "Woodcutting", "DisplayName": "Holzfällen", "Info": "Bäume fallen schneller", "Gain": 0.5, "Bonus": 1.0},
+	{"Name": "Mining", "DisplayName": "Bergbau", "Info": "Steine und Erze brechen schneller", "Gain": 0.5, "Bonus": 1.0},
+	{"Name": "Digging", "DisplayName": "Graben", "Info": "Graben kostet weniger Ausdauer", "Gain": 0.5, "Bonus": 0.5},
+	{"Name": "Taming", "DisplayName": "Tierzähmen", "Info": "Tiere fassen schneller Vertrauen", "Gain": 2.0, "Bonus": 1.0}
+]

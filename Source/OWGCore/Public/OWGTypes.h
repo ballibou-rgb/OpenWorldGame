@@ -204,6 +204,39 @@ struct OWGCORE_API FOWGBuildingRecord
 	TArray<FOWGItemStack> Contents;
 };
 
+/** Eine Fertigkeit, die durch Benutzen waechst */
+USTRUCT()
+struct OWGCORE_API FOWGSkill
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName Skill;
+
+	/** 0 bis 100. Die Nachkommastelle ist der Fortschritt zur naechsten Stufe. */
+	UPROPERTY()
+	float Level = 0.f;
+
+	/** Wie in Valheim: Jede Stufe braucht mehr Uebung als die davor. */
+	void Train(float Points)
+	{
+		while (Points > 0.f && Level < 100.f)
+		{
+			const float Whole = float(FMath::FloorToInt32(Level));
+			const float Needed = 0.5f * float(FMath::Pow(double(Whole) + 1.0, 1.5)) + 0.5f;
+			const float Missing = (Whole + 1.f - Level) * Needed;
+			if (Points < Missing)
+			{
+				// Gerundet darf die Stufe nicht schon voll sein, solange noch Punkte fehlen.
+				Level = FMath::Min(Level + Points / Needed, Whole + 0.9999f);
+				return;
+			}
+			Points -= Missing;
+			Level = Whole + 1.f;
+		}
+	}
+};
+
 /** Ein Spatenstich oder eine Aufschuettung: eine Kugel in Schritten von 10 cm. Klein, denn davon gibt es viele. */
 USTRUCT()
 struct OWGCORE_API FOWGDig
@@ -271,4 +304,5 @@ struct FOWGCharacterRecord
 	/** Rezepte fremder Epochen, die der Charakter gelernt hat */
 	TArray<FName> LearnedRecipes;
 	TArray<FOWGQuestProgress> Quests;
+	TArray<FOWGSkill> Skills;
 };

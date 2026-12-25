@@ -15,6 +15,7 @@
 
 TFunction<void(AOWGAnimal&, AActor&)> AOWGAnimal::OnStrike;
 TFunction<APawn*(const FGuid&)> AOWGAnimal::FindOwnerPawn;
+TFunction<float(const APawn&)> AOWGAnimal::GetSneakFactor;
 
 AOWGAnimal::AOWGAnimal()
 {
@@ -172,7 +173,7 @@ APawn* AOWGAnimal::FindNearestPlayer(double& OutDistance) const
 		{
 			const ACharacter* Character = Cast<ACharacter>(Pawn);
 			const bool bSneaking = Character && Character->GetCharacterMovement()->IsCrouching();
-			const double Distance = FVector::Dist(Pawn->GetActorLocation(), GetActorLocation()) / (bSneaking ? FMath::Max(0.05f, OWGSettings::Get(TEXT("SneakSight"))) : 1.f);
+			const double Distance = FVector::Dist(Pawn->GetActorLocation(), GetActorLocation()) / (bSneaking ? FMath::Max(0.05f, OWGSettings::Get(TEXT("SneakSight")) * (GetSneakFactor ? GetSneakFactor(*Pawn) : 1.f)) : 1.f);
 			if (Distance < OutDistance)
 			{
 				Nearest = Pawn;

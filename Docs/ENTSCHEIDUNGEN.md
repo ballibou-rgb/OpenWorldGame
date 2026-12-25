@@ -49,6 +49,24 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Tasten: links schlagen oder spannen, Mitte schwerer Schlag, rechts blocken, rechts + Leertaste ausweichen, E benutzen und füttern.
 - Offen: Animationen, Kombos, Geräusche, Brandpfeile, Bogen gezielt zoomen.
 
+## Fertigkeiten (vom Nutzer entschieden, Code da)
+- Man wird durch Benutzen besser, wie in Valheim, Stufe 0 bis 100. Jede Stufe braucht mehr Übung. Liste und Werte: `Skills.json`.
+- Laufen, Schwimmen, Ausdauer, Schleichen, Waffenarten, Blocken, Holzfällen, Bergbau, Graben, Tierzähmen.
+- Beim Tod gehen wie in Valheim 5 % jeder Fertigkeit verloren (`SkillLossPercent`, 0 schaltet das ab).
+- Rennen mit Umschalt, kostet Ausdauer. **Tauchen** kommt zusammen mit dem echten Wasser, vorher gibt es nichts zum Tauchen.
+
+## Handel (vom Nutzer entschieden, Code da)
+- Nur direkt von Spieler zu Spieler, mit Münzen oder Waren. Händler als NPC vielleicht später.
+- Beide müssen sich anfragen und nah beieinander stehen. Jeder sieht Menge und Zustand der Ware. Getauscht wird erst, wenn beide
+  zusagen, und jede Änderung hebt die Zusagen auf.
+- Münzen sind normale Gegenstände (Denar, Pfennig, Hacksilber), geprägt aus Silbererz. Was sie wert sind, machen die Spieler aus.
+
+## Tierprodukte (Wunsch des Nutzers, Code da)
+- Zahme Tiere geben regelmäßig etwas: Huhn Eier und Federn, Kuh, Ziege, Schaf, Kamel und Rentier Milch, Schaf Wolle, Biene Honig und
+  Wachs, Hirsch und Elch Geweih, fast alle Mist. Takt je Art: `ProductMinutes` in `Animals.json`.
+- Daraus wird: Käse, Butter, Spiegeleier, Honigkuchen, Kerzen, Pfeile (brauchen Federn), Knochenmesser, Geweihhacke, Hornbogen.
+- Offen: Müssen Tiere gefüttert werden, damit sie etwas geben? Zucht mit Nachwuchs?
+
 ## Begleiter (Wunsch des Nutzers, Code da)
 - Ein gefangenes Tier nicht töten, sondern füttern: Mit jeder Fütterung wächst das Vertrauen, bei 100 % ist es zahm.
   Wie oft (`TameEffort`) und womit (`Diet`), steht je Art in `Animals.json`. Jungtiere fassen doppelt so schnell Vertrauen.

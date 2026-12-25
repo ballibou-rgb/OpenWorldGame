@@ -23,6 +23,7 @@ void UOWGDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Recipes = LoadTable(TEXT("Recipes"), FOWGRecipeRow::StaticStruct());
 	Buildables = LoadTable(TEXT("Buildables"), FOWGBuildableRow::StaticStruct());
 	Quests = LoadTable(TEXT("Quests"), FOWGQuestRow::StaticStruct());
+	Skills = LoadTable(TEXT("Skills"), FOWGSkillRow::StaticStruct());
 	Settings = LoadTable(TEXT("Settings"), FOWGSettingRow::StaticStruct());
 }
 

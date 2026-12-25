@@ -51,6 +51,7 @@ void AOWGPlayerController::SyncProgress()
 	Progress.Grave = Record.GraveLocation;
 	Progress.Explored = Record.Explored;
 	Progress.KnownItems = Record.KnownItems;
+	Progress.Skills = Record.Skills;
 }
 
 bool AOWGPlayerController::CanUse(FName Epoch, int32 Stage) const
@@ -165,6 +166,36 @@ void AOWGPlayerController::ClientShowStorage_Implementation(
 void AOWGPlayerController::ServerDemolish_Implementation()
 {
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Demolish(this);
+}
+
+void AOWGPlayerController::ClientShowTrade_Implementation(const FOWGTradeView& View)
+{
+	OnShowTrade.Broadcast(View);
+}
+
+void AOWGPlayerController::ClientCloseTrade_Implementation()
+{
+	OnCloseTrade.Broadcast();
+}
+
+void AOWGPlayerController::ServerRequestTrade_Implementation(AOWGPlayerState* Target)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->RequestTrade(this, Target);
+}
+
+void AOWGPlayerController::ServerChangeOffer_Implementation(FName Item, int32 Change)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->ChangeOffer(this, Item, Change);
+}
+
+void AOWGPlayerController::ServerAcceptTrade_Implementation(int32 Revision)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->AcceptTrade(this, Revision);
+}
+
+void AOWGPlayerController::ServerEndTrade_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->EndTrade(this, TEXT("Handel abgebrochen."));
 }
 
 void AOWGPlayerController::ServerGive_Implementation(AOWGPlayerState* Target, FName Item)

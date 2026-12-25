@@ -207,7 +207,8 @@ void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFil
 	{
 		return;
 	}
-	if (!Character->GetVitals()->SpendStamina(OWGSettings::Get(TEXT("StaminaPerAction"))))
+	const FName Skill = bRock ? TEXT("Mining") : TEXT("Digging");
+	if (!Character->GetVitals()->SpendStamina(OWGSettings::Get(TEXT("StaminaPerAction")) * (1.f - GetSkillBonus(Player, TEXT("Digging")))))
 	{
 		Player->ClientNotify(TEXT("Du bist erschöpft."));
 		return;
@@ -243,6 +244,7 @@ void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFil
 			}
 		}
 	}
+	TrainSkill(Player, Skill);
 	WearDown(Player, Character, EOWGEquipSlot::MainHand);
 
 	for (AOWGTerrainChunk* Chunk : ApplyDig(Dig))
