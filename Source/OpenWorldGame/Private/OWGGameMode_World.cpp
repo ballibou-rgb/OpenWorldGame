@@ -263,27 +263,35 @@ bool AOWGGameMode::IsBuildingNear(const FVector& Location, double Distance, TFun
 	return false;
 }
 
+bool AOWGGameMode::IsCovered(const FVector& Location, const AActor* Ignored) const
+{
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(Ignored);
+	FHitResult Hit;
+	return GetWorld()->LineTraceSingleByObjectType(Hit, Location, Location + FVector(0.0, 0.0, 3000.0),
+			FCollisionObjectQueryParams(ECC_WorldStatic), Params)
+		&& Cast<AOWGBuilding>(Hit.GetActor()) != nullptr;
+}
+
 bool AOWGGameMode::IsUnderRoof(const AOWGCharacter* Character) const
 {
-	const FVector Start = Character->GetActorLocation();
-	FHitResult Hit;
-	return GetWorld()->LineTraceSingleByObjectType(Hit, Start, Start + FVector(0.0, 0.0, 1500.0),
-			FCollisionObjectQueryParams(ECC_WorldStatic))
-		&& Cast<AOWGBuilding>(Hit.GetActor()) != nullptr;
+	return IsCovered(Character->GetActorLocation(), Character);
 }
 
 float AOWGGameMode::GetFeltTemperature(const AOWGCharacter* Character) const
 {
-	const float SeasonOffsets[] = { OWGSettings::Get(TEXT("SeasonSpring")), OWGSettings::Get(TEXT("SeasonSummer")),
-		OWGSettings::Get(TEXT("SeasonAutumn")), OWGSettings::Get(TEXT("SeasonWinter")) };
-	const float NightOffset = OWGSettings::Get(TEXT("NightTemperature"));
 	const float FireWarmth = OWGSettings::Get(TEXT("FireWarmth"));
 	const float ComfortTemperature = OWGSettings::Get(TEXT("ClothingComfort"));
 
 	const AOWGGameState* State = GetWorldState();
 	const FVector Location = Character->GetActorLocation();
-	float Temperature = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location))->Temperature;
-	Temperature += SeasonOffsets[uint8(State->GetSeason())] + (State->IsNight() ? NightOffset : 0.f);
+	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location));
+	float Temperature = OWGWeather::GetAirTemperature(*Biome, int32(State->GetSeason()), State->IsNight());
+	if (!IsUnderRoof(Character))
+	{
+		const FOWGWeather Weather = State->GetWeather(Location);
+		Temperature -= Weather.Rain * OWGSettings::Get(TEXT("RainChill")) + Weather.Wind * OWGSettings::Get(TEXT("WindChill"));
+	}
 	if (IsBuildingNear(Location, OWGSettings::Get(TEXT("FireRadius")), IsFire))
 	{
 		Temperature += FireWarmth;
@@ -332,6 +340,7 @@ void AOWGGameMode::TickSurvival()
 		}
 	}
 	TickWatchdogs();
+	TickLightning();
 }
 
 void AOWGGameMode::TickBuildings()
@@ -342,6 +351,8 @@ void AOWGGameMode::TickBuildings()
 	}
 	TickLoot();
 	TickWars();
+	TickRain();
+	TickFire();
 }
 
 void AOWGGameMode::TickSpoilage()
@@ -518,6 +529,10 @@ AActor* AOWGGameMode::FindTarget(const AOWGCharacter* Character) const
 				// Fremde Fallen reagieren nur, wenn man sie ueberhaupt bemerkt hat.
 				return CanSeeTrap(*Building, Character->GetController());
 			}
+			if (Building->IsBurning())
+			{
+				return true; // Loeschen darf jeder.
+			}
 			return (Function != EOWGBuildFunction::Structure && Function != EOWGBuildFunction::Station && Function != EOWGBuildFunction::Trap)
 				|| CanHarm(Self, Building->GetRecord().Owner);
 		}
@@ -638,6 +653,20 @@ void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Char
 
 void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building, FName Item)
 {
+	if (Building->IsBurning())
+	{
+		UOWGInventoryComponent* Inventory = Character->GetInventory();
+		if (Inventory->RemoveItems({ { TEXT("FreshWater"), 1 } }) || Inventory->RemoveItems({ { TEXT("SaltWater"), 1 } }))
+		{
+			Extinguish(Building);
+			Player->ClientNotify(TEXT("Gelöscht!"));
+		}
+		else
+		{
+			Player->ClientNotify(TEXT("Es brennt! Zum Löschen brauchst du Wasser."));
+		}
+		return;
+	}
 	const FGuid& Self = Player->ActiveCharacter->Summary.Id;
 	if (Building->GetRow()->Function == EOWGBuildFunction::Trap && !Building->GetRow()->bReusable)
 	{

@@ -72,4 +72,16 @@ void AOWGGameState::SetWorldCode(const FString& Code)
 void AOWGGameState::OnRep_WorldCode()
 {
 	OWGBiomeMap::Generate(WorldCode);
+	WeatherSeed = OWGWeather::MakeSeed(WorldCode);
+}
+
+FOWGWeather AOWGGameState::GetWeather(const FVector& Location) const
+{
+	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location));
+	return Biome ? OWGWeather::Get(WeatherSeed, GetWorldTime(), Location, *Biome, int32(GetSeason()), GetHour()) : FOWGWeather();
+}
+
+void AOWGGameState::MulticastLightning_Implementation(FVector Location)
+{
+	OnLightning.Broadcast(Location);
 }

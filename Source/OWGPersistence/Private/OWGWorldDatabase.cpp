@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 6;
+	constexpr int32 SchemaVersion = 7;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
 	constexpr int32 EquipmentOffset = 1000;
 
@@ -178,9 +178,22 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 6 && !UpgradeToVersion6())
+		{
+			return false;
+		}
+		// Version 7: Braende
+		return Run(TEXT("ALTER TABLE building ADD COLUMN burning INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("PRAGMA user_version = 7"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion6()
+{
+	return Transaction([this]
+	{
 		// Version 6: Was ein Charakter schon kennt
-		return Run(TEXT("CREATE TABLE known_item (character_id TEXT NOT NULL REFERENCES character (id), item TEXT NOT NULL, PRIMARY KEY (character_id, item))"))
-			&& Run(TEXT("PRAGMA user_version = 6"));
+		return Run(TEXT("CREATE TABLE known_item (character_id TEXT NOT NULL REFERENCES character (id), item TEXT NOT NULL, PRIMARY KEY (character_id, item))"));
 	});
 }
 
@@ -455,11 +468,11 @@ bool FOWGWorldDatabase::SaveBuilding(const FOWGBuildingRecord& Record)
 {
 	return Transaction([&]
 	{
-		if (!Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"),
+		if (!Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)"),
 				Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
 				double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), double(Record.Yaw),
 				Record.Health, Record.FuelUntil, Record.Crop.ToString(), Record.RipeAt, int32(Record.bFertilized), int32(Record.bWatered),
-				int32(Record.bOpen), int32(Record.bArmed))
+				int32(Record.bOpen), int32(Record.bArmed), int32(Record.bBurning))
 			|| !Run(TEXT("DELETE FROM building_item WHERE building_id = ?1"), Record.Id.ToString()))
 		{
 			return false;
@@ -494,7 +507,7 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 	}
 
 	FSQLitePreparedStatement Statement = Prepare(
-		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed FROM building"));
+		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning FROM building"));
 	return ReadRows(Statement, [&]
 	{
 		FOWGBuildingRecord& Record = Out.AddDefaulted_GetRef();
@@ -511,6 +524,7 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 		Record.bWatered = ReadInt(Statement, 12) != 0;
 		Record.bOpen = ReadInt(Statement, 13) != 0;
 		Record.bArmed = ReadInt(Statement, 14) != 0;
+		Record.bBurning = ReadInt(Statement, 15) != 0;
 		if (TArray<FOWGItemStack>* Stacks = Contents.Find(Record.Id))
 		{
 			Record.Contents = MoveTemp(*Stacks);

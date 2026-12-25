@@ -322,10 +322,10 @@ FText UOWGUISubsystem::GetStatusText() const
 	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Pawn->GetActorLocation()));
 	const float Hour = State->GetHour();
 	return FText::FromString(FString::Printf(
-		TEXT("Leben %d   Essen %d   Wasser %d   Ausdauer %d   %d °C%s\n%s, Tag %d, %s, %02d:%02d Uhr"),
+		TEXT("Leben %d   Essen %d   Wasser %d   Ausdauer %d   %d °C%s\n%s, Tag %d, %s, %02d:%02d Uhr, %s"),
 		FMath::CeilToInt32(Vitals.Health), FMath::CeilToInt32(Vitals.Food), FMath::CeilToInt32(Vitals.Water),
 		FMath::CeilToInt32(Vitals.Stamina), FMath::RoundToInt32(Component->GetTemperature()),
 		Component->IsInSmoke() ? TEXT("   RAUCH!") : TEXT(""),
 		Biome ? *Biome->DisplayName : TEXT("?"), State->GetDay(), SeasonNames[uint8(State->GetSeason())],
-		int32(Hour), int32(Hour * 60.f) % 60));
+		int32(Hour), int32(Hour * 60.f) % 60, State->GetWeather(Pawn->GetActorLocation()).GetName()));
 }

@@ -47,6 +47,7 @@ void AOWGBuilding::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AOWGBuilding, bRipe);
 	DOREPLIFETIME(AOWGBuilding, bOpen);
 	DOREPLIFETIME(AOWGBuilding, bArmed);
+	DOREPLIFETIME(AOWGBuilding, bBurning);
 	DOREPLIFETIME(AOWGBuilding, Support);
 }
 
@@ -135,13 +136,14 @@ void AOWGBuilding::UpdateTimedState()
 	const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
 	const bool bNewLit = Record.FuelUntil > Now;
 	const bool bNewRipe = !Record.Crop.IsNone() && Record.RipeAt <= Now;
-	if (bNewLit != bLit || bNewRipe != bRipe || Record.Crop != Crop || Record.bOpen != bOpen || Record.bArmed != bArmed)
+	if (bNewLit != bLit || bNewRipe != bRipe || Record.Crop != Crop || Record.bOpen != bOpen || Record.bArmed != bArmed || Record.bBurning != bBurning)
 	{
 		bLit = bNewLit;
 		bRipe = bNewRipe;
 		Crop = Record.Crop;
 		bOpen = Record.bOpen;
 		bArmed = Record.bArmed;
+		bBurning = Record.bBurning;
 		OnRep_State();
 		FlushNetDormancy();
 	}
@@ -186,7 +188,8 @@ void AOWGBuilding::OnRep_State()
 		Mesh->SetRelativeScale3D(FVector(Row->SizeX, Row->SizeY, Row->SizeZ * (bFlat ? 0.3 : 1.0)));
 	}
 
-	Light->SetVisibility(bLit);
+	Light->SetVisibility(bLit || bBurning);
+	Light->SetLightColor(bBurning ? FLinearColor(1.f, 0.25f, 0.05f) : FLinearColor(1.f, 0.55f, 0.2f));
 
 	CropMesh->SetVisibility(!Crop.IsNone());
 	CropMesh->SetRelativeScale3D(bRipe ? FVector(1.8f, 1.8f, 1.2f) : FVector(1.2f, 1.2f, 0.4f));

@@ -19,6 +19,7 @@ Der Linux-Client ist auf `datanet` ebenfalls gebaut und gepackt (alter Stand `fd
 
 ### Phase 6
 - **Welt:** beim ersten Start aus einem Weltcode erzeugt, 18 Biome auf 2,4 x 2,4 km, 10 Baumarten, Tag/Nacht, Jahreszeiten, Start je Epoche in einem anderen Biom
+- **Wetter und Feuer:** ziehende Fronten je Biom und Jahreszeit, Blitzeinschläge, Brände, die sich ausbreiten und gelöscht werden können
 - **Überleben:** Leben, Hunger, Durst, Ausdauer, Temperatur mit Kleidung und Feuer, Rauch unter Dächern ohne Kamin
 - **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Einrasten an Nachbarteilen, Statik mit Einsturz, freies Drehen, Vorschau, Abreißen,
   Baumenü mit Kategorien, Inventar mit Feldern, sichtbar ist nur, was man schon kann

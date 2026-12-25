@@ -2,11 +2,14 @@
 
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
@@ -57,6 +60,9 @@ AOWGTestArena::AOWGTestArena()
 	USkyAtmosphereComponent* Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
 	Atmosphere->SetupAttachment(RootComponent);
 
+	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog"));
+	Fog->SetupAttachment(RootComponent);
+
 	USkyLightComponent* SkyLight = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyLight"));
 	SkyLight->SetupAttachment(RootComponent);
 	SkyLight->SetMobility(EComponentMobility::Movable);
@@ -74,13 +80,15 @@ void AOWGTestArena::BeginPlay()
 
 void AOWGTestArena::ColorTiles()
 {
+	const FLinearColor SnowColor(0.85f, 0.88f, 0.92f);
 	for (int32 Index = 0; Index < Tiles.Num(); ++Index)
 	{
 		const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeOfTile(Index));
 		UMaterialInstanceDynamic* Material = Tiles[Index]->CreateDynamicMaterialInstance(0);
 		if (Biome && Material)
 		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Biome->Color)));
+			Material->SetVectorParameterValue(TEXT("Color"),
+				!Biome->bOpenWater && OWGWeather::GetAirTemperature(*Biome, ShownSeason, false) <= 0.f ? SnowColor : FLinearColor(FColor::FromHex(Biome->Color)));
 		}
 	}
 }
@@ -89,14 +97,36 @@ void AOWGTestArena::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	// Der Weltcode kann vor oder nach dem Boden ankommen.
-	if (ShownRevision != OWGBiomeMap::GetRevision())
+	AOWGGameState* WorldState = GetWorld()->GetGameState<AOWGGameState>();
+	const int32 Season = WorldState ? int32(WorldState->GetSeason()) : 0;
+	if (ShownRevision != OWGBiomeMap::GetRevision() || ShownSeason != Season)
 	{
 		ShownRevision = OWGBiomeMap::GetRevision();
+		ShownSeason = Season;
 		ColorTiles();
 	}
+	if (WorldState && !bListening)
+	{
+		bListening = true;
+		WorldState->OnLightning.AddUObject(this, &AOWGTestArena::ShowLightning);
+	}
+	Flash = FMath::Max(0.f, Flash - DeltaSeconds * 4.f);
 	if (const AOWGGameState* State = GetWorld()->GetGameState<AOWGGameState>())
 	{
 		// 6 Uhr: Sonne am Horizont, 12 Uhr: im Zenit, nachts unter dem Boden
 		Sun->SetRelativeRotation(FRotator((6.f - State->GetHour()) * 15.f, 30.f, 0.f));
+
+		// Wetter dort, wo der Spieler gerade ist
+		const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+		const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+		const FOWGWeather Weather = State->GetWeather(Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector);
+		constexpr float ClearSun = 10.f;
+		Sun->SetIntensity(ClearSun * (1.f - 0.85f * Weather.Clouds) + Flash * 40.f);
+		Fog->SetFogDensity(0.005f + 0.15f * FMath::Max3(Weather.Fog, Weather.Sand, Weather.Rain * 0.3f));
 	}
+}
+
+void AOWGTestArena::ShowLightning(const FVector&)
+{
+	Flash = 1.f;
 }

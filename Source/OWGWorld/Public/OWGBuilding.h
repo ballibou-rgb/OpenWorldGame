@@ -58,6 +58,7 @@ public:
 	const FOWGBuildableRow* GetRow() const;
 	bool IsLit() const { return bLit; }
 	bool IsRipe() const { return bRipe; }
+	bool IsBurning() const { return bBurning; }
 
 private:
 	UFUNCTION()
@@ -79,6 +80,9 @@ private:
 
 	UPROPERTY(Replicated)
 	float Support = 100.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_State)
+	bool bBurning = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_State)
 	bool bOpen = false;

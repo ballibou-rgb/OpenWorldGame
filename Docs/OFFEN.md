@@ -15,7 +15,7 @@
 - Stufenweises Licht: Talg-/Wachskerzen, Laternen, Feuerschalen (bisher Fackel, Tranlampe, Feuer)
 - Ratten verderben Vorräte, Katzen schützen davor
 - Aquädukt, Mühle, Räucherei und Therme mit eigener Funktion (bisher nur Bauteil), dazu Holzrinne, Wasserrad, Schöpfrad, Damm
-- Wetter, Blitze, Feuer, Graben, fließendes Wasser, siehe `ENTSCHEIDUNGEN.md`
+- Graben, fließendes Wasser, sichtbarer Regen, Schnee und Flammen, siehe `ENTSCHEIDUNGEN.md`
 - Geschichte, Ton, Musik
 - Admin-Befehle, automatische Sicherungen
 

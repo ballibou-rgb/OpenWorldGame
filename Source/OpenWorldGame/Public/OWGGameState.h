@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "OWGTypes.h"
+#include "OWGWeather.h"
 #include "OWGGameState.generated.h"
 
 enum class EOWGSeason : uint8
@@ -29,6 +30,14 @@ public:
 	int32 GetDay() const;
 	EOWGSeason GetSeason() const;
 	bool IsNight() const;
+
+	FOWGWeather GetWeather(const FVector& Location) const;
+
+	/** Zeigt allen einen Blitzeinschlag. */
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastLightning(FVector Location);
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnLightning, const FVector&);
+	FOnLightning OnLightning;
 
 	const FOWGGroup* FindGroup(const FGuid& Id) const;
 	const FOWGRelationEntry* FindRelation(const FGuid& First, const FGuid& Second) const;
@@ -62,4 +71,6 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_WorldCode)
 	FString WorldCode;
+
+	uint32 WeatherSeed = 0;
 };

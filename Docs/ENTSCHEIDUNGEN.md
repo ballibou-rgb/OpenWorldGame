@@ -51,11 +51,16 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Tab Inventar, Ausrüstung und Handwerk. B Baumenü mit Kategorien. J Aufgaben, Gruppe, Diplomatie. M Karte.
 - Offen: Bilder für Gegenstände und Bauteile (bis dahin Farben), Ziehen mit der Maus statt zwei Klicks, Hammer als Bauwerkzeug.
 
-## Wetter, Feuer, Graben (Wunsch des Nutzers, noch nicht gebaut)
-- **Jahreszeiten** gibt es als Rechnung (Temperatur, kein Säen im Winter). Es fehlen Schnee, kahle Bäume, zugefrorenes Wasser.
-- **Zufälliges, aber glaubwürdiges Wetter:** passend zu Biom und Jahreszeit, mit Übergängen statt Sprüngen.
-- **Blitze** treffen bevorzugt Hohes und einzeln Stehendes, auch Spieler (Schaden). Holz kann in Brand geraten.
-- **Feuer** breitet sich auf Brennbares aus, Regen löscht, Stein brennt nicht. Verbrannte Teile verlieren ihren Halt (Statik).
+## Wetter und Feuer (Code da)
+- Wetter zieht als Fronten über die Karte und folgt allein aus Weltcode, Weltzeit und Ort (`OWGWeather`). Je Biom und Jahreszeit
+  verschieden: Regen, Schnee, Gewitter, Nebel, Sandsturm. Ein Wetter dauert rund 15 echte Minuten.
+- Regen und Wind kühlen im Freien, gießen Äcker und löschen Feuer ohne Dach. Schnee färbt den Boden, wo es friert.
+- **Blitze** schlagen in der Nähe von Spielern ein und treffen bevorzugt Hohes: Bäume, Türme, Personen im Freien. Rüstung hilft nicht.
+- **Feuer** greift auf berührende brennbare Teile über, verletzt Nahestehende und zerstört Teile, danach entscheidet die Statik.
+  Löschen kann jeder mit Wasser. Offenes Feuer direkt an Holz kann selten einen Brand auslösen. Stein brennt nie.
+- Offen: sichtbarer Regen, Schneefall, Blitz, Donner und Flammen (Client), Brandpfeile, zugefrorenes Wasser, kahle Bäume.
+
+## Graben und Wasser (Wunsch des Nutzers, noch nicht gebaut)
 - **Graben wie in echt, ausdrücklich mehr als in Valheim:** Löcher, Gräben, Tunnel, Räume unter der Erde, darin bauen.
 - **Wasser umleiten:** Fluss- und Meerwasser läuft in gegrabene Kanäle.
 - Technische Folge: Die normale Unreal-Landschaft kann keine Höhlen und Tunnel. Nötig ist ein Gelände aus Volumen (Voxel). Das muss
@@ -65,6 +70,8 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Vorschlag von Claude zum Wasser: zwei Teile. (1) Offenes Wasser in groben Zellen mit Wasserstand, fließt bergab, füllt Gräben und
   Becken. (2) Leitungen (Rinne, Aquädukt, Rohr) als Netz mit Durchfluss und Gefälle. Bergauf nur mit Schöpfrad. Wasserräder treiben
   Mühle, Säge und Hammerwerk an. Hochwasser durch Starkregen und Schneeschmelze, Dämme und Deiche schützen.
+- **Regen sammelt sich** in Löchern und füllt sie je nach Stärke über Tage oder Wochen. Häuser können durch Fehlbau volllaufen, etwa
+  Keller ohne Abfluss oder unter dem Wasserspiegel. Dann gehen Feuer aus, Vorräte und Betten leiden.
 - Vorschlag von Claude, offen: Tunnel brauchen Stützen, Erze liegen unterirdisch, Untergraben von Mauern.
 
 ## Fortschritt

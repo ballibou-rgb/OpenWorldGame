@@ -115,6 +115,17 @@ struct OWGDATA_API FOWGBiomeRow : public FTableRowBase
 	UPROPERTY()
 	float Temperature = 15.f;
 
+	/** Anteil der Zeit mit Regen oder Schnee, 0 bis 1 */
+	UPROPERTY()
+	float Rainfall = 0.f;
+
+	/** Anteil der Zeit mit Nebel, morgens mehr */
+	UPROPERTY()
+	float FogShare = 0.f;
+
+	UPROPERTY()
+	float SandstormShare = 0.f;
+
 	UPROPERTY()
 	FString Color;
 };
@@ -421,6 +432,10 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 
 	UPROPERTY()
 	int32 Health = 100;
+
+	/** 0 = brennt nie, 1 = faengt sofort Feuer */
+	UPROPERTY()
+	float Flammability = 0.f;
 
 	/** Statik: Verlust an Halt, wenn das Teil auf einem anderen steht. Boden gibt 100. */
 	UPROPERTY()

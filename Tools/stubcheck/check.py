@@ -20,7 +20,7 @@ for f in glob.glob(root+'/**/*.h',recursive=True)+glob.glob(root+'/**/*.cpp',rec
         if 'GENERATED_BODY()' in l:
             sup=f'typedef {cls[3]} Super; ' if cls[3] else ''
             l='public: '+sup+('static UScriptStruct* StaticStruct();' if cls[1]=='struct' else 'static UClass* StaticClass(); private:')
-        if re.search(r'UFUNCTION\((Server|Client)',l): rpc=True
+        if re.search(r'UFUNCTION\((Server|Client|NetMulticast)',l): rpc=True
         elif rpc and l.strip():
             l=l+' '+re.sub(r'(\w+)\(',r'\1_Implementation(',l.strip(),count=1); rpc=False
         out.append(l)

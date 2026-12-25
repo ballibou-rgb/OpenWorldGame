@@ -63,5 +63,21 @@
 	{"Name": "BuildReachMeters", "Value": 8.0, "Info": "Bauen: So weit weg darf ein Bauteil stehen"},
 	{"Name": "SnapMeters", "Value": 1.0, "Info": "Bauen: Aus dieser Entfernung rasten Teile aneinander ein"},
 	{"Name": "CollapseRefund", "Value": 30.0, "Info": "Statik: So viel Prozent Material bleibt von eingestürzten Teilen liegen"},
-	{"Name": "CollapseDamage", "Value": 25.0, "Info": "Statik: Schaden, wenn ein Teil auf eine Figur stürzt"}
+	{"Name": "CollapseDamage", "Value": 25.0, "Info": "Statik: Schaden, wenn ein Teil auf eine Figur stürzt"},
+	{"Name": "WeatherMinutes", "Value": 12.0, "Info": "Wetter: So viele echte Minuten hält ein Wetter etwa an"},
+	{"Name": "RainSpring", "Value": 1.1, "Info": "Wetter: Niederschlag im Frühling (1 = normal für das Biom)"},
+	{"Name": "RainSummer", "Value": 0.8, "Info": "Wetter: Niederschlag im Sommer (1 = normal für das Biom)"},
+	{"Name": "RainAutumn", "Value": 1.3, "Info": "Wetter: Niederschlag im Herbst (1 = normal für das Biom)"},
+	{"Name": "RainWinter", "Value": 1.0, "Info": "Wetter: Niederschlag im Winter (1 = normal für das Biom)"},
+	{"Name": "RainChill", "Value": 5.0, "Info": "Wetter: So viel Grad kälter fühlt sich starker Regen im Freien an"},
+	{"Name": "WindChill", "Value": 4.0, "Info": "Wetter: So viel Grad kälter fühlt sich starker Wind im Freien an"},
+	{"Name": "LightningPerMinute", "Value": 1.5, "Info": "Blitz: Einschläge pro Minute um einen Spieler bei stärkstem Gewitter"},
+	{"Name": "LightningRadius", "Value": 300.0, "Info": "Blitz: So viele Meter um Spieler schlägt es ein"},
+	{"Name": "LightningDamage", "Value": 70.0, "Info": "Blitz: Schaden an Figuren, Rüstung hilft nicht"},
+	{"Name": "LightningBuildingDamage", "Value": 120.0, "Info": "Blitz: Schaden an Bauteilen"},
+	{"Name": "FireTickDamage", "Value": 12.0, "Info": "Brand: Schaden an einem brennenden Bauteil alle 5 Sekunden"},
+	{"Name": "FireSpreadChance", "Value": 12.0, "Info": "Brand: Chance in Prozent alle 5 Sekunden, auf ein Nachbarteil überzuspringen (mal Brennbarkeit)"},
+	{"Name": "FirePlayerDamage", "Value": 6.0, "Info": "Brand: Schaden an Figuren direkt daneben alle 5 Sekunden"},
+	{"Name": "RainExtinguishChance", "Value": 30.0, "Info": "Brand: Chance in Prozent alle 5 Sekunden, dass Starkregen einen Brand im Freien löscht"},
+	{"Name": "SparkChance", "Value": 0.01, "Info": "Brand: Chance in Prozent alle 5 Sekunden, dass ein offenes Feuer direkt neben Holz einen Brand auslöst"}
 ]

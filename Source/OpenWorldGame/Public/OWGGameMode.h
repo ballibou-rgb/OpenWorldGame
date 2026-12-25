@@ -121,6 +121,19 @@ private:
 	void UpdateBuilding(AOWGBuilding* Building, const FOWGBuildingRecord& Record);
 	void AttackBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building);
 	void HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Building, int32 Damage);
+	/** Entfernt ein Teil samt Inhalt als Beute und laesst einstuerzen, was darauf stand. */
+	void DestroyBuilding(AOWGBuilding* Building);
+
+	// --- Wetter und Feuer
+	/** Hat der Ort ein Dach ueber sich? */
+	bool IsCovered(const FVector& Location, const AActor* Ignored) const;
+	void TickLightning();
+	void StrikeLightning(const FVector& Around);
+	void TickFire();
+	/** Regen giesst Aecker und loescht Feuer im Freien. */
+	void TickRain();
+	void SetOnFire(AOWGBuilding* Building, const TCHAR* Cause);
+	void Extinguish(AOWGBuilding* Building);
 	/** Type ist LootSack oder Grave. Ungueltige ID, wenn es nichts abzulegen gab. */
 	FGuid SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents, FName Type, float Minutes);
 	/** Nimmt die Markierung von der Karte, wenn das Grab leer oder verschwunden ist. */

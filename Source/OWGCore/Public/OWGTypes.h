@@ -184,6 +184,9 @@ struct OWGCORE_API FOWGBuildingRecord
 	UPROPERTY()
 	bool bWatered = false;
 
+	UPROPERTY()
+	bool bBurning = false;
+
 	/** Nur Tueren */
 	UPROPERTY()
 	bool bOpen = false;

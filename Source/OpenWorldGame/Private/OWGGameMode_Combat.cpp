@@ -78,6 +78,12 @@ void AOWGGameMode::HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Bu
 	Attacker->ClientNotify(FString::Printf(TEXT("%s zerstört."), *Row->DisplayName));
 	NotifyParty(Defender, FString::Printf(TEXT("%s hat zerstört: %s%s"), *AttackerName, *Row->DisplayName,
 		Record.Contents.IsEmpty() ? TEXT("") : TEXT(" (Inhalt geplündert)")), /*bRemember*/ true);
+	DestroyBuilding(Building);
+}
+
+void AOWGGameMode::DestroyBuilding(AOWGBuilding* Building)
+{
+	const FOWGBuildingRecord Record = Building->GetRecord();
 	const TArray<AOWGBuilding*> Neighbors = GetTouching(Building);
 	RemoveBuilding(Building); // zuerst, damit die Beute auf den Boden faellt und nicht auf die Truhe
 	// Beute und Abriss gemeinsam speichern, sonst koennte ein Absturz den Inhalt verdoppeln.
