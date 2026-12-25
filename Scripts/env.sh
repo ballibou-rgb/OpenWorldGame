@@ -29,15 +29,32 @@ if [ -z "${OWG_JOBS:-}" ]; then
   if [ "$OWG_JOBS" -lt 1 ]; then OWG_JOBS=1; fi
 fi
 
-# Nach "su" oder in einer alten tmux-Sitzung fehlt der Weg zum systemd des Benutzers.
-if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -S "/run/user/$(id -u)/bus" ]; then
-  export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+if [ -d /run/systemd/system ]; then
+  # Debian, Ubuntu, Gentoo mit systemd. Nach "su" oder in einer alten tmux-Sitzung fehlt der Weg zum systemd des Benutzers.
+  LIMIT_MODE=systemd
+  if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -S "/run/user/$(id -u)/bus" ]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  fi
+  RAM_LIMIT=(systemd-run --user --scope --quiet -p "MemoryMax=${LIMIT_MB}M" -p "MemorySwapMax=${LIMIT_SWAP_MB}M"
+    -p CPUWeight=20 -p IOWeight=20)
+else
+  # Gentoo mit OpenRC und andere: Grenze direkt im Kernel setzen, dafuer ist einmal root noetig.
+  LIMIT_MODE=cgroup
+  RAM_LIMIT=("$SCRIPTS_DIR/with-limit.sh" "$(id -u)" "$(id -g)" "$LIMIT_MB" "$LIMIT_SWAP_MB")
+  if [ "$(id -u)" -ne 0 ]; then
+    if command -v sudo >/dev/null; then RAM_LIMIT=(sudo -- "${RAM_LIMIT[@]}")
+    elif command -v doas >/dev/null; then RAM_LIMIT=(doas -- "${RAM_LIMIT[@]}")
+    else RAM_LIMIT=(false); fi
+  fi
 fi
-RAM_LIMIT=(systemd-run --user --scope --quiet -p "MemoryMax=${LIMIT_MB}M" -p "MemorySwapMax=${LIMIT_SWAP_MB}M"
-  -p CPUWeight=20 -p IOWeight=20)
 
 # Prueft, ob Linux die RAM-Grenze wirklich durchsetzt, nicht nur, ob der Befehl angenommen wird.
 ram_limit_works() {
+  if [ "$LIMIT_MODE" = cgroup ]; then
+    # with-limit.sh prueft die Grenze selbst und startet sonst nichts.
+    "${RAM_LIMIT[@]}" true
+    return
+  fi
   local max
   # shellcheck disable=SC2016
   max="$("${RAM_LIMIT[@]}" sh -c 'cat "/sys/fs/cgroup$(sed -n s/^0:://p /proc/self/cgroup)/memory.max"' 2>/dev/null)" || return 1
@@ -63,5 +80,6 @@ run_ue() {
     echo "[FEHLER] Die RAM-Grenze greift auf diesem System nicht. Nichts gestartet." >&2
     return 1
   fi
-  "${limit[@]}" nice -n 19 ionice -c 3 env HOME="$home" "$@"
+  "${limit[@]}" nice -n 19 ionice -c 3 \
+    env HOME="$home" PATH="$PATH" LANG="${LANG:-C.UTF-8}" TERM="${TERM:-dumb}" "$@"
 }

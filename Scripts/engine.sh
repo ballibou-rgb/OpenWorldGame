@@ -63,15 +63,25 @@ cmd_check() {
   fi
   if ram_limit_works; then ok "RAM-Grenze greift"
   else
-    bad "RAM-Grenze greift nicht. Meldung von systemd:"
+    bad "RAM-Grenze greift nicht. Meldung des Systems:"
     "${RAM_LIMIT[@]}" true 2>&1 | sed 's/^/           /' || true
-    echo "           Abhilfe: sudo loginctl enable-linger $(id -un), dann direkt per SSH als $(id -un) anmelden"
+    if [ "$LIMIT_MODE" = systemd ]; then
+      echo "           Abhilfe: sudo loginctl enable-linger $(id -un), dann direkt per SSH als $(id -un) anmelden"
+    else
+      echo "           Abhilfe: sudo oder doas einrichten und siehe Docs/LINUX.md"
+    fi
   fi
 
-  for cmd in git curl python3 xz unzip ssh; do
+  if getconf GNU_LIBC_VERSION >/dev/null 2>&1; then ok "C-Bibliothek: $(getconf GNU_LIBC_VERSION)"
+  else bad "Keine glibc gefunden. Mit musl laeuft Unreal nicht."; fi
+
+  for cmd in git curl python3 xz unzip ssh setpriv ionice findmnt; do
     if command -v "$cmd" >/dev/null; then ok "Programm: $cmd"
-    else bad "Programm fehlt: $cmd"; fi
+    else bad "Programm fehlt: $cmd (Pakete: siehe Docs/LINUX.md)"; fi
   done
+  if ! ldconfig -p 2>/dev/null | grep -q libicuuc && ! /sbin/ldconfig -p 2>/dev/null | grep -q libicuuc; then
+    warn "Bibliothek ICU nicht gefunden, die Build-Werkzeuge brauchen sie moeglicherweise (siehe Docs/LINUX.md)"
+  fi
 
   if command -v git >/dev/null; then
     if out="$(git ls-remote --tags "$UE_REPO" "refs/tags/$UE_TAG" 2>&1)"; then

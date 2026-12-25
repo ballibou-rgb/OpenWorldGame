@@ -13,6 +13,8 @@ free_gb="$(df -BG --output=avail "$DIR" | tail -1 | tr -dc 0-9)"
 
 trap 'rm -f "$FILE"' ERR
 install -m 600 /dev/null "$FILE"
+# btrfs erlaubt Auslagerung nur in Dateien ohne Copy-on-Write.
+if [ "$(stat -f -c %T "$DIR")" = btrfs ]; then chattr +C "$FILE"; fi
 dd if=/dev/zero of="$FILE" bs=1M count=$((GB * 1024)) status=progress
 mkswap "$FILE" >/dev/null
 swapon --priority -10 "$FILE"

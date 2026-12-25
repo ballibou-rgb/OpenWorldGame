@@ -3,7 +3,9 @@
 # Beispiel: PORT=7778 EPOCH_MODE=Fixed EPOCH=Norse MAX_PLAYERS=8 RESOURCE_MULTIPLIER=2 Scripts/run-server.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SERVER="${SERVER_DIR:-$ROOT/Dist/LinuxServer}/OpenWorldGameServer.sh"
+SERVER_DIR="${SERVER_DIR:-$ROOT/Dist/LinuxServer}"
+SERVER="$SERVER_DIR/OpenWorldGameServer.sh"
+BINARY="$SERVER_DIR/OpenWorldGame/Binaries/Linux/OpenWorldGameServer"
 [ -f "$SERVER" ] || { echo "Server fehlt: $SERVER. Zuerst: Scripts/build.sh server" >&2; exit 1; }
 
 PORT="${PORT:-7777}"
@@ -17,4 +19,9 @@ ARGS=(-log -port="$PORT" -LOG="Server-$PORT.log"
 [ -z "${PVP:-}" ]             || ARGS+=(-OWGPvp="$PVP")
 [ -z "${DAY_MINUTES:-}" ]     || ARGS+=(-OWGDayMinutes="$DAY_MINUTES")
 [ -z "${DAYS_PER_SEASON:-}" ] || ARGS+=(-OWGDaysPerSeason="$DAYS_PER_SEASON")
+# Direkt starten, damit ein Stopp-Signal von systemd, OpenRC oder Strg+C beim Server selbst ankommt und er noch speichert.
+if [ -f "$BINARY" ]; then
+  chmod +x "$BINARY" 2>/dev/null || true
+  exec "$BINARY" OpenWorldGame "${ARGS[@]}" "$@"
+fi
 exec bash "$SERVER" "${ARGS[@]}" "$@"

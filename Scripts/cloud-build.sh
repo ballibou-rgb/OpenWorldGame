@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Baut den Linux-Server auf einem gemieteten Ubuntu- oder Debian-Server und startet ihn zur Probe.
+# Baut den Linux-Server auf einem gemieteten Linux-Server mit Docker und startet ihn zur Probe.
 # Als root ausfuehren, vorher: docker login ghcr.io. Ergebnis: Dist/openworldgame-server.tar.gz
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -9,7 +9,7 @@ WORK="${WORK:-${OWG_BASE:-/opt}/owg-build}"
 OUT="$ROOT/Dist"
 
 [ "$(id -u)" -eq 0 ] || { echo "Bitte als root ausfuehren." >&2; exit 1; }
-command -v docker >/dev/null || { echo "Docker fehlt: apt install -y docker.io" >&2; exit 1; }
+command -v docker >/dev/null || { echo "Docker fehlt, Pakete siehe Docs/LINUX.md" >&2; exit 1; }
 . "$ROOT/Scripts/env.sh"
 [ "$LIMIT_MB" -ge "$MIN_LIMIT_MB" ] || { echo "Nur $RAM_MB MB RAM frei, das reicht nicht." >&2; exit 1; }
 
