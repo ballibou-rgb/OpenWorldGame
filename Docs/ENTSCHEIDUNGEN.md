@@ -51,6 +51,17 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Tab Inventar, Ausrüstung und Handwerk. B Baumenü mit Kategorien. J Aufgaben, Gruppe, Diplomatie. M Karte.
 - Offen: Bilder für Gegenstände und Bauteile (bis dahin Farben), Ziehen mit der Maus statt zwei Klicks, Hammer als Bauwerkzeug.
 
+## Wetter, Feuer, Graben (Wunsch des Nutzers, noch nicht gebaut)
+- **Jahreszeiten** gibt es als Rechnung (Temperatur, kein Säen im Winter). Es fehlen Schnee, kahle Bäume, zugefrorenes Wasser.
+- **Zufälliges, aber glaubwürdiges Wetter:** passend zu Biom und Jahreszeit, mit Übergängen statt Sprüngen.
+- **Blitze** treffen bevorzugt Hohes und einzeln Stehendes, auch Spieler (Schaden). Holz kann in Brand geraten.
+- **Feuer** breitet sich auf Brennbares aus, Regen löscht, Stein brennt nicht. Verbrannte Teile verlieren ihren Halt (Statik).
+- **Graben wie in echt, ausdrücklich mehr als in Valheim:** Löcher, Gräben, Tunnel, Räume unter der Erde, darin bauen.
+- **Wasser umleiten:** Fluss- und Meerwasser läuft in gegrabene Kanäle.
+- Technische Folge: Die normale Unreal-Landschaft kann keine Höhlen und Tunnel. Nötig ist ein Gelände aus Volumen (Voxel). Das muss
+  feststehen, **bevor** die echte Landschaft gebaut wird. Erst ein kleiner Versuch: ein Hügel, ein Tunnel, zwei Spieler, Speichern.
+- Vorschlag von Claude, offen: Grabtiefe rund 40 m, Tunnel brauchen Stützen, Erze liegen unterirdisch, Untergraben von Mauern.
+
 ## Fortschritt
 - Weiter kommt man, wenn bestimmte Dinge erfüllt sind, nicht nach Zeit. Eine Stufe darf Tage oder Wochen dauern.
   Die Bedingungen stehen in `Quests.json` (Mengen sind ein erster Entwurf, beim Testen anpassen):
