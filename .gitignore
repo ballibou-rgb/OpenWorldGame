@@ -15,3 +15,5 @@ ServerData/
 Scripts/local.env
 
 __pycache__/
+# Entsteht mit Scripts/import-textures.sh
+Content/OWG/World/

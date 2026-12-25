@@ -37,6 +37,10 @@ for table, field, target in REFERENCES:
         values = [row[field]] if isinstance(row[field], str) else row[field]
         errors += [f"{table}/{row['Name']}.{field}: unbekannt: {v}" for v in values if v not in known and v != "None"]
 
+photos = set(re.findall(r'"(\w+)": "', (ROOT / "Tools/textures/fototexturen.py").read_text("utf-8")))
+errors += [f"Biomes/{row['Name']}.Ground: keine Vorlage in fototexturen.py: {row['Ground']}"
+           for row in tables["Biomes"] if row["Ground"] not in photos | {"None"}]
+
 tools = {row["ToolType"] for row in tables["Items"]}
 errors += [f"ResourceNodes/{row['Name']}: kein Werkzeug vom Typ {row['RequiredTool']}"
            for row in tables["ResourceNodes"] if row["RequiredTool"] not in tools]

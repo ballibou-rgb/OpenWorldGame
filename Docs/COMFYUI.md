@@ -161,6 +161,10 @@ Fotoscans von ambientCG (CC0, frei auch im Verkauf). `Tools/textures/fototexture
 `~/owg-bilder/Fototexturen`, zusammen etwa 370 MB Download. ComfyUI bleibt für Symbole, Menüs, Hintergründe und die drei übrigen Texturen
 (`Bark_Birch`, `Material_Wool`, `Material_Fur`).
 
+Ins Spiel kommen die Böden so: Welche Textur ein Biom bekommt, steht unter `Ground` in `Biomes.json`. `Scripts/import-textures.sh` lädt
+die Vorlagen auf dem Build-Rechner und wandelt sie in Unreal-Dateien um (`Content/OWG/World`, nicht im Repo). Einmal vor dem Client-Build
+ausführen und nach jeder Änderung daran. Fehlen sie, zeigt das Spiel einfarbige Böden.
+
 ## Andere Modelle für Texturen
 | Modell | Ergebnis | Für uns |
 |---|---|---|

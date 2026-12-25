@@ -149,6 +149,10 @@ struct OWGDATA_API FOWGBiomeRow : public FTableRowBase
 
 	UPROPERTY()
 	FString Color;
+
+	/** Bodentextur aus Tools/textures, None = nur Color */
+	UPROPERTY()
+	FName Ground;
 };
 
 USTRUCT()

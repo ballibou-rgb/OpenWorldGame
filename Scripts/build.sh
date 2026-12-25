@@ -11,6 +11,10 @@ case "${1:-}" in
   *) echo "Aufruf: $0 server|client" >&2; exit 2 ;;
 esac
 
+if [ "$1" = client ] && [ ! -d "$ROOT/Content/OWG/World" ]; then
+  echo "Hinweis: Ohne Scripts/import-textures.sh bekommt der Client nur einfarbige Boeden."
+fi
+
 echo "Baue mit $OWG_JOBS Aufgabe(n) gleichzeitig, hoechstens $LIMIT_MB MB RAM und $LIMIT_SWAP_MB MB Auslagerung"
 LOG="$ROOT/Dist/build-$1.log"
 mkdir -p "$ROOT/Dist"

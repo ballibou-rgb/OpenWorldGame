@@ -194,11 +194,20 @@ void AOWGTestArena::ColorTiles()
 	for (int32 Index = 0; Index < Tiles.Num(); ++Index)
 	{
 		const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeOfTile(Index));
-		if (Biome)
+		if (!Biome)
 		{
-			OWGSurface::SetColor(*Tiles[Index],
-				!Biome->bOpenWater && OWGWeather::GetAirTemperature(*Biome, ShownSeason, false) <= 0.f ? SnowColor : FLinearColor(FColor::FromHex(Biome->Color)));
+			continue;
 		}
+		const bool bSnow = !Biome->bOpenWater && OWGWeather::GetAirTemperature(*Biome, ShownSeason, false) <= 0.f;
+		if (!OWGSurface::SetGround(*Tiles[Index], bSnow ? FName(TEXT("Ground_Snow")) : Biome->Ground))
+		{
+			OWGSurface::SetColor(*Tiles[Index], bSnow ? SnowColor : FLinearColor(FColor::FromHex(Biome->Color)));
+		}
+	}
+	// Die Ersatzstuecke uebernehmen das neue Material ihrer Kachel.
+	for (UStaticMeshComponent* Patch : Patches)
+	{
+		Patch->SetMaterial(0, OWGSurface::Get(*Tiles[TileOfPatch.FindRef(Patch)]));
 	}
 }
 

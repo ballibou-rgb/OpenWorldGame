@@ -11,10 +11,10 @@ from pathlib import Path
 # Unser Name -> Kennung bei ambientCG
 SOURCES = {
     "Ground_Grass": "Grass004", "Ground_DryGrass": "Ground003", "Ground_ForestFloor": "Ground070", "Ground_Needles": "Ground077",
-    "Ground_Moss": "Moss002", "Ground_Dirt": "Ground048", "Ground_Mud": "Ground036", "Ground_Farmland": "Ground104",
+    "Ground_Moss": "Moss002", "Ground_Dirt": "Ground048", "Ground_Mud": "Ground023", "Ground_Farmland": "Ground104",
     "Ground_Sand": "Ground093C", "Ground_Beach": "Ground054", "Ground_Gravel": "Gravel022", "Ground_Snow": "Snow010A",
     "Ground_Ice": "Ice002", "Ground_Tundra": "Ground068", "Ground_CrackedEarth": "Ground103", "Ground_Lava": "Lava004",
-    "Ground_JungleFloor": "Ground020", "Rock_Granite": "Rock030", "Rock_Limestone": "Rock062", "Rock_Sandstone": "Rock029",
+    "Ground_JungleFloor": "Ground037", "Rock_Granite": "Rock030", "Rock_Limestone": "Rock062", "Rock_Sandstone": "Rock029",
     "Wall_Planks": "Planks009", "Wall_Logs": "Logs001", "Wall_FieldStone": "Bricks089", "Wall_CastleStone": "Bricks096",
     "Wall_RomanBrick": "Bricks094", "Wall_RomanBlocks": "Bricks083", "Wall_Plaster": "Plaster001", "Wall_Clay": "Clay002",
     "Wall_Marble": "Marble012", "Floor_Planks": "Planks037A", "Floor_Flagstone": "PavingStones131", "Floor_Mosaic": "Tiles131",
