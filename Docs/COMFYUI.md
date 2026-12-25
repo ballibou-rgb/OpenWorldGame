@@ -155,6 +155,12 @@ Nach einem Wechsel von Material oder Stil den Ordner `UI_Parts` umbenennen und `
 
 Seltene Dinge wie Dolabra, Scutum oder Skorpion trifft SDXL oft nicht genau, dort mit mehreren Versuchen rechnen.
 
+## Texturen besser aus Fotos
+Die Texturen aus SDXL waren dem Nutzer für Böden nicht gut genug (Stand 26.12.). Für Böden, Wände, Dächer und Rinden nehmen wir deshalb
+Fotoscans von ambientCG (CC0, frei auch im Verkauf). `Tools/textures/fototexturen.py` lädt 45 Stück mit Farbe, Normal und Rauheit nach
+`~/owg-bilder/Fototexturen`, zusammen etwa 370 MB Download. ComfyUI bleibt für Symbole, Menüs, Hintergründe und die drei übrigen Texturen
+(`Bark_Birch`, `Material_Wool`, `Material_Fur`).
+
 ## Andere Modelle für Texturen
 | Modell | Ergebnis | Für uns |
 |---|---|---|
