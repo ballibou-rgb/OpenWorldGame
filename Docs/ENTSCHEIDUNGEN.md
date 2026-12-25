@@ -30,7 +30,7 @@ Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spie
 - **Feste Plätze:** Kopf, Körper, Beine, Füße, Umhang, Haupthand, Nebenhand. Nur Angelegtes schützt und wärmt.
   Das passende Werkzeug und im Kampf die beste Waffe nimmt die Figur von selbst in die Hand.
 
-## Kampf (entschieden, noch nicht gebaut)
+## Kampf (Code da, noch nicht mit echter Engine gebaut)
 Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Blocken mit Schild oder Waffe, im richtigen Moment abgewehrt gerät der Gegner ins Taumeln. Ausweichrolle. Beides kostet Ausdauer.
 - Leichter und schwerer Angriff, Rückstoß, mehr Schaden auf ahnungslose Gegner.
@@ -38,7 +38,17 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Fernkampf: Bogen für alle, dazu Pilum (Rom), Armbrust (Mittelalter), Wurfaxt (Wikinger). Pfeile sind Munition mit Gewicht.
 - Waffen, Werkzeug, Schilde und Rüstung nutzen sich ab und werden an der Werkbank repariert.
 - Der Server prüft Reichweite, Zeitpunkt und Ausdauer. Fertigkeiten, die durch Benutzen steigen, sind noch zu besprechen.
-- Reihenfolge: erst wenn der aktuelle Stand mit der echten Engine baut und ein Client verbunden war.
+- Tasten: links schlagen oder spannen, Mitte schwerer Schlag, rechts blocken, rechts + Leertaste ausweichen, E benutzen und füttern.
+- Offen: Animationen, Kombos, Geräusche, Brandpfeile, Bogen gezielt zoomen.
+
+## Begleiter (Wunsch des Nutzers, Code da)
+- Ein gefangenes Tier nicht töten, sondern füttern: Mit jeder Fütterung wächst das Vertrauen, bei 100 % ist es zahm.
+  Wie oft (`TameEffort`) und womit (`Diet`), steht je Art in `Animals.json`. Jungtiere fassen doppelt so schnell Vertrauen.
+- Scheue Tiere erreicht man schleichend. Raubtiere bemerken einen vorher, sie muss man in einer Falle oder jung füttern.
+  Nach der ersten Fütterung läuft das Tier nicht mehr weg und greift nicht an. Ein Schlag macht alles Vertrauen zunichte.
+- G: Das nächste eigene Tier folgt oder wartet. Höchstens zwei gleichzeitig (`PetLimit`).
+- Begleiter greifen an, was ihren Menschen angreift oder was er angreift, nie Freunde. Sie heilen außerhalb des Kampfes. Tot bleibt tot.
+- Offen: Namen geben, Hunger, Zucht, Rüstung für Tiere, Lasten tragen.
 
 ## Bauen, Inventar, Menüs (Code da)
 - **Wie in Valheim.** Bauteile rasten an Ecken und Kanten benachbarter Teile ein, Alt schaltet das um. Drehung in 22,5-Grad-Schritten.
@@ -60,7 +70,13 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   Löschen kann jeder mit Wasser. Offenes Feuer direkt an Holz kann selten einen Brand auslösen. Stein brennt nie.
 - Offen: sichtbarer Regen, Schneefall, Blitz, Donner und Flammen (Client), Brandpfeile, zugefrorenes Wasser, kahle Bäume.
 
-## Graben und Wasser (Wunsch des Nutzers, noch nicht gebaut)
+## Graben (erster Stand im Code), Wasser (noch nicht gebaut)
+- **Code da:** Löcher, Tunnel und Aufschüttungen überall an Land bis 40 m tief. Oben 3 m Erde (Schaufel), darunter Gestein und Erzadern
+  (Spitzhacke). Aufschütten kostet genau so viel Erde, wie das Loch gebracht hat. Untergrabene Gebäude verlieren ihren Halt.
+  Unter der Erde ist man vor Regen und Blitz geschützt.
+- **Eigenes System, kein Plugin** (`OWGTerrain`, `AOWGTerrainChunk`): Der Boden bleibt flach, bis jemand gräbt. Dann ersetzt ein
+  Würfel von 8 m die Stelle. Gespeichert und übertragen werden nur die Spatenstiche. Reicht auch für schwache Rechner.
+- Noch nicht drin: Stützen für Tunnel, Licht und Luft unter der Erde, Graben unter Wasser, Hügel als Ausgangsgelände.
 - **Graben wie in echt, ausdrücklich mehr als in Valheim:** Löcher, Gräben, Tunnel, Räume unter der Erde, darin bauen.
 - **Wasser umleiten:** Fluss- und Meerwasser läuft in gegrabene Kanäle.
 - Technische Folge: Die normale Unreal-Landschaft kann keine Höhlen und Tunnel. Nötig ist ein Gelände aus Volumen (Voxel). Das muss

@@ -1,7 +1,7 @@
 # Offene Themen
 
 ## Besprochen, fehlt noch
-- Kampf wie in Valheim, siehe `ENTSCHEIDUNGEN.md`
+- Animationen und Geräusche für Kampf, Begleiter und Graben (Client)
 - Echte Grafik statt Platzhalter, automatisch nach Ordnernamen gefunden (Client)
 - Bilder aus ComfyUI (`COMFYUI.md`) importieren und in Inventar, Baumenü und auf Böden und Wänden anzeigen (Client)
 - Einstellungen: Tasten umbelegen, Sprache, getrennte Lautstärken an echten Ton anschließen (Client)
@@ -15,13 +15,13 @@
 - Stufenweises Licht: Talg-/Wachskerzen, Laternen, Feuerschalen (bisher Fackel, Tranlampe, Feuer)
 - Ratten verderben Vorräte, Katzen schützen davor
 - Aquädukt, Mühle, Räucherei und Therme mit eigener Funktion (bisher nur Bauteil), dazu Holzrinne, Wasserrad, Schöpfrad, Damm
-- Graben, fließendes Wasser, sichtbarer Regen, Schnee und Flammen, siehe `ENTSCHEIDUNGEN.md`
+- Fließendes Wasser, Regen in Löchern, überflutete Keller, sichtbarer Regen, Schnee und Flammen, siehe `ENTSCHEIDUNGEN.md`
 - Geschichte, Ton, Musik
 - Admin-Befehle, automatische Sicherungen
 
 ## Muss besprochen werden
 **Zuerst, weil vieles davon abhängt**
-1. Graben: eigenes Voxel-System oder fertiges Plugin? Erst ein Versuch, sobald Server und Client zusammen laufen.
+1. Graben: Brauchen Tunnel Stützen, sonst stürzen sie ein? Ab welcher Breite?
 2. Fertigkeiten: Wird man wie in Valheim durch Benutzen besser, etwa bei Schwert, Bogen, Holzfällen? Verliert man beim Tod etwas davon?
 
 **Danach**

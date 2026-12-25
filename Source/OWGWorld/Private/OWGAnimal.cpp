@@ -2,7 +2,6 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Engine/DamageEvents.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -13,6 +12,9 @@
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "UObject/ConstructorHelpers.h"
+
+TFunction<void(AOWGAnimal&, AActor&)> AOWGAnimal::OnStrike;
+TFunction<APawn*(const FGuid&)> AOWGAnimal::FindOwnerPawn;
 
 AOWGAnimal::AOWGAnimal()
 {
@@ -121,11 +123,42 @@ void AOWGAnimal::OnRep_Type()
 	}
 }
 
-bool AOWGAnimal::ApplyHit(int32 Damage)
+double AOWGAnimal::GetTimeNow() const
+{
+	return GetWorld()->GetTimeSeconds();
+}
+
+bool AOWGAnimal::ApplyHit(int32 Damage, AActor* Attacker)
 {
 	Health -= Damage;
-	AngryUntil = GetWorld()->GetTimeSeconds() + 20.0;
+	AngryUntil = GetTimeNow() + 20.0;
+	Trust = 0.f;
+	if (Attacker)
+	{
+		Enemy = Attacker;
+	}
 	return Health <= 0;
+}
+
+void AOWGAnimal::GainTrust(float Amount)
+{
+	Trust += Amount;
+	Enemy = nullptr;
+	AngryUntil = 0.0;
+}
+
+void AOWGAnimal::Assist(AActor* Target)
+{
+	if (IsTamed() && bFollowing && !IsYoung() && Target != this)
+	{
+		Enemy = Target;
+	}
+}
+
+int32 AOWGAnimal::GetStrikeDamage() const
+{
+	const int32 Own = GetRow()->Damage;
+	return IsTamed() ? FMath::Max(Own, FMath::RoundToInt32(GetCurrentSize() * OWGSettings::Get(TEXT("PetDamagePerMeter")))) : Own;
 }
 
 APawn* AOWGAnimal::FindNearestPlayer(double& OutDistance) const
@@ -137,7 +170,9 @@ APawn* AOWGAnimal::FindNearestPlayer(double& OutDistance) const
 		APawn* Pawn = It->IsValid() ? (*It)->GetPawn() : nullptr;
 		if (Pawn)
 		{
-			const double Distance = FVector::Dist(Pawn->GetActorLocation(), GetActorLocation());
+			const ACharacter* Character = Cast<ACharacter>(Pawn);
+			const bool bSneaking = Character && Character->GetCharacterMovement()->IsCrouching();
+			const double Distance = FVector::Dist(Pawn->GetActorLocation(), GetActorLocation()) / (bSneaking ? FMath::Max(0.05f, OWGSettings::Get(TEXT("SneakSight"))) : 1.f);
 			if (Distance < OutDistance)
 			{
 				Nearest = Pawn;
@@ -146,6 +181,48 @@ APawn* AOWGAnimal::FindNearestPlayer(double& OutDistance) const
 		}
 	}
 	return Nearest;
+}
+
+bool AOWGAnimal::ChaseEnemy()
+{
+	constexpr double GiveUpDistance = 3500.0;
+	AActor* Target = Enemy.Get();
+	const double Distance = IsValid(Target) ? FVector::Dist(Target->GetActorLocation(), GetActorLocation()) : GiveUpDistance;
+	if (Distance >= GiveUpDistance)
+	{
+		Enemy = nullptr;
+		return false;
+	}
+
+	const double Reach = 130.0 + GetCurrentSize() * 70.0;
+	MoveDirection = Distance > Reach * 0.7 ? (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+	if (Distance < Reach && GetTimeNow() >= NextAttackTime)
+	{
+		NextAttackTime = GetTimeNow() + 1.5;
+		if (OnStrike)
+		{
+			OnStrike(*this, *Target);
+		}
+	}
+	return true;
+}
+
+void AOWGAnimal::FollowOwner(const APawn& OwnerPawn)
+{
+	constexpr double NearDistance = 300.0;
+	constexpr double LostDistance = 4000.0;
+
+	const FVector ToOwner = OwnerPawn.GetActorLocation() - GetActorLocation();
+	Home = OwnerPawn.GetActorLocation();
+	// Auch ein langsames Tier haelt mit seinem Menschen Schritt.
+	GetCharacterMovement()->MaxWalkSpeed = FMath::Max(GetRow()->Speed, OWGSettings::Get(TEXT("WalkSpeed")) * 1.1f);
+	if (ToOwner.Size() > LostDistance)
+	{
+		// Zu weit zurueckgeblieben, etwa an einem Fluss oder im Tunnel: aufschliessen.
+		TeleportTo(OwnerPawn.GetActorLocation() - OwnerPawn.GetActorForwardVector() * 250.0 + FVector(0.0, 0.0, 50.0), GetActorRotation());
+		return;
+	}
+	MoveDirection = ToOwner.Size2D() > NearDistance ? ToOwner.GetSafeNormal2D() : FVector::ZeroVector;
 }
 
 void AOWGAnimal::Think()
@@ -157,41 +234,73 @@ void AOWGAnimal::Think()
 	constexpr double TamedRadius = 500.0;
 
 	const FOWGAnimalRow* Row = GetRow();
-	const double Now = GetWorld()->GetTimeSeconds();
+	const double Now = GetTimeNow();
 	double Distance = 0.0;
 	APawn* Player = FindNearestPlayer(Distance);
 
-	const bool bAwake = Player && Distance < SleepDistance;
+	// Hier zaehlt die echte Entfernung, sonst erstarrten Tiere vor Schleichenden.
+	const bool bAwake = Player && FVector::Dist(Player->GetActorLocation(), GetActorLocation()) < SleepDistance;
 	GetCharacterMovement()->SetComponentTickEnabled(bAwake);
-	if (!bAwake)
+	if (!bAwake || Now < HeldUntil || Now < StunnedUntil)
 	{
 		MoveDirection = FVector::ZeroVector;
 		return;
 	}
 
-	const FVector ToPlayer = (Player->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-	const FVector ToHome = Home - GetActorLocation();
-	const bool bDangerous = !IsTamed() && Row->Damage > 0 && !IsYoung();
-	const bool bHunts = bDangerous && (Now < AngryUntil || (!Row->bOnlyWhenAttacked && Distance < HuntDistance));
-	const bool bFarFromHome = ToHome.Size2D() > RoamRadius * 1.5;
-
-	if (bHunts && !bFarFromHome)
+	if (IsTamed())
 	{
-		const double Reach = 130.0 + Row->Size * 70.0;
-		MoveDirection = Distance > Reach * 0.7 ? ToPlayer : FVector::ZeroVector;
-		if (Distance < Reach && Now >= NextAttackTime)
+		if (ChaseEnemy())
 		{
-			NextAttackTime = Now + 1.5;
-			Player->TakeDamage(float(Row->Damage), FDamageEvent(), nullptr, this);
+			return;
 		}
-		return;
+		if (Health < GetMaxHealth() && Now > AngryUntil)
+		{
+			Regenerated += OWGSettings::Get(TEXT("PetRegen")) * 0.5f; // Think laeuft zweimal pro Sekunde
+			const int32 Healed = int32(Regenerated);
+			Regenerated -= Healed;
+			Health = FMath::Min(Health + Healed, GetMaxHealth());
+		}
+		const APawn* OwnerPawn = bFollowing && FindOwnerPawn ? FindOwnerPawn(OwnerCharacter) : nullptr;
+		if (OwnerPawn)
+		{
+			FollowOwner(*OwnerPawn);
+			return;
+		}
 	}
 
-	const bool bShy = IsYoung() || (Row->Category == EOWGAnimalCategory::Game || Row->Category == EOWGAnimalCategory::Aquatic);
-	if (!bFarFromHome && !bDangerous && !IsTamed() && ((bShy && Distance < FleeDistance) || Now < AngryUntil))
+	const FVector ToHome = Home - GetActorLocation();
+	const bool bFarFromHome = ToHome.Size2D() > RoamRadius * 1.5;
+	if (!IsTamed() && !bFarFromHome)
 	{
-		MoveDirection = ToPlayer * -1.0;
-		return;
+		const bool bDangerous = Row->Damage > 0 && !IsYoung();
+		if (bDangerous)
+		{
+			// Wer schon einmal gefuettert hat, wird nicht mehr gejagt.
+			if (!Enemy.IsValid() && !Row->bOnlyWhenAttacked && Distance < HuntDistance && Trust <= 0.f)
+			{
+				Enemy = Player;
+			}
+			if (ChaseEnemy())
+			{
+				return;
+			}
+		}
+		else if (Now > AngryUntil)
+		{
+			Enemy = nullptr; // Der Schreck ist vergessen.
+		}
+		const bool bShy = IsYoung() || Row->Category == EOWGAnimalCategory::Game || Row->Category == EOWGAnimalCategory::Aquatic;
+		// Wer Vertrauen gefasst hat, laeuft nicht mehr weg.
+		if (!bDangerous && ((bShy && Distance < FleeDistance && Trust <= 0.f) || Now < AngryUntil))
+		{
+			const AActor* Threat = Enemy.IsValid() ? Enemy.Get() : Player;
+			MoveDirection = (GetActorLocation() - Threat->GetActorLocation()).GetSafeNormal2D();
+			return;
+		}
+	}
+	else if (bFarFromHome)
+	{
+		Enemy = nullptr;
 	}
 
 	if (ToHome.Size2D() > (IsTamed() ? TamedRadius : RoamRadius))
@@ -203,7 +312,7 @@ void AOWGAnimal::Think()
 		// Abwechselnd stehen und gemaechlich umherlaufen
 		WanderUntil = Now + FMath::FRandRange(3.0, 8.0);
 		const FRotator Heading(0.0, FMath::FRandRange(0.0, 360.0), 0.0);
-		MoveDirection = FMath::RandBool() ? FVector::ZeroVector : Heading.Vector() * 0.3;
+		MoveDirection = FMath::RandBool() || Trust > 0.f ? FVector::ZeroVector : Heading.Vector() * 0.3;
 	}
 }
 

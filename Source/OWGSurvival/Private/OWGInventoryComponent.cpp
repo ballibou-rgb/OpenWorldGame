@@ -106,6 +106,10 @@ bool UOWGInventoryComponent::Move(TArray<FOWGItemStack>& From, TArray<FOWGItemSt
 		{
 			return false;
 		}
+		if (NewFrom[Index].Wear > 0)
+		{
+			NewTo[NewTo.Num() - 1].Wear = NewFrom[Index].Wear; // Abnutzbares stapelt nie, liegt also im neuen letzten Platz.
+		}
 		Count -= Moved;
 		NewFrom[Index].Count -= Moved;
 		if (NewFrom[Index].Count == 0)
@@ -241,7 +245,7 @@ int32 UOWGInventoryComponent::GetToolPower(EOWGToolType ToolType) const
 	{
 		for (const FOWGItemStack& Stack : Source)
 		{
-			const FOWGItemRow* Row = Stack.Count > 0 ? FindItemRow(Stack.Item) : nullptr;
+			const FOWGItemRow* Row = Stack.Count > 0 && !IsBroken(Stack) ? FindItemRow(Stack.Item) : nullptr;
 			if (Row && Row->ToolType == ToolType)
 			{
 				Best = FMath::Max(Best, Row->ToolPower);
@@ -266,7 +270,7 @@ int32 UOWGInventoryComponent::SumEquipped(TFunctionRef<int32(const FOWGItemRow&)
 	int32 Sum = 0;
 	for (const FOWGItemStack& Stack : Equipment)
 	{
-		const FOWGItemRow* Row = Stack.Count > 0 ? FindItemRow(Stack.Item) : nullptr;
+		const FOWGItemRow* Row = Stack.Count > 0 && !IsBroken(Stack) ? FindItemRow(Stack.Item) : nullptr;
 		Sum += Row ? GetValue(*Row) : 0;
 	}
 	return Sum;
@@ -274,15 +278,79 @@ int32 UOWGInventoryComponent::SumEquipped(TFunctionRef<int32(const FOWGItemRow&)
 
 int32 UOWGInventoryComponent::GetAttackDamage() const
 {
-	const FOWGItemStack& Hand = Equipment[int32(EOWGEquipSlot::MainHand)];
-	const FOWGItemRow* Row = Hand.Count > 0 ? FindItemRow(Hand.Item) : nullptr;
+	const FOWGItemRow* Row = GetWorn(EOWGEquipSlot::MainHand);
 	return FMath::Max(Row ? Row->Damage : 0, FMath::RoundToInt32(OWGSettings::Get(TEXT("FistDamage"))));
+}
+
+const FOWGItemRow* UOWGInventoryComponent::GetWorn(EOWGEquipSlot Slot) const
+{
+	const FOWGItemStack& Stack = Equipment[int32(Slot)];
+	return Stack.Count > 0 && !IsBroken(Stack) ? FindItemRow(Stack.Item) : nullptr;
+}
+
+bool UOWGInventoryComponent::IsBroken(const FOWGItemStack& Stack)
+{
+	const FOWGItemRow* Row = FindItemRow(Stack.Item);
+	return Row && Row->Durability > 0 && Stack.Wear >= Row->Durability;
+}
+
+bool UOWGInventoryComponent::WearDown(EOWGEquipSlot Slot, int32 Amount)
+{
+	FOWGItemStack& Stack = Equipment[int32(Slot)];
+	const FOWGItemRow* Row = GetWorn(Slot);
+	if (!Row || Row->Durability <= 0)
+	{
+		return false;
+	}
+	Stack.Wear = FMath::Min(Stack.Wear + Amount, Row->Durability);
+	return IsBroken(Stack);
+}
+
+void UOWGInventoryComponent::RepairAll()
+{
+	for (FOWGItemStack& Stack : Stacks)
+	{
+		Stack.Wear = 0;
+	}
+	for (FOWGItemStack& Stack : Equipment)
+	{
+		Stack.Wear = 0;
+	}
+}
+
+FName UOWGInventoryComponent::TakeAmmo(FName Ammo)
+{
+	for (int32 Index = 0; Index < Stacks.Num(); ++Index)
+	{
+		if (Matches(Stacks[Index].Item, Ammo))
+		{
+			const FName Taken = Stacks[Index].Item;
+			if (--Stacks[Index].Count <= 0)
+			{
+				Stacks.RemoveAt(Index);
+			}
+			return Taken;
+		}
+	}
+	return FName();
+}
+
+FOWGItemStack UOWGInventoryComponent::TakeMainHand()
+{
+	FOWGItemStack& Hand = Equipment[int32(EOWGEquipSlot::MainHand)];
+	const FOWGItemStack Taken = Hand;
+	Hand = FOWGItemStack();
+	return Taken;
 }
 
 bool UOWGInventoryComponent::Equip(FName Item)
 {
 	const FOWGItemRow* Row = FindItemRow(Item);
-	const int32 Index = Stacks.IndexOfByPredicate([&](const FOWGItemStack& Stack) { return Stack.Item == Item; });
+	int32 Index = Stacks.IndexOfByPredicate([&](const FOWGItemStack& Stack) { return Stack.Item == Item && !IsBroken(Stack); });
+	if (Index == INDEX_NONE)
+	{
+		Index = Stacks.IndexOfByPredicate([&](const FOWGItemStack& Stack) { return Stack.Item == Item; });
+	}
 	if (!Row || Row->Slot == EOWGEquipSlot::None || Index == INDEX_NONE)
 	{
 		return false;
@@ -321,14 +389,13 @@ bool UOWGInventoryComponent::Unequip(EOWGEquipSlot Slot)
 
 int32 UOWGInventoryComponent::TakeInHand(TFunctionRef<int32(const FOWGItemRow&)> GetValue)
 {
-	const FOWGItemStack& Hand = Equipment[int32(EOWGEquipSlot::MainHand)];
-	const FOWGItemRow* HandRow = Hand.Count > 0 ? FindItemRow(Hand.Item) : nullptr;
+	const FOWGItemRow* HandRow = GetWorn(EOWGEquipSlot::MainHand);
 	int32 Best = HandRow ? GetValue(*HandRow) : 0;
 	FName BestItem;
 	for (const FOWGItemStack& Stack : Stacks)
 	{
 		const FOWGItemRow* Row = FindItemRow(Stack.Item);
-		if (Row && Row->Slot == EOWGEquipSlot::MainHand && GetValue(*Row) > Best)
+		if (Row && !IsBroken(Stack) && Row->Slot == EOWGEquipSlot::MainHand && GetValue(*Row) > Best)
 		{
 			Best = GetValue(*Row);
 			BestItem = Stack.Item;

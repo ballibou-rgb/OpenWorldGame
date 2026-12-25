@@ -59,6 +59,17 @@ public:
 	int32 SumEquipped(TFunctionRef<int32(const FOWGItemRow&)> GetValue) const;
 	/** Schaden der Waffe in der Hand, sonst der Faeuste */
 	int32 GetAttackDamage() const;
+	/** nullptr, wenn der Platz leer oder das Teil kaputt ist */
+	const FOWGItemRow* GetWorn(EOWGEquipSlot Slot) const;
+	static bool IsBroken(const FOWGItemStack& Stack);
+	/** Nur Server. Nutzt ein angelegtes Teil ab. true, wenn es dabei kaputtgegangen ist. */
+	bool WearDown(EOWGEquipSlot Slot, int32 Amount);
+	/** Nur Server. Macht alles wieder heil. */
+	void RepairAll();
+	/** Nur Server. Nimmt ein Stueck Munition dieser Gattung und liefert, welches. */
+	FName TakeAmmo(FName Ammo);
+	/** Nur Server. Leert die Haupthand, etwa beim Werfen. */
+	FOWGItemStack TakeMainHand();
 
 	/** Nur Server */
 	void SetEquipment(const TArray<FOWGItemStack>& NewEquipment);

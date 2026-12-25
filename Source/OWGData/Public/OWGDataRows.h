@@ -49,7 +49,24 @@ enum class EOWGToolType : uint8
 	None,
 	Axe,
 	Pickaxe,
-	Hoe
+	Hoe,
+	Shovel
+};
+
+UENUM()
+enum class EOWGDamageType : uint8
+{
+	Blunt, // stumpf
+	Slash, // Hieb
+	Pierce // Stich
+};
+
+UENUM()
+enum class EOWGDiet : uint8
+{
+	Plants,
+	Meat,
+	Any
 };
 
 /** Fester Platz am Koerper. Die Reihenfolge steht im Spielstand, neue Plaetze nur vor Count einfuegen. */
@@ -115,6 +132,10 @@ struct OWGDATA_API FOWGBiomeRow : public FTableRowBase
 	UPROPERTY()
 	float Temperature = 15.f;
 
+	/** Was man beim Graben unter der Erdschicht bekommt, ID aus Items */
+	UPROPERTY()
+	FName Rock;
+
 	/** Anteil der Zeit mit Regen oder Schnee, 0 bis 1 */
 	UPROPERTY()
 	float Rainfall = 0.f;
@@ -174,6 +195,41 @@ struct OWGDATA_API FOWGItemRow : public FTableRowBase
 	UPROPERTY()
 	int32 Damage = 0;
 
+	UPROPERTY()
+	EOWGDamageType DamageType = EOWGDamageType::Blunt;
+
+	/** Wie stark ein Treffer zurueckstoesst (100 = 1 m/s) */
+	UPROPERTY()
+	float Knockback = 0.f;
+
+	/** So viel Schaden faengt es beim Blocken ab */
+	UPROPERTY()
+	int32 Block = 0;
+
+	/** Haeufigkeit in Erzadern beim Graben, 0 = nie */
+	UPROPERTY()
+	float VeinShare = 0.f;
+
+	/** Erst ab so vielen Metern Tiefe */
+	UPROPERTY()
+	float VeinDepth = 0.f;
+
+	/** Schlaege oder Treffer, bis es kaputt ist. 0 = geht nie kaputt */
+	UPROPERTY()
+	int32 Durability = 0;
+
+	/** Groesser 0: Fernwaffe, Geschwindigkeit des Geschosses */
+	UPROPERTY()
+	float ProjectileSpeed = 0.f;
+
+	/** Munition oder deren Gattung. None bei Fernwaffen = man wirft die Waffe selbst. */
+	UPROPERTY()
+	FName Ammo;
+
+	/** Sekunden bis zum vollen Spannen oder Ausholen */
+	UPROPERTY()
+	float DrawSeconds = 0.f;
+
 	/** Wo man es anlegt, None = gar nicht */
 	UPROPERTY()
 	EOWGEquipSlot Slot = EOWGEquipSlot::None;
@@ -222,6 +278,27 @@ struct OWGDATA_API FOWGAnimalRow : public FTableRowBase
 	/** So lange braucht ein Jungtier, bis es ausgewachsen ist. 0 = kommt ausgewachsen zur Welt. */
 	UPROPERTY()
 	int32 GrowUpMinutes = 0;
+
+	/** Schaden mal diesem Wert, je Schadensart. Unter 1 = widerstandsfaehig, ueber 1 = empfindlich */
+	UPROPERTY()
+	float ResistBlunt = 1.f;
+
+	UPROPERTY()
+	float ResistSlash = 1.f;
+
+	UPROPERTY()
+	float ResistPierce = 1.f;
+
+	/** So oft muss man fuettern, bis es zahm ist */
+	UPROPERTY()
+	int32 TameEffort = 0;
+
+	UPROPERTY()
+	EOWGDiet Diet = EOWGDiet::Any;
+
+	/** Kann als Begleiter folgen und kaempfen */
+	UPROPERTY()
+	bool bCompanion = false;
 
 	/** So viel Kilo traegt man mehr, waehrend man darauf reitet. */
 	UPROPERTY()

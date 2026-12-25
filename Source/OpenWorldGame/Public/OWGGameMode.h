@@ -12,13 +12,28 @@ class AOWGGameState;
 class AOWGPlayerController;
 class AOWGPlayerState;
 class AOWGResourceNode;
+class AOWGTerrainChunk;
+enum class EOWGDamageType : uint8;
 enum class EOWGEquipSlot : uint8;
+struct FHitResult;
+class AOWGProjectile;
 enum class EOWGQuestType : uint8;
+
+/** Ein Treffer, bevor Block, Ruestung und Widerstand gerechnet sind */
+struct FOWGHit
+{
+	float Damage = 0.f;
+	EOWGDamageType Type{};
+	float Knockback = 0.f;
+	/** Wer zuschlaegt: Spieler oder Tier */
+	AActor* Source = nullptr;
+};
 
 /**
  * Existiert nur auf dem Server und trifft dort alle Entscheidungen.
  * OWGGameMode.cpp: Start, Anmeldung, Speichern. OWGGameMode_World.cpp: Umwelt, Abbau, Bauen, Tiere.
  * OWGGameMode_Combat.cpp: Angriff auf Bauteile, Tueren, Fallen, Belagerung, Beute.
+ * OWGGameMode_Fight.cpp: Kampf, Zaehmen, Begleiter. OWGGameMode_Weather.cpp: Blitze, Feuer, Regen. OWGGameMode_Dig.cpp: Graben.
  * OWGGameMode_Society.cpp: Aufgaben, Wissen, Handel, Gruppen, Diplomatie.
  */
 UCLASS()
@@ -60,6 +75,15 @@ public:
 	void LeaveGroup(AOWGPlayerController* Player);
 	void ProposeRelation(AOWGPlayerController* Player, const FGuid& OtherParty, EOWGRelation Relation);
 
+	void Attack(AOWGCharacter* Character, bool bHeavy);
+	void Shoot(AOWGCharacter* Character, const FVector& Direction);
+	void SetBlocking(AOWGCharacter* Character, bool bBlocking);
+	void Dodge(AOWGCharacter* Character, const FVector& Direction);
+	void CommandPets(AOWGCharacter* Character);
+	void Repair(AOWGPlayerController* Player);
+	void Dig(AOWGCharacter* Character, const FVector& Point, bool bFill);
+
+	/** Schaden aus der Umgebung. Ruestung mindert ihn, blocken laesst er sich nicht. */
 	void DamagePlayer(AOWGCharacter* Character, float Damage);
 	void SavePlayer(AOWGPlayerController* Player);
 
@@ -108,13 +132,37 @@ private:
 	/** Uebertraegt Karte, Spawn und Grab zum Client. */
 	void SyncPlayer(AOWGPlayerController* Player) const;
 
-	AActor* FindTarget(const AOWGCharacter* Character) const;
+	/** bAttack: was man schlaegt, sonst was man benutzt, fuettert oder oeffnet */
+	AActor* FindTarget(const AOWGCharacter* Character, bool bAttack) const;
 	void HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGResourceNode* Node);
 	void InteractWithBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building, FName Item);
 	void InteractWithField(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Field, FName Item);
 	void InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal, FName Item);
 	/** Hunter ist nullptr, wenn eine Falle das Tier erlegt hat. Dann bleibt die Beute liegen. */
 	void KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal);
+
+	// --- Kampf und Begleiter
+	void HitAnimal(AOWGAnimal* Animal, const FOWGHit& Hit);
+	void HitPlayer(AOWGCharacter* Victim, const FOWGHit& Hit);
+	void HandleStrike(AOWGAnimal& Animal, AActor& Target);
+	void HandleImpact(AOWGProjectile& Projectile, const FHitResult& Impact);
+	void WearDown(AOWGPlayerController* Player, AOWGCharacter* Character, EOWGEquipSlot Slot);
+	void FeedWildAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal, FName Item);
+	/** Begleiter greifen an, was ihren Besitzer angreift oder was er angreift. */
+	void CallPets(const FGuid& OwnerId, AActor* Target);
+	/** nullptr, wenn der Charakter nicht im Spiel ist */
+	AOWGPlayerController* FindPlayer(const FGuid& CharacterId) const;
+	FOWGTamedAnimalRecord MakeRecord(const AOWGAnimal* Animal) const;
+
+	// --- Graben
+	void LoadTerrain();
+	/** Traegt eine Grabung in alle Wuerfel ein, die sie beruehrt, und liefert diese. Ihre Netze sind danach veraltet. */
+	TArray<AOWGTerrainChunk*> ApplyDig(const FOWGDig& Dig);
+	/** Ist die Oberflaeche hier noch unberuehrt? */
+	bool IsGroundIntact(const FVector& Location) const;
+	/** Leer, wenn nichts im Weg steht */
+	FString FindDigObstacle(const FGuid& Self, const FOWGDig& Dig) const;
+	void SettleAfterDig(const FOWGDig& Dig);
 
 	// --- Angriff und Schutz
 	/** Aendert ein Bauteil und speichert es. */
@@ -202,6 +250,8 @@ private:
 	/** Naechster erlaubter Schuss je Geschuetz, naechste Ausloesung je Dauerfalle, naechstes Bellen je Hund */
 	TMap<FGuid, double> ReadyAt;
 	int64 LastWarCheck = 0;
+	UPROPERTY()
+	TMap<int32, TObjectPtr<AOWGTerrainChunk>> Chunks;
 	FTimerHandle TrapTimer;
 
 	/** Charakter -> Gruppe, auch fuer Spieler, die offline sind */

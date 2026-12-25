@@ -11,7 +11,7 @@
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGStability.h"
-#include "OWGTestArena.h"
+#include "OWGTerrainChunk.h"
 
 namespace
 {
@@ -51,7 +51,7 @@ bool FOWGPlacement::IsOnTerrain(const UWorld* World, const FOWGBuildableRow& Row
 	TArray<FOverlapResult> Overlaps;
 	World->OverlapMultiByObjectType(Overlaps, Location + FVector(0.0, 0.0, HalfSize.Z), FRotator(0.0, Yaw, 0.0).Quaternion(),
 		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeBox(HalfSize + FVector(8.0, 8.0, 8.0)), FCollisionQueryParams());
-	return Overlaps.ContainsByPredicate([](const FOverlapResult& Overlap) { return Cast<AOWGTestArena>(Overlap.GetActor()) != nullptr; });
+	return Overlaps.ContainsByPredicate([](const FOverlapResult& Overlap) { return AOWGTerrainChunk::IsTerrain(Overlap.GetActor()); });
 }
 
 TArray<FVector> FOWGPlacement::GetSnapPoints(const FOWGBuildableRow& Row)
@@ -224,6 +224,14 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 	Obstacles.AddObjectTypesToQuery(ECC_Pawn);
 	FCollisionQueryParams Params;
 	Params.AddIgnoredActor(&Character);
+	// Umgegrabener Boden ist uneben. Haeuser duerfen darin stecken, sonst liesse sich dort nie bauen.
+	for (TActorIterator<AOWGTerrainChunk> It(World); It; ++It)
+	{
+		if (FVector::Dist(It->GetActorLocation(), Location) < 3000.0)
+		{
+			Params.AddIgnoredActor(*It);
+		}
+	}
 	if (World->OverlapAnyTestByObjectType(Center + FVector(0.0, 0.0, 3.0), Turn, Obstacles,
 		FCollisionShape::MakeBox(Box), Params))
 	{

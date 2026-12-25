@@ -45,6 +45,7 @@ private:
 	FReply ClickSlot(int32 Slot);
 	FReply UseSelected();
 	FReply DropSelected();
+	FReply RepairAll();
 	FReply Unequip(EOWGEquipSlot Slot);
 	FReply Craft(FName Recipe);
 	FReply Close();

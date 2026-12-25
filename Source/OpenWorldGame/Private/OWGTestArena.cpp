@@ -8,12 +8,14 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
 #include "OWGGameState.h"
+#include "OWGTerrainChunk.h"
 #include "UObject/ConstructorHelpers.h"
 
 AOWGTestArena::AOWGTestArena()
@@ -72,10 +74,108 @@ AOWGTestArena::AOWGTestArena()
 void AOWGTestArena::BeginPlay()
 {
 	Super::BeginPlay();
+	// Umgegrabene Wuerfel koennen vor dem Boden angekommen sein.
+	for (TActorIterator<AOWGTerrainChunk> It(GetWorld()); It; ++It)
+	{
+		if (It->GetChunk().Z == 0)
+		{
+			SetHole(It->GetChunk(), true);
+		}
+	}
+	RebuildGround();
 	if (GetNetMode() == NM_DedicatedServer)
 	{
 		SetActorTickEnabled(false);
 	}
+}
+
+void AOWGTestArena::SetHole(const FIntVector& Chunk, bool bHole)
+{
+	constexpr int32 Side = int32(OWGBiomeMap::TileSize / OWGTerrain::ChunkSize);
+	const int32 X = Chunk.X + OWGBiomeMap::TilesX * Side / 2;
+	const int32 Y = Chunk.Y + OWGBiomeMap::TilesY * Side / 2;
+	if (X < 0 || Y < 0 || X >= OWGBiomeMap::TilesX * Side || Y >= OWGBiomeMap::TilesY * Side)
+	{
+		return;
+	}
+	const int32 Tile = Y / Side * OWGBiomeMap::TilesX + X / Side;
+	TArray<uint32>& Rows = Holes.FindOrAdd(Tile);
+	if (Rows.IsEmpty())
+	{
+		Rows.SetNumZeroed(Side);
+	}
+	const uint32 Bit = 1u << (X % Side);
+	uint32& Row = Rows[Y % Side];
+	Row = bHole ? (Row | Bit) : (Row & ~Bit);
+	ChangedTiles.Add(Tile);
+}
+
+void AOWGTestArena::RebuildGround()
+{
+	constexpr int32 Side = int32(OWGBiomeMap::TileSize / OWGTerrain::ChunkSize);
+	constexpr double Size = OWGTerrain::ChunkSize;
+	if (ChangedTiles.IsEmpty())
+	{
+		return;
+	}
+	for (int32 Index = Patches.Num() - 1; Index >= 0; --Index)
+	{
+		if (ChangedTiles.Contains(TileOfPatch.FindRef(Patches[Index])))
+		{
+			TileOfPatch.Remove(Patches[Index]);
+			Patches[Index]->DestroyComponent();
+			Patches.RemoveAtSwap(Index);
+		}
+	}
+
+	for (const int32 Tile : ChangedTiles)
+	{
+		const TArray<uint32>& Rows = Holes.FindOrAdd(Tile);
+		const bool bWhole = !Rows.ContainsByPredicate([](uint32 Row) { return Row != 0; });
+		Tiles[Tile]->SetVisibility(bWhole);
+		Tiles[Tile]->SetCollisionProfileName(bWhole ? TEXT("BlockAll") : TEXT("NoCollision"));
+		if (bWhole)
+		{
+			continue;
+		}
+		// Den Rest der Kachel mit moeglichst wenigen Rechtecken auslegen: gleiche Zeilen zusammen, darin zusammenhaengende Felder.
+		const FVector Corner = OWGBiomeMap::GetTileCenter(Tile) - FVector(OWGBiomeMap::TileSize * 0.5, OWGBiomeMap::TileSize * 0.5, 0.0);
+		for (int32 FirstRow = 0; FirstRow < Side;)
+		{
+			int32 EndRow = FirstRow + 1;
+			while (EndRow < Side && Rows[EndRow] == Rows[FirstRow])
+			{
+				++EndRow;
+			}
+			for (int32 First = 0; First < Side;)
+			{
+				if (Rows[FirstRow] & (1u << First))
+				{
+					++First;
+					continue;
+				}
+				int32 End = First + 1;
+				while (End < Side && !(Rows[FirstRow] & (1u << End)))
+				{
+					++End;
+				}
+				UStaticMeshComponent* Patch = NewObject<UStaticMeshComponent>(this);
+				Patch->SetupAttachment(RootComponent);
+				Patch->SetStaticMesh(Tiles[Tile]->GetStaticMesh());
+				Patch->SetRelativeLocation(Corner + FVector((First + End) * 0.5 * Size, (FirstRow + EndRow) * 0.5 * Size, -50.0));
+				Patch->SetRelativeScale3D(FVector((End - First) * Size / 100.0, (EndRow - FirstRow) * Size / 100.0, 1.0));
+				Patch->SetCollisionProfileName(TEXT("BlockAll"));
+				// Dasselbe Material wie die Kachel, damit Schnee und Biomfarbe mitwechseln
+				Patch->SetMaterial(0, Tiles[Tile]->CreateDynamicMaterialInstance(0));
+				Patch->RegisterComponent();
+				Patches.Add(Patch);
+				TileOfPatch.Add(Patch, Tile);
+				First = End;
+			}
+			FirstRow = EndRow;
+		}
+	}
+	ChangedTiles.Reset();
 }
 
 void AOWGTestArena::ColorTiles()
@@ -96,6 +196,7 @@ void AOWGTestArena::ColorTiles()
 void AOWGTestArena::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	RebuildGround();
 	// Der Weltcode kann vor oder nach dem Boden ankommen.
 	AOWGGameState* WorldState = GetWorld()->GetGameState<AOWGGameState>();
 	const int32 Season = WorldState ? int32(WorldState->GetSeason()) : 0;

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Templates/Function.h"
 #include "OWGAnimal.generated.h"
 
 class UStaticMeshComponent;
@@ -21,8 +22,26 @@ public:
 
 	/** Nur Server, vor FinishSpawning */
 	void InitAnimal(FName InType, int64 InBornAt);
-	/** Nur Server. true, wenn das Tier daran stirbt. */
-	bool ApplyHit(int32 Damage);
+	/** Nur Server. true, wenn das Tier daran stirbt. Es merkt sich, wer es war. */
+	bool ApplyHit(int32 Damage, AActor* Attacker);
+	/** Nur Server: haengt fest oder taumelt */
+	void Hold(double Seconds) { HeldUntil = FMath::Max(HeldUntil, GetTimeNow() + Seconds); }
+	void Stun(double Seconds) { StunnedUntil = GetTimeNow() + Seconds; }
+	bool IsStunned() const { return GetTimeNow() < StunnedUntil; }
+	/** Hat noch nichts Boeses bemerkt */
+	bool IsUnaware() const { return !Enemy.IsValid() && GetTimeNow() > AngryUntil; }
+	/** Sitzt in einer Falle und laesst sich dort auch aufgeregt fuettern */
+	bool IsHeld() const { return GetTimeNow() < HeldUntil; }
+	/** Beim Fuettern: beruhigt sich und fasst Vertrauen */
+	void GainTrust(float Amount);
+	/** Nur Server: als Begleiter angreifen */
+	void Assist(AActor* Target);
+	int32 GetStrikeDamage() const;
+
+	/** Setzt der GameMode: Biss oder Tritt gegen Spieler und andere Tiere */
+	static TFunction<void(AOWGAnimal&, AActor&)> OnStrike;
+	/** Setzt der GameMode: Figur des Besitzers, nullptr wenn er nicht da ist */
+	static TFunction<APawn*(const FGuid&)> FindOwnerPawn;
 
 	const FOWGAnimalRow* GetRow() const;
 	FName GetType() const { return Type; }
@@ -40,6 +59,11 @@ public:
 	FGuid OwnerCharacter;
 	int64 ProductReadyAt = 0;
 	bool IsTamed() const { return TamedId.IsValid(); }
+	/** Folgt dem Besitzer und kaempft fuer ihn */
+	bool bFollowing = false;
+	/** Vertrauen beim Zaehmen, 0 bis 100 */
+	float Trust = 0.f;
+	double NextFeedTime = 0.0;
 
 	/** Nur Server: Mitte des Reviers */
 	FVector Home = FVector::ZeroVector;
@@ -47,7 +71,12 @@ public:
 private:
 	/** Zweimal pro Sekunde: Ziel und Richtung waehlen */
 	void Think();
+	/** Schleichende Spieler zaehlen, als waeren sie weiter weg. */
 	APawn* FindNearestPlayer(double& OutDistance) const;
+	double GetTimeNow() const;
+	/** Laeuft hin und schlaegt zu. false, wenn das Ziel weg oder zu weit ist. */
+	bool ChaseEnemy();
+	void FollowOwner(const APawn& OwnerPawn);
 
 	/** Nur Server: rechnet das Wachstum aus dem Geburtszeitpunkt aus. */
 	void UpdateGrowth();
@@ -75,4 +104,8 @@ private:
 	double NextAttackTime = 0.0;
 	/** Nach einem Treffer: Raubtiere jagen weiter, andere Tiere fliehen. */
 	double AngryUntil = 0.0;
+	double HeldUntil = 0.0;
+	double StunnedUntil = 0.0;
+	float Regenerated = 0.f;
+	TWeakObjectPtr<AActor> Enemy;
 };

@@ -295,7 +295,7 @@ FText UOWGUISubsystem::GetInventoryText() const
 	const bool bBuilding = !Player->PendingBuildable.IsNone();
 	FString Text = bBuilding
 		? FString::Printf(TEXT("Bauen: Linksklick setzt | Mausrad oder R dreht | Alt: Einrasten %s | Rechtsklick beendet\n"), Player->bSnapping ? TEXT("an") : TEXT("aus"))
-		: FString(TEXT("Tab: Inventar | B: Bauen | J: Aufgaben und Gruppe | M: Karte | E: benutzen, angreifen | F: essen, anlegen | X: abreißen | C: absteigen | Strg: schleichen | Esc: beenden\n"));
+		: FString(TEXT("Tab: Inventar | B: Bauen | J: Aufgaben und Gruppe | M: Karte | E: benutzen, füttern | Links: schlagen, spannen, graben | Mitte: schwerer Schlag | Rechts: blocken, aufschütten | Rechts + Leertaste: ausweichen | G: Begleiter | F: essen, anlegen | X: abreißen | C: absteigen | Strg: schleichen | Esc: beenden\n"));
 	if (!bBuilding && Stacks.IsValidIndex(Player->SelectedSlot))
 	{
 		const FOWGItemStack& Stack = Stacks[Player->SelectedSlot];

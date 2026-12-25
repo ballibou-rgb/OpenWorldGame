@@ -126,6 +126,11 @@ void AOWGPlayerController::ServerUnequip_Implementation(EOWGEquipSlot Slot)
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Unequip(this, Slot);
 }
 
+void AOWGPlayerController::ServerRepair_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Repair(this);
+}
+
 void AOWGPlayerController::ServerCraft_Implementation(FName Recipe)
 {
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Craft(this, Recipe);

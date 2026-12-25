@@ -24,7 +24,9 @@ Der Linux-Client ist auf `datanet` ebenfalls gebaut und gepackt (alter Stand `fd
 - **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Einrasten an Nachbarteilen, Statik mit Einsturz, freies Drehen, Vorschau, Abreißen,
   Baumenü mit Kategorien, Inventar mit Feldern, sichtbar ist nur, was man schon kann
 - **Ackerbau:** Acker anlegen, düngen, säen (nur im passenden Biom), bewässern, ernten
-- **Tiere:** 40 Arten und 4 Bosse, Flucht, Jagd, Zähmen, regelmäßige Erträge, Heranwachsen mit eigener Beute für Jungtiere
+- **Tiere:** 40 Arten und 4 Bosse, Flucht, Jagd, Zähmen durch Füttern, kämpfende Begleiter, regelmäßige Erträge, Heranwachsen mit eigener Beute für Jungtiere
+- **Kampf:** leichte und schwere Schläge, Blocken, Parade, Ausweichrolle, Rückstoß, Schadensarten, Bogen, Armbrust, Wurfwaffen, Abnutzung und Reparatur
+- **Graben:** Löcher, Tunnel, Aufschütten, Erde, Gestein und Erzadern, Einsturz untergrabener Häuser (kein Wasser)
 - **Krieg und Schutz:** Kriegserklärung mit Vorlaufzeit, Türen und Tore, 9 Fallen (nur schleichend zu entdecken), Belagerungsgeräte,
   Skorpion, Wachhund, plünderbare Beute, Nachrichten beim Einloggen
 - **Serverliste:** Der Client lädt sie als JSON von einer fest eingebauten Adresse (`OWGBuildSettings.h`), siehe `Docs/SERVERLISTE.md`
@@ -45,7 +47,7 @@ Der Linux-Client ist auf `datanet` ebenfalls gebaut und gepackt (alter Stand `fd
 1. `Scripts/build.sh server`, dann `Scripts/run-server.sh`: Im Log steht `Welt bereit`.
 2. `Scripts/build.sh client`, zwei Clients starten. Auf demselben Rechner den zweiten mit `-OWGKey=testspieler2`.
 3. Beide erstellen einen Charakter, sehen sich und bewegen sich synchron.
-4. Einer fällt einen Baum (E oder linke Maustaste): Beide sehen ihn fallen, das Holz landet im Inventar.
+4. Einer fällt einen Baum (linke Maustaste oder E): Beide sehen ihn fallen, das Holz landet im Inventar.
 5. Server mit Strg+C beenden und neu starten: Position, Inventar und der gefällte Baum sind unverändert.
 
 ## Speicherort

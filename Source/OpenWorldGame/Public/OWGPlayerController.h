@@ -107,6 +107,10 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerUnequip(EOWGEquipSlot Slot);
 
+	/** Repariert alles an der Werkbank. */
+	UFUNCTION(Server, Reliable)
+	void ServerRepair();
+
 	UFUNCTION(Server, Reliable)
 	void ServerCraft(FName Recipe);
 

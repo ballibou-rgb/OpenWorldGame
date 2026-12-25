@@ -55,6 +55,10 @@ public:
 	/** Liefert alle gemerkten Nachrichten der Reihe nach und loescht sie. */
 	bool TakeEvents(const FGuid& CharacterId, TArray<TPair<int64, FString>>& Out);
 
+	bool AddDig(const FOWGDig& Dig);
+	/** In der Reihenfolge, in der gegraben wurde. Nur so entsteht wieder dasselbe Gelaende. */
+	bool LoadDigs(TArray<FOWGDig>& Out);
+
 	bool SaveWorldCode(const FString& Code);
 	/** Out bleibt leer, wenn die Welt noch nie erzeugt wurde. */
 	bool LoadWorldCode(FString& Out);
@@ -76,6 +80,7 @@ private:
 	bool UpgradeToVersion4();
 	bool UpgradeToVersion5();
 	bool UpgradeToVersion6();
+	bool UpgradeToVersion7();
 	/** Inventar, gelernte Rezepte und Aufgaben */
 	bool WriteDetails(const FOWGCharacterRecord& Record);
 

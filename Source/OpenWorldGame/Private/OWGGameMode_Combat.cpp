@@ -436,7 +436,8 @@ void AOWGGameMode::TriggerTrap(AOWGBuilding* Trap, AActor* Victim)
 		{
 			NotifyParty(Defender, FString::Printf(TEXT("%s ausgelöst von: %s"), *Row->DisplayName, *Animal->GetRow()->DisplayName));
 		}
-		if (Row->Damage > 0 && Animal->ApplyHit(Row->Damage))
+		Animal->Hold(Row->HoldSeconds);
+		if (Row->Damage > 0 && Animal->ApplyHit(Row->Damage, nullptr))
 		{
 			KillAnimal(nullptr, Animal);
 		}
@@ -566,15 +567,20 @@ void AOWGGameMode::FireSiege(AOWGPlayerController* Player, AOWGCharacter* Charac
 	else if (AOWGCharacter* Enemy = Cast<AOWGCharacter>(Target))
 	{
 		Player->ClientNotify(TEXT("Treffer!"));
-		DamagePlayer(Enemy, float(Row->Damage));
+		FOWGHit Shot;
+		Shot.Damage = float(Row->Damage);
+		Shot.Type = EOWGDamageType::Pierce;
+		Shot.Knockback = 500.f;
+		Shot.Source = Character;
+		HitPlayer(Enemy, Shot);
 	}
 	else if (AOWGAnimal* Animal = Cast<AOWGAnimal>(Target))
 	{
-		Player->ClientNotify(TEXT("Treffer!"));
-		if (Animal->ApplyHit(Row->Damage))
-		{
-			KillAnimal(Player, Animal);
-		}
+		FOWGHit Shot;
+		Shot.Damage = float(Row->Damage);
+		Shot.Type = EOWGDamageType::Pierce;
+		Shot.Source = Character;
+		HitAnimal(Animal, Shot);
 	}
 	SavePlayer(Player);
 }

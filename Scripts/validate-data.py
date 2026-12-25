@@ -11,7 +11,7 @@ STRUCTS = {"Biomes": "FOWGBiomeRow", "Items": "FOWGItemRow", "Animals": "FOWGAni
            "Recipes": "FOWGRecipeRow", "Buildables": "FOWGBuildableRow", "Quests": "FOWGQuestRow",
            "Settings": "FOWGSettingRow"}
 # Tabelle, Feld -> Zieltabelle
-REFERENCES = [("Items", "Biomes", "Biomes"), ("Items", "Group", "Items"), ("Animals", "Biomes", "Biomes"), ("Animals", "Products", "Items"),
+REFERENCES = [("Items", "Biomes", "Biomes"), ("Items", "Group", "Items"), ("Items", "Ammo", "Items"), ("Biomes", "Rock", "Items"), ("Animals", "Biomes", "Biomes"), ("Animals", "Products", "Items"),
               ("Animals", "Renewables", "Items"), ("Animals", "YoungProducts", "Items"), ("Epochs", "StarterItems", "Items"), ("Epochs", "StartBiome", "Biomes"),
               ("ResourceNodes", "DropItem", "Items"), ("ResourceNodes", "Biomes", "Biomes"),
               ("Recipes", "Output", "Items"), ("Recipes", "Ingredients", "Items"), ("Recipes", "Station", "Buildables"),

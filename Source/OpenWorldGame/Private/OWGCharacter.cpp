@@ -4,6 +4,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DamageEvents.h"
+#include "Engine/HitResult.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -27,6 +28,7 @@
 #include "OWGPlayerController.h"
 #include "OWGPlayerSettings.h"
 #include "OWGTypes.h"
+#include "OWGTerrainChunk.h"
 #include "OWGVitalsComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -198,6 +200,9 @@ void AOWGCharacter::CreateInput()
 	MenuAction = MakeAction(EInputActionValueType::Boolean);
 	DismountAction = MakeAction(EInputActionValueType::Boolean);
 	SneakAction = MakeAction(EInputActionValueType::Boolean);
+	AttackAction = MakeAction(EInputActionValueType::Boolean);
+	HeavyAction = MakeAction(EInputActionValueType::Boolean);
+	PetAction = MakeAction(EInputActionValueType::Boolean);
 	MapAction = MakeAction(EInputActionValueType::Boolean);
 	PauseAction = MakeAction(EInputActionValueType::Boolean);
 	BuildMenuAction = MakeAction(EInputActionValueType::Boolean);
@@ -229,7 +234,9 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(LookAction, EKeys::Mouse2D);
 	InputMapping->MapKey(JumpAction, EKeys::SpaceBar);
 	InputMapping->MapKey(InteractAction, EKeys::E);
-	InputMapping->MapKey(InteractAction, EKeys::LeftMouseButton);
+	InputMapping->MapKey(AttackAction, EKeys::LeftMouseButton);
+	InputMapping->MapKey(HeavyAction, EKeys::MiddleMouseButton);
+	InputMapping->MapKey(PetAction, EKeys::G);
 	InputMapping->MapKey(NextItemAction, EKeys::MouseScrollDown);
 	InputMapping->MapKey(PreviousItemAction, EKeys::MouseScrollUp);
 	InputMapping->MapKey(UseAction, EKeys::F);
@@ -268,7 +275,7 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(PlayerInputComponent);
 	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AOWGCharacter::Move);
 	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AOWGCharacter::Look);
-	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AOWGCharacter::JumpOrDodge);
 	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AOWGCharacter::RequestInteract);
 	Input->BindAction(NextItemAction, ETriggerEvent::Started, this, &AOWGCharacter::SelectNextItem);
@@ -285,7 +292,12 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(SneakAction, ETriggerEvent::Started, this, &AOWGCharacter::StartSneaking);
 	Input->BindAction(SneakAction, ETriggerEvent::Completed, this, &AOWGCharacter::StopSneaking);
 	Input->BindAction(RotateAction, ETriggerEvent::Started, this, &AOWGCharacter::RotatePreview);
-	Input->BindAction(CancelAction, ETriggerEvent::Started, this, &AOWGCharacter::CancelPreview);
+	Input->BindAction(CancelAction, ETriggerEvent::Started, this, &AOWGCharacter::StartBlock);
+	Input->BindAction(CancelAction, ETriggerEvent::Completed, this, &AOWGCharacter::StopBlock);
+	Input->BindAction(AttackAction, ETriggerEvent::Started, this, &AOWGCharacter::StartAttack);
+	Input->BindAction(AttackAction, ETriggerEvent::Completed, this, &AOWGCharacter::ReleaseAttack);
+	Input->BindAction(HeavyAction, ETriggerEvent::Started, this, &AOWGCharacter::HeavyAttack);
+	Input->BindAction(PetAction, ETriggerEvent::Started, this, &AOWGCharacter::CommandPets);
 }
 
 void AOWGCharacter::Move(const FInputActionValue& Value)
@@ -412,6 +424,11 @@ void AOWGCharacter::TogglePause()
 
 void AOWGCharacter::RequestInteract()
 {
+	ServerInteract(GetSelectedItem());
+}
+
+void AOWGCharacter::StartAttack()
+{
 	// Im Baumodus setzt derselbe Klick das Bauteil.
 	AOWGPlayerController* Player = GetController<AOWGPlayerController>();
 	if (Player && !Player->PendingBuildable.IsNone())
@@ -425,8 +442,117 @@ void AOWGCharacter::RequestInteract()
 		}
 		return;
 	}
-	ServerInteract(GetSelectedItem());
+
+	const FOWGItemRow* Hand = Inventory->GetWorn(EOWGEquipSlot::MainHand);
+	FVector Point;
+	if (Hand && Hand->ProjectileSpeed > 0.f)
+	{
+		ServerStartDraw();
+	}
+	else if (Hand && (Hand->ToolType == EOWGToolType::Shovel || Hand->ToolType == EOWGToolType::Pickaxe) && AimAtTerrain(Point))
+	{
+		ServerDig(Point, /*bFill*/ false);
+	}
+	else
+	{
+		ServerAttack(/*bHeavy*/ false);
+	}
 }
+
+void AOWGCharacter::ReleaseAttack()
+{
+	const FOWGItemRow* Hand = Inventory->GetWorn(EOWGEquipSlot::MainHand);
+	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	if (Hand && Hand->ProjectileSpeed > 0.f && Player && Player->PendingBuildable.IsNone())
+	{
+		ServerShoot(GetControlRotation().Vector());
+	}
+}
+
+void AOWGCharacter::HeavyAttack()
+{
+	ServerAttack(/*bHeavy*/ true);
+}
+
+void AOWGCharacter::StartBlock()
+{
+	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	if (Player && !Player->PendingBuildable.IsNone())
+	{
+		CancelPreview();
+		return;
+	}
+	const FOWGItemRow* Hand = Inventory->GetWorn(EOWGEquipSlot::MainHand);
+	FVector Point;
+	if (Hand && Hand->ToolType == EOWGToolType::Shovel && AimAtTerrain(Point))
+	{
+		ServerDig(Point, /*bFill*/ true);
+		return;
+	}
+	bWantsBlock = true;
+	ServerSetBlocking(true);
+}
+
+void AOWGCharacter::StopBlock()
+{
+	if (bWantsBlock)
+	{
+		bWantsBlock = false;
+		ServerSetBlocking(false);
+	}
+}
+
+void AOWGCharacter::JumpOrDodge()
+{
+	if (!bWantsBlock || !GetCharacterMovement()->IsMovingOnGround())
+	{
+		Jump();
+		return;
+	}
+	// In Laufrichtung, im Stand nach hinten
+	const FVector Wanted = GetLastMovementInputVector().GetSafeNormal2D();
+	const FVector Direction = Wanted.IsNearlyZero() ? GetActorForwardVector() * -1.0 : Wanted;
+	if (!HasAuthority())
+	{
+		Roll(Direction); // sofort zeigen, der Server macht dasselbe und entscheidet, ob es zaehlt
+	}
+	ServerDodge(Direction);
+}
+
+void AOWGCharacter::Roll(const FVector& Direction)
+{
+	constexpr double RollSpeed = 900.0;
+	LaunchCharacter(Direction.GetSafeNormal2D() * RollSpeed + FVector(0.0, 0.0, 120.0), true, true);
+}
+
+void AOWGCharacter::CommandPets()
+{
+	ServerCommandPets();
+}
+
+bool AOWGCharacter::AimAtTerrain(FVector& OutPoint) const
+{
+	const APlayerController* Player = GetController<APlayerController>();
+	if (!Player)
+	{
+		return false;
+	}
+	FVector ViewLocation;
+	FRotator ViewRotation;
+	Player->GetPlayerViewPoint(ViewLocation, ViewRotation);
+	const double Reach = OWGSettings::Get(TEXT("DigReach")) + FVector::Dist(ViewLocation, GetActorLocation());
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+	FHitResult Hit;
+	if (!GetWorld()->LineTraceSingleByObjectType(Hit, ViewLocation, ViewLocation + ViewRotation.Vector() * Reach,
+		FCollisionObjectQueryParams(ECC_WorldStatic), Params) || !AOWGTerrainChunk::IsTerrain(Hit.GetActor()))
+	{
+		return false;
+	}
+	OutPoint = Hit.ImpactPoint;
+	return true;
+}
+
 
 void AOWGCharacter::Dismount()
 {
@@ -495,6 +621,41 @@ void AOWGCharacter::UpdatePreview()
 void AOWGCharacter::ServerInteract_Implementation(FName SelectedItem)
 {
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Interact(this, SelectedItem);
+}
+
+void AOWGCharacter::ServerAttack_Implementation(bool bHeavy)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Attack(this, bHeavy);
+}
+
+void AOWGCharacter::ServerStartDraw_Implementation()
+{
+	DrawStart = GetWorld()->GetTimeSeconds();
+}
+
+void AOWGCharacter::ServerShoot_Implementation(FVector Direction)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Shoot(this, Direction);
+}
+
+void AOWGCharacter::ServerSetBlocking_Implementation(bool bNewBlocking)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->SetBlocking(this, bNewBlocking);
+}
+
+void AOWGCharacter::ServerDodge_Implementation(FVector Direction)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Dodge(this, Direction);
+}
+
+void AOWGCharacter::ServerCommandPets_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->CommandPets(this);
+}
+
+void AOWGCharacter::ServerDig_Implementation(FVector Point, bool bFill)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Dig(this, Point, bFill);
 }
 
 float AOWGCharacter::TakeDamage(float Damage, const FDamageEvent&, AController*, AActor*)

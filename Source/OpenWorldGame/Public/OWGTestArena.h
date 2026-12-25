@@ -19,6 +19,10 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Oeffnet oder schliesst den Boden ueber einem umgegrabenen Wuerfel. Sichtbar nach RebuildGround. */
+	void SetHole(const FIntVector& Chunk, bool bHole);
+	void RebuildGround();
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -35,6 +39,14 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Tiles;
+
+	/** Ersatzstuecke fuer Kacheln mit Loechern */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Patches;
+	TMap<UStaticMeshComponent*, int32> TileOfPatch;
+	/** Je Kachel 25 Zeilen mit je 25 Feldern zu 8 m, gesetztes Bit = Loch */
+	TMap<int32, TArray<uint32>> Holes;
+	TSet<int32> ChangedTiles;
 
 	UPROPERTY()
 	TObjectPtr<UDirectionalLightComponent> Sun;

@@ -37,6 +37,10 @@ void SOWGInventoryMenu::Construct(const FArguments& InArgs)
 		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
 		[
+			SNew(SButton).OnClicked(this, &SOWGInventoryMenu::RepairAll)[MakeText(TEXT("Alles reparieren"), 13)]
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+		[
 			SNew(SButton).OnClicked(this, &SOWGInventoryMenu::DropSelected)[MakeText(TEXT("Fallen lassen"), 13)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
@@ -245,6 +249,11 @@ FText SOWGInventoryMenu::GetSelectedText() const
 	Add(Row->Armor, TEXT("Rüstung"));
 	Add(Row->Warmth, TEXT("Wärme"));
 	Add(Stack->SpoilIn / 60, TEXT("haltbar in Minuten:"));
+	Add(Row->Block, TEXT("Block"));
+	if (Row->Durability > 0)
+	{
+		Text += FString::Printf(TEXT(",  Zustand %d %%"), FMath::Max(0, 100 - Stack->Wear * 100 / Row->Durability));
+	}
 	return FText::FromString(Text);
 }
 
@@ -278,6 +287,15 @@ FReply SOWGInventoryMenu::UseSelected()
 	if (Stack && Player.IsValid())
 	{
 		Player->ServerUseItem(Stack->Item);
+	}
+	return FReply::Handled();
+}
+
+FReply SOWGInventoryMenu::RepairAll()
+{
+	if (Player.IsValid())
+	{
+		Player->ServerRepair();
 	}
 	return FReply::Handled();
 }

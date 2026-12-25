@@ -2,7 +2,7 @@
 
 | Was | Datei | Danach |
 |---|---|---|
-| Hunger, Durst, Tempo, Wetter, Feuer, Ackerbau, alle Zeiten auf einmal | `Content/OWG/Data/Settings.json` | beide neu bauen* |
+| Hunger, Durst, Tempo, Wetter, Feuer, Kampf, Zähmen, Graben, Ackerbau, alle Zeiten auf einmal | `Content/OWG/Data/Settings.json` | beide neu bauen* |
 | Haltbarkeit, Nährwert, Wachstumszeit, Schaden, Rüstung je Gegenstand | `Content/OWG/Data/Items.json` | beide neu bauen* |
 | Tiere: Leben, Größe, Beute, Wiederkehr, Heranwachsen, Anzahl | `Content/OWG/Data/Animals.json` | beide neu bauen* |
 | Bäume, Felsen, Pflanzen: Nachwachsen, Ertrag, Dichte, Aussehen | `Content/OWG/Data/ResourceNodes.json` | beide neu bauen* |

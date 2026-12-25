@@ -57,5 +57,15 @@
 	{"Name": "PlateLegs", "Output": "PlateLegs", "Count": 1, "Ingredients": {"Steel": 6, "Leather": 2}, "Station": "Workbench", "Epoch": "Medieval", "Stage": 3},
 	{"Name": "KiteShield", "Output": "KiteShield", "Count": 1, "Ingredients": {"Plank": 4, "IronIngot": 2, "Leather": 2}, "Station": "Workbench", "Epoch": "Medieval", "Stage": 2},
 	{"Name": "NorseHelm", "Output": "NorseHelm", "Count": 1, "Ingredients": {"IronIngot": 3, "Fur": 1}, "Station": "Workbench", "Epoch": "Norse", "Stage": 2},
-	{"Name": "RoundShield", "Output": "RoundShield", "Count": 1, "Ingredients": {"Plank": 4, "IronIngot": 1, "Leather": 1}, "Station": "Workbench", "Epoch": "Norse", "Stage": 1}
+	{"Name": "RoundShield", "Output": "RoundShield", "Count": 1, "Ingredients": {"Plank": 4, "IronIngot": 1, "Leather": 1}, "Station": "Workbench", "Epoch": "Norse", "Stage": 1},
+	{"Name": "Bow", "Output": "Bow", "Count": 1, "Ingredients": {"Wood": 4, "PlantFiber": 6}, "Station": "None", "Epoch": "None", "Stage": 1},
+	{"Name": "FlintArrow", "Output": "FlintArrow", "Count": 10, "Ingredients": {"Wood": 1, "Pebble": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
+	{"Name": "IronArrow", "Output": "IronArrow", "Count": 10, "Ingredients": {"Wood": 1, "IronIngot": 1}, "Station": "Workbench", "Epoch": "None", "Stage": 2},
+	{"Name": "Mace", "Output": "Mace", "Count": 1, "Ingredients": {"IronIngot": 4, "Wood": 1}, "Station": "Workbench", "Epoch": "None", "Stage": 2},
+	{"Name": "Pilum", "Output": "Pilum", "Count": 2, "Ingredients": {"Plank": 2, "IronIngot": 1}, "Station": "Workbench", "Epoch": "Roman", "Stage": 2},
+	{"Name": "Crossbow", "Output": "Crossbow", "Count": 1, "Ingredients": {"Plank": 4, "Steel": 3, "Rope": 2}, "Station": "Workbench", "Epoch": "Medieval", "Stage": 3},
+	{"Name": "IronBolt", "Output": "IronBolt", "Count": 10, "Ingredients": {"Wood": 1, "IronIngot": 1}, "Station": "Workbench", "Epoch": "Medieval", "Stage": 2},
+	{"Name": "ThrowingAxe", "Output": "ThrowingAxe", "Count": 2, "Ingredients": {"Plank": 1, "IronIngot": 2}, "Station": "Workbench", "Epoch": "Norse", "Stage": 2},
+	{"Name": "WoodenShovel", "Output": "WoodenShovel", "Count": 1, "Ingredients": {"Wood": 2, "Pebble": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
+	{"Name": "Shovel", "Output": "Shovel", "Count": 1, "Ingredients": {"Plank": 2, "IronIngot": 2}, "Station": "Workbench", "Epoch": "None", "Stage": 2}
 ]

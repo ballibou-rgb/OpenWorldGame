@@ -43,6 +43,17 @@ public:
 	TOptional<FOWGTamedAnimalRecord> RiddenAnimal;
 	TOptional<FOWGBuildingRecord> SailedBoat;
 
+	// --- Kampf, nur Server
+	bool bBlocking = false;
+	double BlockStart = 0.0;
+	double DodgeUntil = 0.0;
+	double StaggerUntil = 0.0;
+	double DrawStart = 0.0;
+	double NextAttackTime = 0.0;
+
+	/** Ausweichrolle, auf Server und eigenem Client gleich */
+	void Roll(const FVector& Direction);
+
 	/** Nur Server: So lange haengt die Figur in einer Falle fest. */
 	double HeldUntil = 0.0;
 
@@ -66,6 +77,16 @@ private:
 	void StopSneaking();
 	void RotatePreview();
 	void CancelPreview();
+	void StartAttack();
+	void ReleaseAttack();
+	void HeavyAttack();
+	void StartBlock();
+	void StopBlock();
+	/** Springt oder rollt beim Blocken zur Seite */
+	void JumpOrDodge();
+	void CommandPets();
+	/** Punkt im Gelaende, auf den der Spieler schaut. false, wenn er nichts Grabbares trifft */
+	bool AimAtTerrain(FVector& OutPoint) const;
 	void UpdatePreview();
 	void ToggleMenu();
 	void ToggleMap();
@@ -80,6 +101,26 @@ private:
 	/** Ohne Ziel: Was getroffen wird, bestimmt allein der Server. */
 	UFUNCTION(Server, Reliable)
 	void ServerInteract(FName SelectedItem);
+
+	UFUNCTION(Server, Reliable)
+	void ServerAttack(bool bHeavy);
+
+	/** Spannen beginnt und endet auf dem Server, damit niemand sofort voll gespannt schiesst. */
+	UFUNCTION(Server, Reliable)
+	void ServerStartDraw();
+	UFUNCTION(Server, Reliable)
+	void ServerShoot(FVector Direction);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetBlocking(bool bNewBlocking);
+	UFUNCTION(Server, Reliable)
+	void ServerDodge(FVector Direction);
+	UFUNCTION(Server, Reliable)
+	void ServerCommandPets();
+	UFUNCTION(Server, Reliable)
+	void ServerDig(FVector Point, bool bFill);
+
+	bool bWantsBlock = false;
 
 	UFUNCTION()
 	void OnRep_Appearance();
@@ -150,6 +191,15 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> SneakAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> AttackAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> HeavyAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> PetAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> MapAction;

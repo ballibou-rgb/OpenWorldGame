@@ -6,6 +6,7 @@
 #include "HAL/PlatformMisc.h"
 #include "Misc/DateTime.h"
 #include "Misc/SecureHash.h"
+#include "OWGAnimal.h"
 #include "OWGBuilding.h"
 #include "OWGBuildSettings.h"
 #include "OWGCharacter.h"
@@ -16,6 +17,7 @@
 #include "OWGLog.h"
 #include "OWGPlayerController.h"
 #include "OWGPlayerState.h"
+#include "OWGProjectile.h"
 #include "OWGServerConfig.h"
 #include "OWGTestArena.h"
 #include "OWGVitalsComponent.h"
@@ -185,6 +187,7 @@ void AOWGGameMode::StartWorld()
 	Database.LoadMemberships(Memberships);
 
 	GetWorld()->SpawnActor<AOWGTestArena>();
+	LoadTerrain();
 	SpawnResourceNodes();
 	SpawnBuildings();
 	SpawnAnimals();
@@ -195,6 +198,13 @@ void AOWGGameMode::StartWorld()
 	Timers.SetTimer(BuildingTimer, this, &AOWGGameMode::TickBuildings, 5.f, /*bLoop*/ true);
 	Timers.SetTimer(TrapTimer, this, &AOWGGameMode::TickTraps, 0.2f, /*bLoop*/ true);
 	LastWarCheck = FDateTime::UtcNow().ToUnixTimestamp();
+	AOWGAnimal::OnStrike = [this](AOWGAnimal& Animal, AActor& Target) { HandleStrike(Animal, Target); };
+	AOWGAnimal::FindOwnerPawn = [this](const FGuid& Id) -> APawn*
+	{
+		const AOWGPlayerController* Master = FindPlayer(Id);
+		return Master ? Master->GetPawn() : nullptr;
+	};
+	AOWGProjectile::OnImpact = [this](AOWGProjectile& Projectile, const FHitResult& Impact) { HandleImpact(Projectile, Impact); };
 	AOWGBuilding::CanSeeTrap = [this](const AOWGBuilding& Trap, const AActor* Viewer) { return CanSeeTrap(Trap, Viewer); };
 	Timers.SetTimer(SpoilageTimer, this, &AOWGGameMode::TickSpoilage, 60.f, /*bLoop*/ true);
 }
@@ -207,6 +217,9 @@ AOWGGameState* AOWGGameMode::GetWorldState() const
 void AOWGGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	AOWGBuilding::CanSeeTrap = nullptr;
+	AOWGAnimal::OnStrike = nullptr;
+	AOWGAnimal::FindOwnerPawn = nullptr;
+	AOWGProjectile::OnImpact = nullptr;
 	if (Database.IsOpen())
 	{
 		// Reittiere und Boote dort abstellen, wo ihre Reiter gerade sind

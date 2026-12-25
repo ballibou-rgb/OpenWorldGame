@@ -18,6 +18,10 @@ struct OWGCORE_API FOWGItemStack
 	/** Sekunden bis zum Verderben, 0 = haelt ewig. Zaehlt nur, waehrend der Besitzer im Spiel ist. */
 	UPROPERTY()
 	int32 SpoilIn = 0;
+
+	/** Abnutzung, bei Durability aus Items.json ist es kaputt */
+	UPROPERTY()
+	int32 Wear = 0;
 };
 
 /** Was der Client in der Charakterauswahl sieht. */
@@ -200,6 +204,33 @@ struct OWGCORE_API FOWGBuildingRecord
 	TArray<FOWGItemStack> Contents;
 };
 
+/** Ein Spatenstich oder eine Aufschuettung: eine Kugel in Schritten von 10 cm. Klein, denn davon gibt es viele. */
+USTRUCT()
+struct OWGCORE_API FOWGDig
+{
+	GENERATED_BODY()
+
+	static constexpr double Step = 10.0;
+
+	UPROPERTY()
+	int16 X = 0;
+
+	UPROPERTY()
+	int16 Y = 0;
+
+	UPROPERTY()
+	int16 Z = 0;
+
+	UPROPERTY()
+	uint8 Radius = 0;
+
+	UPROPERTY()
+	bool bFill = false;
+
+	FVector GetCenter() const { return FVector(X * Step, Y * Step, Z * Step); }
+	double GetRadius() const { return Radius * Step; }
+};
+
 /** Ein gezaehmtes Tier. Wilde Tiere werden nicht gespeichert. */
 struct FOWGTamedAnimalRecord
 {
@@ -210,6 +241,8 @@ struct FOWGTamedAnimalRecord
 	int64 ProductReadyAt = 0;
 	/** 0 = laengst ausgewachsen */
 	int64 BornAt = 0;
+	/** Folgt dem Besitzer als Begleiter */
+	bool bFollowing = false;
 };
 
 /** Vollstaendiger Spielstand eines Charakters. Verlaesst den Server nie. */

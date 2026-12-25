@@ -31,6 +31,7 @@ public:
 	EOWGSeason GetSeason() const;
 	bool IsNight() const;
 
+	uint32 GetWeatherSeed() const { return WeatherSeed; }
 	FOWGWeather GetWeather(const FVector& Location) const;
 
 	/** Zeigt allen einen Blitzeinschlag. */

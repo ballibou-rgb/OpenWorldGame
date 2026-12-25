@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 7;
+	constexpr int32 SchemaVersion = 8;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
 	constexpr int32 EquipmentOffset = 1000;
 
@@ -182,9 +182,25 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 7 && !UpgradeToVersion7())
+		{
+			return false;
+		}
+		// Version 8: Abnutzung, Begleiter, Grabungen
+		return Run(TEXT("ALTER TABLE inventory ADD COLUMN wear INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE building_item ADD COLUMN wear INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN following INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("CREATE TABLE dig (id INTEGER PRIMARY KEY, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, radius INTEGER NOT NULL, fill INTEGER NOT NULL)"))
+			&& Run(TEXT("PRAGMA user_version = 8"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion7()
+{
+	return Transaction([this]
+	{
 		// Version 7: Braende
-		return Run(TEXT("ALTER TABLE building ADD COLUMN burning INTEGER NOT NULL DEFAULT 0"))
-			&& Run(TEXT("PRAGMA user_version = 7"));
+		return Run(TEXT("ALTER TABLE building ADD COLUMN burning INTEGER NOT NULL DEFAULT 0"));
 	});
 }
 
@@ -326,7 +342,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 	}
 
 	FSQLitePreparedStatement Items = Prepare(
-		TEXT("SELECT item, count, spoil_in, slot FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
+		TEXT("SELECT item, count, spoil_in, slot, wear FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
 	FSQLitePreparedStatement Recipes = Prepare(
 		TEXT("SELECT recipe FROM learned_recipe WHERE character_id = ?1"), IdText);
 	FSQLitePreparedStatement Known = Prepare(
@@ -344,6 +360,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 			Stack.Item = ReadName(Items, 0);
 			Stack.Count = ReadInt(Items, 1);
 			Stack.SpoilIn = ReadInt(Items, 2);
+			Stack.Wear = ReadInt(Items, 4);
 		})
 		&& ReadRows(Known, [&] { Out.KnownItems.Add(ReadName(Known, 0)); })
 		&& ReadRows(Recipes, [&] { Out.LearnedRecipes.Add(ReadName(Recipes, 0)); })
@@ -398,8 +415,8 @@ bool FOWGWorldDatabase::WriteDetails(const FOWGCharacterRecord& Record)
 	}
 	auto WriteStack = [&](int32 Slot, const FOWGItemStack& Stack)
 	{
-		return Run(TEXT("INSERT INTO inventory (character_id, slot, item, count, spoil_in) VALUES (?1, ?2, ?3, ?4, ?5)"),
-			Id, Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn);
+		return Run(TEXT("INSERT INTO inventory (character_id, slot, item, count, spoil_in, wear) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"),
+			Id, Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn, Stack.Wear);
 	};
 	for (int32 Slot = 0; Slot < Record.Inventory.Num(); ++Slot)
 	{
@@ -480,8 +497,8 @@ bool FOWGWorldDatabase::SaveBuilding(const FOWGBuildingRecord& Record)
 		for (int32 Slot = 0; Slot < Record.Contents.Num(); ++Slot)
 		{
 			const FOWGItemStack& Stack = Record.Contents[Slot];
-			if (!Run(TEXT("INSERT INTO building_item (building_id, slot, item, count, spoil_in) VALUES (?1, ?2, ?3, ?4, ?5)"),
-				Record.Id.ToString(), Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn))
+			if (!Run(TEXT("INSERT INTO building_item (building_id, slot, item, count, spoil_in, wear) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"),
+				Record.Id.ToString(), Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn, Stack.Wear))
 			{
 				return false;
 			}
@@ -494,13 +511,14 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 {
 	TMap<FGuid, TArray<FOWGItemStack>> Contents;
 	FSQLitePreparedStatement Items = Prepare(
-		TEXT("SELECT building_id, item, count, spoil_in FROM building_item ORDER BY building_id, slot"));
+		TEXT("SELECT building_id, item, count, spoil_in, wear FROM building_item ORDER BY building_id, slot"));
 	if (!ReadRows(Items, [&]
 		{
 			FOWGItemStack& Stack = Contents.FindOrAdd(ReadGuid(Items, 0)).AddDefaulted_GetRef();
 			Stack.Item = ReadName(Items, 1);
 			Stack.Count = ReadInt(Items, 2);
 			Stack.SpoilIn = ReadInt(Items, 3);
+			Stack.Wear = ReadInt(Items, 4);
 		}))
 	{
 		return false;
@@ -543,14 +561,14 @@ bool FOWGWorldDatabase::DeleteBuilding(const FGuid& Id)
 
 bool FOWGWorldDatabase::SaveAnimal(const FOWGTamedAnimalRecord& Record)
 {
-	return Run(TEXT("INSERT OR REPLACE INTO tamed_animal (id, type, owner, x, y, z, product_ready_at, born_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"),
+	return Run(TEXT("INSERT OR REPLACE INTO tamed_animal (id, type, owner, x, y, z, product_ready_at, born_at, following) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"),
 		Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
-		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.ProductReadyAt, Record.BornAt);
+		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.ProductReadyAt, Record.BornAt, int32(Record.bFollowing));
 }
 
 bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
 {
-	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, type, owner, x, y, z, product_ready_at, born_at FROM tamed_animal"));
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, type, owner, x, y, z, product_ready_at, born_at, following FROM tamed_animal"));
 	return ReadRows(Statement, [&]
 	{
 		FOWGTamedAnimalRecord& Record = Out.AddDefaulted_GetRef();
@@ -560,12 +578,33 @@ bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
 		Record.Location = ReadVector(Statement, 3);
 		Record.ProductReadyAt = ReadInt64(Statement, 6);
 		Record.BornAt = ReadInt64(Statement, 7);
+		Record.bFollowing = ReadInt(Statement, 8) != 0;
 	});
 }
 
 bool FOWGWorldDatabase::DeleteAnimal(const FGuid& Id)
 {
 	return Run(TEXT("DELETE FROM tamed_animal WHERE id = ?1"), Id.ToString());
+}
+
+bool FOWGWorldDatabase::AddDig(const FOWGDig& Dig)
+{
+	return Run(TEXT("INSERT INTO dig (x, y, z, radius, fill) VALUES (?1, ?2, ?3, ?4, ?5)"),
+		int32(Dig.X), int32(Dig.Y), int32(Dig.Z), int32(Dig.Radius), int32(Dig.bFill));
+}
+
+bool FOWGWorldDatabase::LoadDigs(TArray<FOWGDig>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT x, y, z, radius, fill FROM dig ORDER BY id"));
+	return ReadRows(Statement, [&]
+	{
+		FOWGDig& Dig = Out.AddDefaulted_GetRef();
+		Dig.X = int16(ReadInt(Statement, 0));
+		Dig.Y = int16(ReadInt(Statement, 1));
+		Dig.Z = int16(ReadInt(Statement, 2));
+		Dig.Radius = uint8(ReadInt(Statement, 3));
+		Dig.bFill = ReadInt(Statement, 4) != 0;
+	});
 }
 
 bool FOWGWorldDatabase::SaveWorldCode(const FString& Code)

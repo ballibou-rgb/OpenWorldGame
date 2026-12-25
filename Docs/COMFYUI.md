@@ -131,6 +131,13 @@ Nach einem Wechsel von Material oder Stil den Ordner `UI_Parts` umbenennen und `
 
 Seltene Dinge wie Dolabra, Scutum oder Skorpion trifft SDXL oft nicht genau, dort mit mehreren Versuchen rechnen.
 
+## Andere Modelle für Texturen
+| Modell | Ergebnis | Für uns |
+|---|---|---|
+| SDXL mit unserem Zusatzmodul | Farbe und geschätzte Normal-Map, nahtlos | **bleibt**, Nutzung im Verkauf erlaubt |
+| CHORD (Ubisoft) | Farbe, Normal, Höhe, Rauheit, Metall | **nein**, Lizenz nur für Forschung |
+| Comfy Tatami (Dezember 2026) | Farbe, Normal, Höhe, Rauheit, AO | nutzt sehr große Modelle, für 12 GB vermutlich zu knapp, Lizenz ungeprüft |
+
 ## Für Unreal
 - ComfyUI liefert PNG. Die Unreal-Dateien (`.uasset`) entstehen erst beim Import im Editor.
 - Die Dateinamen entsprechen den Namen in den Spieldaten, nicht umbenennen. `Name.png` ist die Farbe, `Name_N.png` die Normal-Map
