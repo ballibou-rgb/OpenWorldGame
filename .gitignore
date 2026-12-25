@@ -13,3 +13,5 @@ Saved/
 Makefile
 ServerData/
 Scripts/local.env
+
+__pycache__/

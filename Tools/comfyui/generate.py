@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Erzeugt Symbole und Bilder mit ComfyUI. Braucht nur Python, keine Zusatzpakete. Anleitung: Docs/COMFYUI.md
+
+generate.py --check                          Prompts gegen die Spieldaten pruefen, ohne ComfyUI
+generate.py Items --limit 5                  die ersten 5 fehlenden Symbole
+generate.py                                  alles, was noch fehlt
+generate.py Items --only Gladius --variants 4   4 weitere Versuche fuer ein Symbol
+Texturen kacheln nahtlos und bekommen eine Normal-Map dazu (Name_N.png).
+Vorhandene Bilder werden nie ueberschrieben. Nach einem Abbruch einfach noch einmal starten.
+"""
+import argparse, html, json, re, sys, time, urllib.error, urllib.parse, urllib.request, zlib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE.parent.parent / "Content/OWG/Data"
+
+
+def check(prompts):
+    """Jeder Gegenstand und jedes Bauteil braucht genau einen Prompt."""
+    ok = True
+    for section in ("Items", "Buildables"):
+        names = {row["Name"] for row in json.loads((DATA / f"{section}.json").read_text(encoding="utf-8"))}
+        have = set(prompts[section]["prompts"])
+        for text, diff in (("Prompt fehlt", names - have), ("nicht in den Spieldaten", have - names)):
+            if diff:
+                ok = False
+                print(f"{section}: {text}: {', '.join(sorted(diff))}")
+    print("Prompts vollstaendig" if ok else "Prompts unvollstaendig")
+    return ok
+
+
+def call(url, payload=None):
+    body = None if payload is None else json.dumps(payload).encode()
+    request = urllib.request.Request(url, body, {"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        sys.exit(f"[FEHLER] ComfyUI lehnt ab: {error.read().decode(errors='replace')[:1500]}")
+    except OSError as error:
+        sys.exit(f"[FEHLER] ComfyUI ist unter {url} nicht erreichbar: {error}")
+
+
+def workflow(section, text, seed, args):
+    graph = {
+        "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": args.model}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": section["style"].replace("{}", text)}},
+        "3": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": section["negative"]}},
+        "4": {"class_type": "EmptyLatentImage", "inputs": {"width": section["width"], "height": section["height"], "batch_size": 1}},
+        "5": {"class_type": "KSampler", "inputs": {
+            "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0], "seed": seed,
+            "steps": args.steps, "cfg": args.cfg, "sampler_name": "dpmpp_2m", "scheduler": "karras", "denoise": 1.0}},
+        "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
+        "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "owg/bild"}},
+    }
+    if section.get("seamless"):
+        graph["8"] = {"class_type": "OWGSeamlessModel", "inputs": {"model": ["1", 0]}}
+        graph["9"] = {"class_type": "SeamlessTilingVAE", "inputs": {"vae": ["1", 2], "tile_x": True, "tile_y": True}}
+        graph["10"] = {"class_type": "OWGNormalMap", "inputs": {"image": ["6", 0], "strength": args.normal_strength}}
+        graph["11"] = {"class_type": "SaveImage", "inputs": {"images": ["10", 0], "filename_prefix": "owg/normal"}}
+        graph["5"]["inputs"]["model"] = ["8", 0]
+        graph["6"]["inputs"]["vae"] = ["9", 0]
+    return graph
+
+
+def render(graph, args):
+    """Liefert das Bild und bei Texturen dazu die Normal-Map, sonst None."""
+    job = json.loads(call(f"{args.url}/prompt", {"prompt": graph}))["prompt_id"]
+    while True:
+        entry = json.loads(call(f"{args.url}/history/{job}")).get(job)
+        if entry:
+            break
+        time.sleep(1)
+    results = []
+    for node in ("7", "11"):
+        if node not in graph:
+            results.append(None)
+            continue
+        images = entry["outputs"].get(node, {}).get("images")
+        if not images:
+            sys.exit(f"[FEHLER] ComfyUI hat kein Bild erzeugt: {json.dumps(entry.get('status'))[:1500]}")
+        query = urllib.parse.urlencode({key: images[0][key] for key in ("filename", "subfolder", "type")})
+        results.append(call(f"{args.url}/view?{query}"))
+    return results
+
+
+def save(path, data):
+    """Erst vollstaendig schreiben, dann umbenennen: Ein Abbruch hinterlaesst kein halbes Bild."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".part")
+    partial.write_bytes(data)
+    partial.replace(path)
+
+
+def variants(folder, name):
+    """Vorhandene Versuche: Name.png, Name_2.png, ... als {Nummer: Datei}"""
+    found = {}
+    for path in folder.glob(f"{name}*.png"):
+        match = re.fullmatch(re.escape(name) + r"(?:_(\d+))?", path.stem)
+        if match:
+            found[int(match[1] or 1)] = path
+    return found
+
+
+def write_overview(out, prompts):
+    parts = ['<!DOCTYPE html><meta charset="utf-8"><title>OWG-Bilder</title><style>body{background:#181818;color:#ddd;'
+             "font-family:sans-serif}figure{display:inline-block;margin:6px;width:200px;vertical-align:top}"
+             "img{width:200px}figcaption{font-size:12px}</style>"]
+    for section, data in prompts.items():
+        parts.append(f"<h2>{section}</h2>")
+        for name in data["prompts"]:
+            for _, path in sorted(variants(out / section, name).items()):
+                source = f"{section}/{html.escape(path.name)}"
+                if data.get("seamless"):
+                    # Viermal nebeneinander, damit eine sichtbare Naht auffaellt
+                    image = f"<div style=\"width:200px;height:200px;background:url('{source}') 0 0/100px\"></div>"
+                else:
+                    image = f'<img loading="lazy" src="{source}">'
+                parts.append(f"<figure>{image}<figcaption>{html.escape(path.stem)}</figcaption></figure>")
+    (out / "uebersicht.html").write_text("\n".join(parts), encoding="utf-8")
+
+
+def main():
+    prompts = json.loads((HERE / "prompts.json").read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("sections", nargs="*", metavar="Bereich", help=f"{', '.join(prompts)} (Standard: alle)")
+    parser.add_argument("--check", action="store_true", help="nur die Prompts pruefen")
+    parser.add_argument("--only", nargs="+", default=[], metavar="NAME", help="nur diese Eintraege")
+    parser.add_argument("--variants", type=int, default=0, metavar="N", help="N zusaetzliche Versuche, nur mit --only")
+    parser.add_argument("--limit", type=int, default=0, metavar="N", help="hoechstens N Bilder")
+    parser.add_argument("--out", type=Path, default=Path.home() / "owg-bilder", help="Zielordner (Standard: ~/owg-bilder)")
+    parser.add_argument("--url", default="http://127.0.0.1:8188", help="Adresse von ComfyUI")
+    parser.add_argument("--model", default="sd_xl_base_1.0.safetensors")
+    parser.add_argument("--normal-strength", type=float, default=4.0, help="Tiefe der Normal-Map bei Texturen")
+    parser.add_argument("--steps", type=int, default=30)
+    parser.add_argument("--cfg", type=float, default=6.0, help="wie streng der Prompt gilt")
+    args = parser.parse_args()
+    if args.check:
+        sys.exit(not check(prompts))
+
+    sections = args.sections or list(prompts)
+    known = {name for section in sections if section in prompts for name in prompts[section]["prompts"]}
+    wrong = [s for s in sections if s not in prompts] + [n for n in args.only if n not in known]
+    if wrong:
+        parser.error(f"unbekannt: {', '.join(wrong)}")
+    if args.variants and not args.only:
+        parser.error("--variants geht nur zusammen mit --only")
+
+    jobs = []
+    for section in sections:
+        for name, text in prompts[section]["prompts"].items():
+            if args.only and name not in args.only:
+                continue
+            last = max(variants(args.out / section, name), default=0)
+            if args.variants:
+                numbers = range(last + 1, last + 1 + args.variants)
+            else:
+                numbers = [] if last else [1]
+            jobs += [(section, name, text, number) for number in numbers]
+    if args.limit:
+        jobs = jobs[:args.limit]
+
+    started = time.monotonic()
+    for index, (section, name, text, number) in enumerate(jobs, 1):
+        # Fester Startwert je Name und Versuch, damit sich ein Bild spaeter wiederholen laesst
+        seed = zlib.crc32(f"{section}/{name}/{number}".encode())
+        image, normal = render(workflow(prompts[section], text, seed, args), args)
+        target = args.out / section / (f"{name}.png" if number == 1 else f"{name}_{number}.png")
+        if normal:
+            save(target.with_name(f"{target.stem}_N.png"), normal)
+        save(target, image)
+        write_overview(args.out, prompts)
+        left = (time.monotonic() - started) / index * (len(jobs) - index)
+        print(f"{index}/{len(jobs)} {target} | noch etwa {left / 60:.0f} min", flush=True)
+    print(f"Fertig: {len(jobs)} Bilder. Uebersicht: {args.out / 'uebersicht.html'}")
+
+
+if __name__ == "__main__":
+    main()
