@@ -15,9 +15,9 @@ ein Gittermaterial ohne Farbeinstellung haben, dazu Rillen im Boden. Behoben mit
 | Phase | Inhalt | Code | Im Spiel getestet |
 |---|---|---|---|
 | 1. Fundament | Projekt, Targets, Server-Konfiguration | ja | nein |
-| 2. Verbindung | Figur, Kamera, synchrone Bewegung, Testwelt | ja | nein |
-| 3. Charakterwahl | Schlüssel, mehrere Charaktere, Epoche, Geschlecht | ja | nein |
-| 4. Interaktion | Rohstoffe abbauen, Werkzeuge, Inventar | ja | nein |
+| 2. Verbindung | Figur, Kamera, synchrone Bewegung, Testwelt | ja | mit einem Spieler |
+| 3. Charakterwahl | Schlüssel, mehrere Charaktere, Epoche, Geschlecht | ja | Betreten der Welt klappt |
+| 4. Interaktion | Rohstoffe abbauen, Werkzeuge, Inventar | ja | Baum fällen, Holz im Inventar |
 | 5. Persistenz | SQLite, Autosave, Nachwachsen, mehrere Instanzen | ja | nein |
 | 6. Spielsysteme | siehe unten | ja | nein |
 
