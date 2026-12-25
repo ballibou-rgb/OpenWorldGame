@@ -15,6 +15,16 @@ namespace OWGBiomeMap
 	constexpr int32 TileCount = TilesX * TilesY;
 	constexpr double TileSize = 20000.0; // 200 m
 
+	/** Aufdecken der Spielerkarte: 48 x 48 Felder zu 50 m */
+	constexpr int32 MapSide = 48;
+	constexpr double MapCellSize = TilesX * TileSize / MapSide;
+
+	/** Mitte eines Kartenfelds */
+	OWGWORLD_API FVector GetMapCellCenter(int32 Cell);
+	OWGWORLD_API bool IsExplored(const TArray<uint8>& Explored, int32 Cell);
+	/** Deckt alles im Umkreis auf. true, wenn etwas Neues dabei war. */
+	OWGWORLD_API bool Explore(TArray<uint8>& Explored, const FVector& Location, double Radius);
+
 	/** Vor allen anderen Funktionen aufrufen, beim Client sobald der Code vom Server da ist. */
 	OWGWORLD_API void Generate(const FString& WorldCode);
 	/** Steigt mit jeder neuen Karte, damit die Darstellung weiss, wann sie sich aendern muss. */

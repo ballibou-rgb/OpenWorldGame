@@ -5,8 +5,6 @@ Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spie
 ## Angriff und Schutz (Code da)
 - Partei in Diplomatie und Krieg ist die Gruppe oder, wer allein spielt, der Charakter selbst. Wer einer Gruppe beitreten will, muss
   seinen Krieg erst beenden, wer sie verlässt, nimmt ihre Kriege mit. So entkommt niemand einem Krieg durch Gruppenwechsel.
-- Von Claude ergänzt, vom Nutzer noch nicht bestätigt: Wer im Kampf mit Spielern stirbt, verliert alle Waren als Beute, behält aber
-  Werkzeug, Waffen und Kleidung. Beute liegt 30 Minuten.
 - Handwaffen: Holz lässt 4 % des Schadens durch, Stein 1 %. Belagerungsgerät wirkt voll. Zahlen stehen in `Buildables.json`.
 - Offen: Bauteile reparieren, Schlösser knacken, einzelne Rechte in der Gruppe.
 - Angreifen, ausrauben und zerstören gehört zum Spiel, auch wenn der Besitzer offline ist. Kein Offline-Schutz.
@@ -21,6 +19,21 @@ Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spie
 - Stein hält normale Waffen fast ganz ab, dafür braucht es Belagerungsgerät. Heute sind Mauern viel zu schwach.
 - Angriffsprotokoll beim Einloggen.
 
+## Tod, Karte, Gewicht, Ausrüstung (Code da)
+- **Tod wie in Valheim:** Man verliert alles, auch die Ausrüstung. Es liegt in einem Grab an der Todesstelle, 24 Stunden lang.
+  Jeder kann es ausräumen (Claude-Vorschlag, passt zu "ausrauben gehört dazu", vom Nutzer noch nicht ausdrücklich bestätigt).
+- **Aufwachen:** am ersten Startplatz oder am selbst gesetzten Schlafplatz oder Bett. Wird das Bett zerstört, gilt wieder der Startplatz.
+- Mit leeren Händen lassen sich in jedem Startbiom Steinbeil und Steinhacke bauen. Das prüft `validate-data.py`.
+- **Karte (M):** Aufgedeckt wird, wo man war. Markiert sind eigene Position, Aufwachort und Grab.
+- **Gewicht:** Jeder Gegenstand hat ein Gewicht. Grenze = `CarryBase` + `CarryPerStage` je Stufe + Tragkraft des Reittiers.
+  Bis 70 % normales Tempo, dann gleichmäßig langsamer bis 60 % Tempo an der Grenze, darüber nur noch 20 %.
+- **Feste Plätze:** Kopf, Körper, Beine, Füße, Umhang, Haupthand, Nebenhand. Nur Angelegtes schützt und wärmt.
+  Das passende Werkzeug und im Kampf die beste Waffe nimmt die Figur von selbst in die Hand.
+
+## Fortschritt
+- Weiter kommt man, wenn bestimmte Dinge erfüllt sind, nicht nach Zeit. Eine Stufe darf Tage oder Wochen dauern.
+  Heute sind das die Aufgaben in `Quests.json`. Wissen als eigene Bedingung fehlt noch, die Mengen sind viel zu klein dafür.
+
 ## Welt (Code da)
 - Jeder Server erzeugt seine Welt beim ersten Start einmalig und behält sie für immer. Ohne Vorgabe ist sie zufällig.
 - **Weltcode:** steht im Server-Log und im Spielstand, z. B. `K7QM-4XWT`. Mit demselben Code (`WORLD_CODE` beim allerersten Start)
@@ -32,7 +45,8 @@ Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spie
   (`Group` in `Items.json`), z. B. `Wood` für jedes Holz oder `RawMeat` für jedes Fleisch.
 
 ## Grafik
-- Der Stil ist offen. Vorschlag: realistische Landschaft, Figuren, Tiere und Gebäude leicht vereinfacht.
+- **Stil: realistisch.** Mindestanforderung für Spieler damit etwa RTX 2060, die GTX 1060 ist eher zu schwach. Quellen: Megascans auf Fab,
+  MetaHuman, Poly Haven. Jedes Modell braucht Nanite oder LODs.
 - Gesucht werden kostenlose Quellen (Fab, Megascans, Quaternius, KayKit, Kenney, Poly Haven). Lizenz je Paket notieren.
 - Fab-Inhalte mit "Allows usage with AI: No" nicht an Claude geben, Dateinamen und Maße reichen.
 - Reihenfolge: Spielfigur, ein Startgebiet komplett, Grundbauteile, weitere Epochen, Rest.

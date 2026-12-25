@@ -26,6 +26,7 @@ Der Client ist noch nicht gebaut, seine Module kompilieren und linken aber in de
 - **Krieg und Schutz:** Kriegserklärung mit Vorlaufzeit, Türen und Tore, 9 Fallen (nur schleichend zu entdecken), Belagerungsgeräte,
   Skorpion, Wachhund, plünderbare Beute, Nachrichten beim Einloggen
 - **Serverliste:** Der Client lädt sie als JSON von einer fest eingebauten Adresse (`OWGBuildSettings.h`), siehe `Docs/SERVERLISTE.md`
+- **Tod und Ausrüstung:** Grab mit allen Sachen, Schlafplatz als Aufwachort, aufdeckbare Karte, Gewicht, 7 feste Plätze
 - **Lager und Vorräte:** Truhe, kühler Keller, Essen verdirbt zu Kompost
 - **Fortbewegung:** Reiten auf eigenen Transporttieren, Floß und Schiffe je Epoche, Schwimmen kostet Ausdauer
 - **Gesellschaft:** Aufgaben mit Stufenaufstieg, Gegenstände geben, Rezepte lehren, Gruppen, Diplomatie, PvP-Regeln
@@ -59,6 +60,5 @@ Der Client ist noch nicht gebaut, seine Module kompilieren und linken aber in de
   Vor einem öffentlichen Server braucht es den zentralen Key-Dienst und Verschlüsselung.
 - Figuren, Bäume und Felsen sind Grundformen als Platzhalter.
 - Zahlen (Schaden, Hunger, Kosten, Wachstum) sind geschätzt und noch nie ausbalanciert worden.
-- Noch nicht begonnen: Wagen, Mitfahrer auf Schiffen, Ausrüstung anlegen
-  (es zählt das Beste im Inventar), Geschichte, echte Landschaft mit World Partition, Ton
+- Noch nicht begonnen: Wagen, Mitfahrer auf Schiffen, Geschichte, echte Landschaft mit World Partition, Ton
 - Der WebServer (3,8 GB RAM) reicht nur zum Betrieb des Prototyps, nicht zum Bauen.

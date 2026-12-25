@@ -15,7 +15,10 @@
 
 namespace
 {
-	const FName LootSackId = TEXT("LootSack");
+	bool IsLoot(const FOWGBuildingRecord& Record)
+	{
+		return Record.Type == TEXT("LootSack") || Record.Type == TEXT("Grave");
+	}
 
 	bool IsCreatureAlive(const AActor* Actor)
 	{
@@ -48,7 +51,7 @@ void AOWGGameMode::ToggleDoor(AOWGPlayerController* Player, AOWGBuilding* Door)
 void AOWGGameMode::AttackBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building)
 {
 	// Gegen Mauern richtet eine Handwaffe fast nichts aus, dafuer gibt es Belagerungsgeraet.
-	const int32 Weapon = FMath::Max(5, Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Damage; }));
+	const int32 Weapon = Character->GetInventory()->GetAttackDamage();
 	HurtBuilding(Player, Building, FMath::Max(1, FMath::RoundToInt32(Weapon * Building->GetRow()->Toughness)));
 }
 
@@ -79,19 +82,18 @@ void AOWGGameMode::HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Bu
 	// Beute und Abriss gemeinsam speichern, sonst koennte ein Absturz den Inhalt verdoppeln.
 	Database.Transaction([&]
 	{
-		SpawnLoot(Record.Location + FVector(0.0, 0.0, 50.0), Record.Contents);
+		SpawnLoot(Record.Location + FVector(0.0, 0.0, 50.0), Record.Contents, TEXT("LootSack"), OWGSettings::Get(TEXT("LootLifetimeMinutes")));
 		return Database.DeleteBuilding(Record.Id);
 	});
 }
 
 // ---------------------------------------------------------------- Beute
 
-void AOWGGameMode::SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents)
+FGuid AOWGGameMode::SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents, FName Type, float Minutes)
 {
-	const int64 LifeTime = int64(OWGSettings::Get(TEXT("LootLifetimeMinutes")) * 60.f);
 	if (Contents.IsEmpty())
 	{
-		return;
+		return FGuid();
 	}
 
 	// Auf den Boden legen, auch wenn das Opfer gesprungen ist oder im Obergeschoss stand
@@ -104,13 +106,26 @@ void AOWGGameMode::SpawnLoot(const FVector& Location, const TArray<FOWGItemStack
 
 	FOWGBuildingRecord Record;
 	Record.Id = FGuid::NewGuid();
-	Record.Type = LootSackId;
+	Record.Type = Type;
 	Record.Location = Ground;
 	Record.Health = 1;
-	Record.FuelUntil = FDateTime::UtcNow().ToUnixTimestamp() + LifeTime; // leuchtet, solange sie liegt
+	Record.FuelUntil = FDateTime::UtcNow().ToUnixTimestamp() + int64(Minutes * 60.f); // leuchtet, solange sie liegt
 	Record.Contents = Contents;
 	SpawnBuilding(Record);
 	Database.SaveBuilding(Record);
+	return Record.Id;
+}
+
+void AOWGGameMode::ForgetGrave(const FGuid& GraveId)
+{
+	for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
+	{
+		if (It->ActiveCharacter.IsSet() && It->ActiveCharacter->Grave == GraveId)
+		{
+			It->ActiveCharacter->Grave = FGuid();
+			SyncPlayer(*It);
+		}
+	}
 }
 
 void AOWGGameMode::TickLoot()
@@ -119,8 +134,9 @@ void AOWGGameMode::TickLoot()
 	{
 		AOWGBuilding* Building = Buildings[Index];
 		const FOWGBuildingRecord& Record = Building->GetRecord();
-		if (Record.Type == LootSackId && (Record.Contents.IsEmpty() || !Building->IsLit()))
+		if (IsLoot(Record) && (Record.Contents.IsEmpty() || !Building->IsLit()))
 		{
+			ForgetGrave(Record.Id);
 			Database.DeleteBuilding(Record.Id);
 			RemoveBuilding(Building);
 		}
@@ -271,7 +287,7 @@ void AOWGGameMode::TriggerTrap(AOWGBuilding* Trap, AActor* Victim)
 		}
 		if (Row->Damage > 0)
 		{
-			DamagePlayer(Character, float(Row->Damage), /*bByPlayer*/ true);
+			DamagePlayer(Character, float(Row->Damage));
 		}
 	}
 	else if (AOWGAnimal* Animal = Cast<AOWGAnimal>(Victim))
@@ -410,7 +426,7 @@ void AOWGGameMode::FireSiege(AOWGPlayerController* Player, AOWGCharacter* Charac
 	else if (AOWGCharacter* Enemy = Cast<AOWGCharacter>(Target))
 	{
 		Player->ClientNotify(TEXT("Treffer!"));
-		DamagePlayer(Enemy, float(Row->Damage), /*bByPlayer*/ true);
+		DamagePlayer(Enemy, float(Row->Damage));
 	}
 	else if (AOWGAnimal* Animal = Cast<AOWGAnimal>(Target))
 	{

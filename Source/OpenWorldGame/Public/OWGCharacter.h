@@ -68,6 +68,7 @@ private:
 	void CancelPreview();
 	void UpdatePreview();
 	void ToggleMenu();
+	void ToggleMap();
 	FName GetSelectedItem() const;
 	void ChangeSelection(int32 Step);
 
@@ -144,6 +145,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> SneakAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> MapAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> RotateAction;

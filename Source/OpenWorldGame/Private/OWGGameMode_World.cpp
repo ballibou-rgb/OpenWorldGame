@@ -41,6 +41,12 @@ namespace
 		return Row.Category == EOWGItemCategory::Wood || Fuels.Contains(Item);
 	}
 
+	/** Zum Kaempfen: echte Waffen vor Werkzeug, das zur Not auch geht */
+	int32 GetWeaponValue(const FOWGItemRow& Row)
+	{
+		return Row.Damage + (Row.Category == EOWGItemCategory::Weapon ? 1000 : 0);
+	}
+
 	int64 GetRespawnSeconds(const FOWGResourceNodeRow& Row)
 	{
 		return int64(Row.RespawnSeconds * OWGSettings::Get(TEXT("ResourceRespawnFactor")));
@@ -275,7 +281,7 @@ float AOWGGameMode::GetFeltTemperature(const AOWGCharacter* Character) const
 	}
 
 	// Kleidung hilft gegen Kaelte, macht bei Waerme aber nicht zusaetzlich heiss.
-	const int32 Warmth = Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Warmth; });
+	const int32 Warmth = Character->GetInventory()->SumEquipped([](const FOWGItemRow& Row) { return Row.Warmth; });
 	return Temperature < ComfortTemperature ? FMath::Min(Temperature + Warmth, ComfortTemperature) : Temperature;
 }
 
@@ -289,6 +295,10 @@ void AOWGGameMode::TickSurvival()
 			continue;
 		}
 		UpdateMoveSpeed(Character);
+		if (OWGBiomeMap::Explore(It->ActiveCharacter->Explored, Character->GetActorLocation(), OWGSettings::Get(TEXT("MapRevealMeters")) * 100.0))
+		{
+			SyncPlayer(*It);
+		}
 		// Schwimmen kostet mehr Ausdauer, als nachwaechst. Wer nicht mehr kann, ertrinkt.
 		const float SwimStamina = OWGSettings::Get(TEXT("StaminaSwimming")); // 7 reicht bei voller Ausdauer knapp fuer eine Kachel
 		const float DrownDamage = OWGSettings::Get(TEXT("DrownDamage"));
@@ -307,7 +317,8 @@ void AOWGGameMode::TickSurvival()
 		Character->GetVitals()->TickSecond(GetFeltTemperature(Character), bInSmoke);
 		if (Character->GetVitals()->IsDead())
 		{
-			KillPlayer(*It, Character, /*bByPlayer*/ false);
+			KillPlayer(*It, Character);
+			continue;
 		}
 	}
 	TickWatchdogs();
@@ -360,71 +371,106 @@ void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 	const float SwimSpeed = OWGSettings::Get(TEXT("SwimSpeed"));
 	const float StrandedSpeed = OWGSettings::Get(TEXT("StrandedBoatSpeed"));
 
+	// Tragkraft: Grundwert, dazu die Stufe und das Reittier
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGAnimalRow* Mount = Character->RiddenAnimal.IsSet() ? Data.Find<FOWGAnimalRow>(Data.Animals, Character->RiddenAnimal->Type) : nullptr;
+	const AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
+	const int32 Stage = Player && Player->ActiveCharacter.IsSet() ? Player->ActiveCharacter->Summary.Stage : 1;
+	Character->GetInventory()->SetCarryLimit(OWGSettings::Get(TEXT("CarryBase")) + (Stage - 1) * OWGSettings::Get(TEXT("CarryPerStage"))
+		+ (Mount ? Mount->CarryBonus : 0));
+
 	if (GetWorld()->GetTimeSeconds() < Character->HeldUntil)
 	{
 		Character->SetMoveSpeed(0.f);
 		return;
 	}
-	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()));
-	float Speed = Biome->bOpenWater ? SwimSpeed : WalkSpeed;
+	float Speed = (Biome->bOpenWater ? SwimSpeed : WalkSpeed) * Character->GetInventory()->GetSpeedFactor();
 	if (Character->SailedBoat.IsSet())
 	{
 		const bool bAfloat = Biome->WaterType != EOWGWaterType::None;
 		Speed = bAfloat ? Data.Find<FOWGBuildableRow>(Data.Buildables, Character->SailedBoat->Type)->Speed : StrandedSpeed;
 	}
-	else if (Character->RiddenAnimal.IsSet() && !Biome->bOpenWater)
+	else if (Mount && !Biome->bOpenWater)
 	{
-		Speed = Data.Find<FOWGAnimalRow>(Data.Animals, Character->RiddenAnimal->Type)->Speed;
+		Speed = Mount->Speed * Character->GetInventory()->GetSpeedFactor();
 	}
 	Character->SetMoveSpeed(Speed);
 }
 
-void AOWGGameMode::DamagePlayer(AOWGCharacter* Character, float Damage, bool bByPlayer)
+void AOWGGameMode::DamagePlayer(AOWGCharacter* Character, float Damage)
 {
 	AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
 	if (!Player || !Player->ActiveCharacter.IsSet())
 	{
 		return;
 	}
-	const int32 Armor = Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Armor; });
+	const int32 Armor = FMath::Min(Character->GetInventory()->SumEquipped([](const FOWGItemRow& Row) { return Row.Armor; }),
+		FMath::RoundToInt32(OWGSettings::Get(TEXT("MaxArmor"))));
 	Character->GetVitals()->ApplyDamage(Damage * (100 - Armor) / 100.f);
 	if (Character->GetVitals()->IsDead())
 	{
-		KillPlayer(Player, Character, bByPlayer);
+		KillPlayer(Player, Character);
 	}
 }
 
-void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character, bool bByPlayer)
+FVector AOWGGameMode::GetWakeUpLocation(const FOWGCharacterRecord& Record) const
+{
+	for (const AOWGBuilding* Building : Buildings)
+	{
+		if (Record.Bed.IsValid() && Building->GetRecord().Id == Record.Bed)
+		{
+			return Building->GetActorLocation() + FVector(0.0, 0.0, Building->GetRow()->SizeZ * 100.0 + 100.0);
+		}
+	}
+	return Record.Start;
+}
+
+void AOWGGameMode::SyncPlayer(AOWGPlayerController* Player) const
+{
+	Player->SpawnMarker = GetWakeUpLocation(Player->ActiveCharacter.GetValue());
+	Player->SyncProgress();
+}
+
+void AOWGGameMode::SetBed(AOWGPlayerController* Player, AOWGBuilding* Bed)
+{
+	Player->ActiveCharacter->Bed = Bed->GetRecord().Id;
+	SyncPlayer(Player);
+	SavePlayer(Player);
+	Player->ClientNotify(TEXT("Hier wachst du ab jetzt auf, wenn du stirbst."));
+}
+
+void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character)
 {
 	Dismount(Player);
 	Character->HeldUntil = 0.0;
-	if (bByPlayer)
-	{
-		// Waren bleiben als Beute liegen. Werkzeug, Waffen und Kleidung behaelt man, sonst kaeme niemand wieder auf die Beine.
-		TArray<FOWGItemStack> Loot;
-		TArray<FOWGItemStack>& Stacks = Character->GetInventory()->GetMutableStacks();
-		for (int32 Index = Stacks.Num() - 1; Index >= 0; --Index)
-		{
-			const FOWGItemRow* Row = FindItem(Stacks[Index].Item);
-			const bool bKeep = Row && (Row->Category == EOWGItemCategory::Tool || Row->Category == EOWGItemCategory::Weapon
-				|| Row->Category == EOWGItemCategory::Clothing);
-			if (!bKeep)
-			{
-				Loot.Add(Stacks[Index]);
-				Stacks.RemoveAt(Index);
-			}
-		}
-		SpawnLoot(Character->GetActorLocation(), Loot);
-	}
+
+	FOWGCharacterRecord& Record = Player->ActiveCharacter.GetValue();
+	const FVector DeathLocation = Character->GetActorLocation();
+	const TArray<FOWGItemStack> Belongings = Character->GetInventory()->TakeEverything();
+	const bool bHadBelongings = !Belongings.IsEmpty();
+
 	FOWGVitals Vitals;
 	Vitals.Food = OWGSettings::Get(TEXT("RespawnFood"));
 	Vitals.Water = OWGSettings::Get(TEXT("RespawnWater"));
 	Character->GetVitals()->SetVitals(Vitals);
-	Character->TeleportTo(GetStartLocation(Player->ActiveCharacter->Summary.Epoch), FRotator::ZeroRotator);
-	Player->ClientNotify(TEXT("Du bist gestorben und erwachst in deiner Heimat."));
+	Character->TeleportTo(GetWakeUpLocation(Record), FRotator::ZeroRotator);
 	UpdateMoveSpeed(Character);
-	SavePlayer(Player);
+
+	// Grab und leeres Inventar gemeinsam speichern, sonst koennte ein Absturz alles verdoppeln.
+	SaveWith(Player, [&]
+	{
+		if (bHadBelongings)
+		{
+			Record.Grave = SpawnLoot(DeathLocation, Belongings, TEXT("Grave"), OWGSettings::Get(TEXT("GraveLifetimeMinutes")));
+			Record.GraveLocation = DeathLocation;
+		}
+		return true;
+	});
+	SyncPlayer(Player);
+	Player->ClientNotify(bHadBelongings
+		? TEXT("Du bist gestorben. Deine Sachen liegen in deinem Grab, die Stelle steht auf der Karte (M).")
+		: TEXT("Du bist gestorben."));
 }
 
 // ---------------------------------------------------------------- Interaktion
@@ -527,10 +573,11 @@ void AOWGGameMode::Interact(AOWGCharacter* Character, FName SelectedItem)
 	}
 	else if (AOWGCharacter* Victim = Cast<AOWGCharacter>(Target))
 	{
-		const int32 Damage = FMath::Max(5, Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Damage; }));
+		Character->GetInventory()->TakeInHand(GetWeaponValue);
+		const int32 Damage = Character->GetInventory()->GetAttackDamage();
 		Victim->GetController<AOWGPlayerController>()->ClientNotify(
 			FString::Printf(TEXT("%s greift dich an!"), *Player->ActiveCharacter->Summary.Name));
-		DamagePlayer(Victim, float(Damage), /*bByPlayer*/ true);
+		DamagePlayer(Victim, float(Damage));
 	}
 	else
 	{
@@ -552,7 +599,8 @@ void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Char
 {
 	const FOWGResourceNodeRow* Row = Node->GetRow();
 	UOWGInventoryComponent* Inventory = Character->GetInventory();
-	const int32 Damage = Row->RequiredTool == EOWGToolType::None ? 1 : Inventory->GetToolPower(Row->RequiredTool);
+	const int32 Damage = Row->RequiredTool == EOWGToolType::None ? 1 : Inventory->TakeInHand(
+		[&](const FOWGItemRow& Tool) { return Tool.ToolType == Row->RequiredTool ? Tool.ToolPower : 0; });
 	if (Damage <= 0)
 	{
 		Player->ClientNotify(TEXT("Dafür fehlt dir das passende Werkzeug."));
@@ -599,7 +647,8 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 	const EOWGBuildFunction Function = Building->GetRow()->Function;
 	const bool bStorage = Function == EOWGBuildFunction::Storage || Function == EOWGBuildFunction::CoolStorage;
 	const bool bSiege = Function == EOWGBuildFunction::Siege || Function == EOWGBuildFunction::Ballista;
-	if (bStorage || bSiege || Function == EOWGBuildFunction::Boat || Function == EOWGBuildFunction::Door)
+	const bool bBed = Function == EOWGBuildFunction::Bed;
+	if (bStorage || bSiege || bBed || Function == EOWGBuildFunction::Boat || Function == EOWGBuildFunction::Door)
 	{
 		if (!CanAccess(Self, Building))
 		{
@@ -608,6 +657,10 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 		else if (Function == EOWGBuildFunction::Door)
 		{
 			ToggleDoor(Player, Building);
+		}
+		else if (bBed)
+		{
+			SetBed(Player, Building);
 		}
 		else if (bSiege)
 		{
@@ -806,7 +859,8 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 		return;
 	}
 
-	const int32 Damage = FMath::Max(5, Inventory->GetBest([](const FOWGItemRow& Weapon) { return Weapon.Damage; }));
+	Inventory->TakeInHand(GetWeaponValue);
+	const int32 Damage = Inventory->GetAttackDamage();
 	if (!Animal->ApplyHit(Damage))
 	{
 		Player->ClientNotify(FString::Printf(TEXT("%s: %d / %d"), *Animal->GetDisplayName(), Animal->GetHealth(), Animal->GetMaxHealth()));
@@ -848,7 +902,7 @@ void AOWGGameMode::KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal)
 			Stack.Count = FMath::Min(Count, FindItem(Product)->MaxStack);
 			Stack.SpoilIn = FindItem(Product)->SpoilMinutes * 60;
 		}
-		SpawnLoot(Animal->GetActorLocation(), Loot);
+		SpawnLoot(Animal->GetActorLocation(), Loot, TEXT("LootSack"), OWGSettings::Get(TEXT("LootLifetimeMinutes")));
 	}
 
 	if (!TamedId.IsValid())
@@ -984,6 +1038,10 @@ void AOWGGameMode::MoveStorage(AOWGPlayerController* Player, FName Item, bool bS
 	Storage->SetRecord(Record);
 	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
 	// Leere Beute raeumt TickLoot weg, die Anzeige bleibt bis dahin gueltig.
+	if (Record.Contents.IsEmpty())
+	{
+		ForgetGrave(Record.Id);
+	}
 	ShowStorage(Player, Character, Storage);
 }
 
@@ -997,14 +1055,32 @@ void AOWGGameMode::UseItem(AOWGPlayerController* Player, FName Item)
 	{
 		return;
 	}
+	if (Row->Slot != EOWGEquipSlot::None)
+	{
+		if (Character->GetInventory()->Equip(Item))
+		{
+			UpdateMoveSpeed(Character);
+			Player->ClientNotify(FString::Printf(TEXT("%s angelegt."), *Row->DisplayName));
+		}
+		return;
+	}
 	if (Row->Food <= 0 && Row->Water <= 0)
 	{
-		Player->ClientNotify(FString::Printf(TEXT("%s kannst du nicht essen oder trinken."), *Row->DisplayName));
+		Player->ClientNotify(FString::Printf(TEXT("%s kannst du nicht essen, trinken oder anlegen."), *Row->DisplayName));
 		return;
 	}
 	if (Character->GetInventory()->RemoveItems({ { Item, 1 } }))
 	{
 		Character->GetVitals()->Eat(Row->Food, Row->Water);
+	}
+}
+
+void AOWGGameMode::Unequip(AOWGPlayerController* Player, EOWGEquipSlot Slot)
+{
+	AOWGCharacter* Character = GetActingCharacter(Player);
+	if (Character && !Character->GetInventory()->Unequip(Slot))
+	{
+		Player->ClientNotify(TEXT("Ablegen geht nicht: Der Platz ist leer oder dein Inventar voll."));
 	}
 }
 

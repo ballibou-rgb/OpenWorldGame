@@ -6,7 +6,9 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 4;
+	constexpr int32 SchemaVersion = 5;
+	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
+	constexpr int32 EquipmentOffset = 1000;
 
 	FGuid ReadGuid(const FSQLitePreparedStatement& Statement, int32 Column)
 	{
@@ -168,9 +170,31 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 4 && !UpgradeToVersion4())
+		{
+			return false;
+		}
+		// Version 5: Startplatz, Bett, Grab und Karte
+		return Run(TEXT("ALTER TABLE character ADD COLUMN has_start INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN start_x REAL NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN start_y REAL NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN start_z REAL NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN bed_id TEXT NOT NULL DEFAULT ''"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN grave_id TEXT NOT NULL DEFAULT ''"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN grave_x REAL NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN grave_y REAL NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN grave_z REAL NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN explored TEXT NOT NULL DEFAULT ''"))
+			&& Run(TEXT("PRAGMA user_version = 5"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion4()
+{
+	return Transaction([this]
+	{
 		// Version 4: Tiere werden aelter.
-		return Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN born_at INTEGER NOT NULL DEFAULT 0"))
-			&& Run(TEXT("PRAGMA user_version = 4"));
+		return Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN born_at INTEGER NOT NULL DEFAULT 0"));
 	});
 }
 
@@ -242,7 +266,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 	bool bFound = false;
 
 	FSQLitePreparedStatement Statement = Prepare(
-		TEXT("SELECT name, epoch, female, stage, has_location, x, y, z, yaw, health, food, water, stamina, group_id FROM character WHERE id = ?1 AND account = ?2"),
+		TEXT("SELECT name, epoch, female, stage, has_location, x, y, z, yaw, health, food, water, stamina, group_id, has_start, start_x, start_y, start_z, bed_id, grave_id, grave_x, grave_y, grave_z, explored FROM character WHERE id = ?1 AND account = ?2"),
 		IdText, Account);
 	const bool bRead = ReadRows(Statement, [&]
 	{
@@ -260,6 +284,15 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 		Out.Vitals.Water = float(ReadDouble(Statement, 11));
 		Out.Vitals.Stamina = float(ReadDouble(Statement, 12));
 		Out.Group = ReadGuid(Statement, 13);
+		Out.bHasStart = ReadInt(Statement, 14) != 0;
+		Out.Start = ReadVector(Statement, 15);
+		Out.Bed = ReadGuid(Statement, 18);
+		Out.Grave = ReadGuid(Statement, 19);
+		Out.GraveLocation = ReadVector(Statement, 20);
+		FString Explored;
+		Statement.GetColumnValueByIndex(23, Explored);
+		Out.Explored.SetNumZeroed(Explored.Len() / 2);
+		HexToBytes(Explored, Out.Explored.GetData());
 	});
 	if (!bRead || !bFound)
 	{
@@ -267,14 +300,19 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 	}
 
 	FSQLitePreparedStatement Items = Prepare(
-		TEXT("SELECT item, count, spoil_in FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
+		TEXT("SELECT item, count, spoil_in, slot FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
 	FSQLitePreparedStatement Recipes = Prepare(
 		TEXT("SELECT recipe FROM learned_recipe WHERE character_id = ?1"), IdText);
 	FSQLitePreparedStatement Quests = Prepare(
 		TEXT("SELECT quest, count FROM quest_progress WHERE character_id = ?1"), IdText);
 	return ReadRows(Items, [&]
 		{
-			FOWGItemStack& Stack = Out.Inventory.AddDefaulted_GetRef();
+			const int32 Worn = ReadInt(Items, 3) - EquipmentOffset;
+			if (Worn >= Out.Equipment.Num())
+			{
+				Out.Equipment.SetNum(Worn + 1);
+			}
+			FOWGItemStack& Stack = Worn >= 0 ? Out.Equipment[Worn] : Out.Inventory.AddDefaulted_GetRef();
 			Stack.Item = ReadName(Items, 0);
 			Stack.Count = ReadInt(Items, 1);
 			Stack.SpoilIn = ReadInt(Items, 2);
@@ -310,11 +348,14 @@ bool FOWGWorldDatabase::SaveCharacter(const FOWGCharacterRecord& Record)
 {
 	return Transaction([&]
 	{
-		return Run(TEXT("UPDATE character SET stage = ?2, has_location = ?3, x = ?4, y = ?5, z = ?6, yaw = ?7, health = ?8, food = ?9, water = ?10, stamina = ?11, group_id = ?12 WHERE id = ?1"),
+		return Run(TEXT("UPDATE character SET stage = ?2, has_location = ?3, x = ?4, y = ?5, z = ?6, yaw = ?7, health = ?8, food = ?9, water = ?10, stamina = ?11, group_id = ?12, has_start = ?13, start_x = ?14, start_y = ?15, start_z = ?16, bed_id = ?17, grave_id = ?18, grave_x = ?19, grave_y = ?20, grave_z = ?21, explored = ?22 WHERE id = ?1"),
 				Record.Summary.Id.ToString(), Record.Summary.Stage, int32(Record.bHasLocation),
 				double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.Yaw,
 				double(Record.Vitals.Health), double(Record.Vitals.Food), double(Record.Vitals.Water), double(Record.Vitals.Stamina),
-				Record.Group.ToString())
+				Record.Group.ToString(), int32(Record.bHasStart), double(Record.Start.X), double(Record.Start.Y), double(Record.Start.Z),
+				Record.Bed.ToString(), Record.Grave.ToString(),
+				double(Record.GraveLocation.X), double(Record.GraveLocation.Y), double(Record.GraveLocation.Z),
+				BytesToHex(Record.Explored.GetData(), Record.Explored.Num()))
 			&& WriteDetails(Record);
 	});
 }
@@ -326,11 +367,21 @@ bool FOWGWorldDatabase::WriteDetails(const FOWGCharacterRecord& Record)
 	{
 		return false;
 	}
+	auto WriteStack = [&](int32 Slot, const FOWGItemStack& Stack)
+	{
+		return Run(TEXT("INSERT INTO inventory (character_id, slot, item, count, spoil_in) VALUES (?1, ?2, ?3, ?4, ?5)"),
+			Id, Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn);
+	};
 	for (int32 Slot = 0; Slot < Record.Inventory.Num(); ++Slot)
 	{
-		const FOWGItemStack& Stack = Record.Inventory[Slot];
-		if (!Run(TEXT("INSERT INTO inventory (character_id, slot, item, count, spoil_in) VALUES (?1, ?2, ?3, ?4, ?5)"),
-			Id, Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn))
+		if (!WriteStack(Slot, Record.Inventory[Slot]))
+		{
+			return false;
+		}
+	}
+	for (int32 Slot = 0; Slot < Record.Equipment.Num(); ++Slot)
+	{
+		if (Record.Equipment[Slot].Count > 0 && !WriteStack(EquipmentOffset + Slot, Record.Equipment[Slot]))
 		{
 			return false;
 		}

@@ -219,6 +219,17 @@ struct FOWGCharacterRecord
 	FOWGVitals Vitals;
 	FGuid Group;
 	TArray<FOWGItemStack> Inventory;
+	/** Index ist EOWGEquipSlot */
+	TArray<FOWGItemStack> Equipment;
+	/** Erster Startplatz. Dort wacht man auf, solange kein Bett gesetzt ist oder es zerstoert wurde. */
+	bool bHasStart = false;
+	FVector Start = FVector::ZeroVector;
+	FGuid Bed;
+	/** Letztes Grab, solange noch etwas darin liegt */
+	FGuid Grave;
+	FVector GraveLocation = FVector::ZeroVector;
+	/** Ein Bit je Kartenfeld, siehe OWGBiomeMap::GetMapCell */
+	TArray<uint8> Explored;
 	/** Rezepte fremder Epochen, die der Charakter gelernt hat */
 	TArray<FName> LearnedRecipes;
 	TArray<FOWGQuestProgress> Quests;

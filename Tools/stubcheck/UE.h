@@ -32,7 +32,7 @@ inline void LogPrintf(const FLogCat&,const TCHAR*,...){}
 template<class T> std::remove_reference_t<T>&& MoveTemp(T&& t){return static_cast<std::remove_reference_t<T>&&>(t);}
 namespace ESearchCase{enum Type{IgnoreCase};}
 struct FName; struct FStringView{};
-template<class T> struct TArray{ int32 Num()const{return 0;} bool IsEmpty()const; bool IsValidIndex(int32)const; T& operator[](int32){return *(T*)0;} const T& operator[](int32)const{return *(T*)0;} T& AddDefaulted_GetRef(){return *(T*)0;} int32 Add(const T&){return 0;} void Insert(const T&,int32); void Init(const T&,int32); T& Add_GetRef(const T&); void Append(const TArray&); void Reset(); T* begin(){return 0;} T* end(){return 0;} TArray(); TArray(std::initializer_list<T>); bool Contains(const T&)const; void RemoveAt(int32); int32 Remove(const T&); template<class P> T* FindByPredicate(P){return 0;} template<class P> const T* FindByPredicate(P)const{return 0;} template<class P> bool ContainsByPredicate(P)const{return false;} template<class P> int32 RemoveAll(P){return 0;} const T* begin()const{return 0;} const T* end()const{return 0;} };
+template<class T> struct TArray{ int32 Num()const{return 0;} bool IsEmpty()const; bool IsValidIndex(int32)const; T& operator[](int32){return *(T*)0;} const T& operator[](int32)const{return *(T*)0;} T& AddDefaulted_GetRef(){return *(T*)0;} int32 Add(const T&){return 0;} void Insert(const T&,int32); void Init(const T&,int32); T& Add_GetRef(const T&); void Append(const TArray&); void Reset(); void SetNum(int32); void SetNumZeroed(int32); T* GetData(); const T* GetData()const; template<class P> int32 IndexOfByPredicate(P)const{return 0;} T* begin(){return 0;} T* end(){return 0;} TArray(); TArray(std::initializer_list<T>); bool Contains(const T&)const; void RemoveAt(int32); int32 Remove(const T&); template<class P> T* FindByPredicate(P){return 0;} template<class P> const T* FindByPredicate(P)const{return 0;} template<class P> bool ContainsByPredicate(P)const{return false;} template<class P> int32 RemoveAll(P){return 0;} const T* begin()const{return 0;} const T* end()const{return 0;} };
 struct FString{ FString(); FString(const TCHAR*); template<class...A> static FString Printf(const TCHAR* f,const A&...){ static_assert((std::is_trivially_copyable_v<A>&&...)); return {};} const TCHAR* operator*()const; bool IsEmpty()const; void AppendChar(TCHAR); FString ToUpper()const; int32 Len()const; bool Equals(const FString&,ESearchCase::Type)const; FString TrimStartAndEnd()const; FString Left(int32)const; void Reset(); FString& operator+=(const FString&); const TCHAR* begin()const;const TCHAR*end()const; };
 FString operator/(const FString&,const TCHAR*);FString operator/(const FString&,const FString&);FString operator+(const FString&,const TCHAR*); bool operator==(const FString&,const FString&); FString operator+(const TCHAR*,const FString&); FString operator+(const FString&,const FString&);
 struct FName{ FName(); FName(const TCHAR*); FString ToString()const; bool operator==(const FName&)const; bool operator==(const TCHAR*)const; bool IsNone()const; };
@@ -43,8 +43,8 @@ template<class T> struct TNumericLimits{ static T Max(); };
 template<class T> struct TFunctionRef; template<class R,class...A> struct TFunctionRef<R(A...)>{ template<class F,class=std::enable_if_t<std::is_invocable_r_v<R,F,A...>>> TFunctionRef(F&&){} R operator()(A...)const; };
 enum class EGuidFormats{DigitsWithHyphens};
 struct FGuid{ bool IsValid()const; bool operator==(const FGuid&)const; static FGuid NewGuid(); FString ToString(EGuidFormats=EGuidFormats::DigitsWithHyphens)const; static bool Parse(const FString&,FGuid&); };
-struct FRotator; struct FVector2D{double X,Y;};
-struct FVector{ double X,Y,Z; FVector(){} FVector(double,double,double); static const FVector ZeroVector; FVector operator*(double)const; FVector operator+(const FVector&)const; FVector operator-(const FVector&)const; double Size2D()const; double Size()const; bool IsNearlyZero()const; FRotator Rotation()const; static double Dist(const FVector&,const FVector&); FVector GetSafeNormal2D()const; static double DotProduct(const FVector&,const FVector&); };
+struct FRotator; struct FVector2D{double X,Y;FVector2D();FVector2D(double,double);}; struct FVector2f{float X,Y;FVector2f(float,float);};
+struct FVector{ double X,Y,Z; FVector(){} FVector(double,double,double); static const FVector ZeroVector; FVector operator*(double)const; FVector operator+(const FVector&)const; FVector operator-(const FVector&)const; double Size2D()const; double Size()const; bool IsNearlyZero()const; FRotator Rotation()const; static double Dist(const FVector&,const FVector&);static double Dist2D(const FVector&,const FVector&); FVector GetSafeNormal2D()const; static double DotProduct(const FVector&,const FVector&); };
 struct FRotator{ double Pitch,Yaw,Roll; FRotator(double,double,double); static const FRotator ZeroRotator; FVector Vector()const; struct FQuat Quaternion()const; };
 struct FQuat{static const FQuat Identity;};
 namespace EAxis{enum Type{X,Y,Z};}
@@ -110,7 +110,7 @@ struct UWorld:UObject{ bool bIsTearingDown; template<class T=AGameStateBase>T* G
 template<class T> struct TActorIterator{ TActorIterator(const UWorld*); explicit operator bool()const; void operator++(); T* operator*()const; T* operator->()const; };
 namespace ConstructorHelpers{template<class T> struct FObjectFinder{T* Object; FObjectFinder(const TCHAR*);};}
 // Input
-struct FKey{}; struct EKeys{static const FKey W,A,S,D,E,Mouse2D,SpaceBar,LeftMouseButton,MouseScrollDown,MouseScrollUp,F,X,Tab,C,R,RightMouseButton,LeftControl;};
+struct FKey{}; struct EKeys{static const FKey W,A,S,D,E,Mouse2D,SpaceBar,LeftMouseButton,MouseScrollDown,MouseScrollUp,F,X,Tab,C,R,RightMouseButton,LeftControl,M;};
 enum class EInputActionValueType{Boolean,Axis2D}; struct UInputAction:UObject{EInputActionValueType ValueType;}; struct FInputActionValue{template<class T>T Get()const;};
 struct UInputModifier:UObject{}; struct UInputModifierNegate:UInputModifier{}; struct UInputModifierSwizzleAxis:UInputModifier{}; struct FEnhancedActionKeyMapping{TArray<TObjectPtr<UInputModifier>> Modifiers;};
 struct UInputMappingContext:UObject{FEnhancedActionKeyMapping& MapKey(const UInputAction*,FKey);}; enum class ETriggerEvent{Triggered,Started,Completed};
@@ -130,6 +130,9 @@ struct FSimpleDelegate{template<class U>static FSimpleDelegate CreateUObject(U*,
 #define ARG(T,n) Self& n(T);
 #define FN(T,n) template<class U> Self& n(U*,T(U::*)()const);
 struct FSlotArgs{ typedef FSlotArgs Self; Self& AutoHeight(); Self& FillHeight(float); Self& FillWidth(float); Self& AutoWidth(); ARG(float,Padding) ARG(EHorizontalAlignment,HAlign) ARG(EVerticalAlignment,VAlign) Self& operator[](const TSharedRef<SWidget>&); };
+struct FPaintArgs{}; struct FSlateRect{}; struct FSlateWindowElementList{}; struct FWidgetStyle{}; struct FSlateLayoutTransform{explicit FSlateLayoutTransform(const FVector2f&);}; struct FPaintGeometry{}; struct FGeometry{FPaintGeometry ToPaintGeometry(const FVector2f&,const FSlateLayoutTransform&)const;}; enum class ESlateDrawEffect{None};
+struct FSlateDrawElement{ static void MakeBox(FSlateWindowElementList&,uint32,const FPaintGeometry&,const FSlateBrush*,ESlateDrawEffect,const FLinearColor&); };
+struct SLeafWidget:SWidget{ virtual int32 OnPaint(const FPaintArgs&,const FGeometry&,const FSlateRect&,FSlateWindowElementList&,int32,const FWidgetStyle&,bool)const=0; virtual FVector2D ComputeDesiredSize(float)const=0; };
 struct SCompoundWidget:SWidget{ struct{ void operator[](const TSharedRef<SWidget>&);}ChildSlot; };
 struct STextBlock:SWidget{ struct FArguments{typedef FArguments Self; ARG(FText,Text) FN(FText,Text) ARG(FSlateFontInfo,Font) template<class U> Self& Text_UObject(U*,FText(U::*)()const);}; };
 struct SEditableTextBox:SWidget{ struct FArguments{typedef FArguments Self; ARG(FText,Text) ARG(FText,HintText)}; FText GetText()const; };
@@ -165,3 +168,4 @@ typedef TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> FHttpRequestPtr; typedef TS
 struct FHttpRequestCompleteDelegate{ template<class U> void BindSP(U*,void(U::*)(FHttpRequestPtr,FHttpResponsePtr,bool)); };
 struct IHttpRequest{ void SetURL(const FString&); void SetVerb(const FString&); void SetTimeout(float); FHttpRequestCompleteDelegate& OnProcessRequestComplete(); bool ProcessRequest(); };
 struct FHttpModule{ static FHttpModule& Get(); TSharedRef<IHttpRequest,ESPMode::ThreadSafe> CreateRequest(); };
+FString BytesToHex(const uint8*,int32); int32 HexToBytes(const FString&,uint8*);

@@ -76,7 +76,7 @@ errors += [f"Buildables/{row['Name']}: Falle ohne Wirkung" for row in tables["Bu
            if row["Function"] == "Trap" and not (row["Damage"] or row["HoldSeconds"] or row["bAlarm"])]
 errors += [f"Buildables/{row['Name']}: Geschuetz ohne Schaden, Reichweite oder Pause" for row in tables["Buildables"]
            if row["Function"] in ("Siege", "Ballista") and not (row["Damage"] and row["Range"] and row["CooldownSeconds"])]
-errors += [f"Buildables: {name} fehlt, der Server braucht es" for name in ["LootSack"]
+errors += [f"Buildables: {name} fehlt, der Server braucht es" for name in ["LootSack", "Grave"]
            if name not in {row["Name"] for row in tables["Buildables"]}]
 
 for epoch_row in tables["Epochs"]:
@@ -85,6 +85,18 @@ for epoch_row in tables["Epochs"]:
 water = next(row["Biomes"] for row in tables["ResourceNodes"] if row["DropItem"] == "FreshWater")
 errors += [f"Epochs/{row['Name']}: im Startbiom {row['StartBiome']} gibt es kein Suesswasser"
            for row in tables["Epochs"] if row["StartBiome"] not in water]
+
+errors += [f"Items/{row['Name']}: Anlegbares darf nicht stapelbar sein" for row in tables["Items"]
+           if row["Slot"] != "None" and row["MaxStack"] != 1]
+
+# Nach dem Tod steht man mit leeren Haenden da: Im Startbiom muss sich neues Werkzeug bauen lassen.
+for epoch_row in tables["Epochs"]:
+    found = {row["DropItem"] for row in tables["ResourceNodes"]
+             if row["RequiredTool"] == "None" and epoch_row["StartBiome"] in row["Biomes"]}
+    found |= {row["Group"] for row in tables["Items"] if row["Name"] in found}
+    for name in ("StoneAxe", "StonePickaxe"):
+        missing = [item for row in tables["Recipes"] if row["Name"] == name for item in row["Ingredients"] if item not in found]
+        errors += [f"Epochs/{epoch_row['Name']}: ohne Ausruestung ist {name} im Startbiom nicht baubar, es fehlt {item}" for item in missing]
 
 used = {name for path in (ROOT / "Source").rglob("*.cpp")
         for name in re.findall(r'Get\(TEXT\("(\w+)"\)\)', path.read_text("utf-8"))}

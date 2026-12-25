@@ -12,6 +12,7 @@ class AOWGGameState;
 class AOWGPlayerController;
 class AOWGPlayerState;
 class AOWGResourceNode;
+enum class EOWGEquipSlot : uint8;
 enum class EOWGQuestType : uint8;
 
 /**
@@ -43,6 +44,7 @@ public:
 	void SelectCharacter(AOWGPlayerController* Player, const FGuid& CharacterId);
 	void Interact(AOWGCharacter* Character, FName SelectedItem);
 	void UseItem(AOWGPlayerController* Player, FName Item);
+	void Unequip(AOWGPlayerController* Player, EOWGEquipSlot Slot);
 	void Craft(AOWGPlayerController* Player, FName RecipeId);
 	void Build(AOWGPlayerController* Player, FName BuildableId, uint8 Rotation);
 	void Dismount(AOWGPlayerController* Player);
@@ -56,8 +58,7 @@ public:
 	void LeaveGroup(AOWGPlayerController* Player);
 	void ProposeRelation(AOWGPlayerController* Player, const FGuid& OtherParty, EOWGRelation Relation);
 
-	/** bByPlayer: Im Kampf mit Spielern oder durch deren Fallen verliert das Opfer beim Tod seine Waren. */
-	void DamagePlayer(AOWGCharacter* Character, float Damage, bool bByPlayer = false);
+	void DamagePlayer(AOWGCharacter* Character, float Damage);
 	void SavePlayer(AOWGPlayerController* Player);
 
 private:
@@ -97,7 +98,13 @@ private:
 	float GetFeltTemperature(const AOWGCharacter* Character) const;
 	bool IsUnderRoof(const AOWGCharacter* Character) const;
 	bool IsBuildingNear(const FVector& Location, double Distance, TFunctionRef<bool(const AOWGBuilding&)> Filter) const;
-	void KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character, bool bByPlayer);
+	/** Alles, was die Figur bei sich hat, bleibt in einem Grab zurueck. */
+	void KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character);
+	/** Eigenes Bett, solange es steht, sonst der erste Startplatz */
+	FVector GetWakeUpLocation(const FOWGCharacterRecord& Record) const;
+	void SetBed(AOWGPlayerController* Player, AOWGBuilding* Bed);
+	/** Uebertraegt Karte, Spawn und Grab zum Client. */
+	void SyncPlayer(AOWGPlayerController* Player) const;
 
 	AActor* FindTarget(const AOWGCharacter* Character) const;
 	void HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGResourceNode* Node);
@@ -112,7 +119,10 @@ private:
 	void UpdateBuilding(AOWGBuilding* Building, const FOWGBuildingRecord& Record);
 	void AttackBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building);
 	void HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Building, int32 Damage);
-	void SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents);
+	/** Type ist LootSack oder Grave. Ungueltige ID, wenn es nichts abzulegen gab. */
+	FGuid SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents, FName Type, float Minutes);
+	/** Nimmt die Markierung von der Karte, wenn das Grab leer oder verschwunden ist. */
+	void ForgetGrave(const FGuid& GraveId);
 	/** Niemandes Eigentum oder das eines Freundes */
 	bool CanAccess(const FGuid& CharacterId, const AOWGBuilding* Building) const;
 	void ToggleDoor(AOWGPlayerController* Player, AOWGBuilding* Door);

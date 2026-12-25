@@ -73,6 +73,7 @@ private:
 	bool UpgradeSchema(int32 FromVersion);
 	bool UpgradeToVersion2();
 	bool UpgradeToVersion3();
+	bool UpgradeToVersion4();
 	/** Inventar, gelernte Rezepte und Aufgaben */
 	bool WriteDetails(const FOWGCharacterRecord& Record);
 

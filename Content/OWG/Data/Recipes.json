@@ -1,8 +1,8 @@
 [
 	{"Name": "Plank", "Output": "Plank", "Count": 4, "Ingredients": {"Wood": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
 	{"Name": "Charcoal", "Output": "Charcoal", "Count": 4, "Ingredients": {"Wood": 4}, "Station": "Campfire", "Epoch": "None", "Stage": 1},
-	{"Name": "Hoe", "Output": "Hoe", "Count": 1, "Ingredients": {"Pebble": 4, "Bark": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
-	{"Name": "WoodenSpear", "Output": "WoodenSpear", "Count": 1, "Ingredients": {"Flint": 2, "Bark": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
+	{"Name": "Hoe", "Output": "Hoe", "Count": 1, "Ingredients": {"Pebble": 4, "PlantFiber": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
+	{"Name": "WoodenSpear", "Output": "WoodenSpear", "Count": 1, "Ingredients": {"Flint": 2, "PlantFiber": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
 	{"Name": "Rope", "Output": "Rope", "Count": 2, "Ingredients": {"Bast": 4}, "Station": "None", "Epoch": "None", "Stage": 1},
 	{"Name": "RopeFromFlax", "Output": "Rope", "Count": 2, "Ingredients": {"Flax": 4}, "Station": "None", "Epoch": "None", "Stage": 1},
 	{"Name": "RopeFromReed", "Output": "Rope", "Count": 2, "Ingredients": {"Reed": 6}, "Station": "None", "Epoch": "None", "Stage": 1},
@@ -43,5 +43,19 @@
 	{"Name": "ClinkerPlanks", "Output": "ClinkerPlanks", "Count": 4, "Ingredients": {"Plank": 6, "Tar": 2, "IronIngot": 1}, "Station": "Workbench", "Epoch": "Norse", "Stage": 2},
 	{"Name": "NorseSword", "Output": "NorseSword", "Count": 1, "Ingredients": {"IronIngot": 3, "Leather": 1}, "Station": "Workbench", "Epoch": "Norse", "Stage": 2},
 	{"Name": "ChainMail", "Output": "ChainMail", "Count": 1, "Ingredients": {"IronIngot": 9, "Leather": 3}, "Station": "Workbench", "Epoch": "Norse", "Stage": 3},
-	{"Name": "DragonArmor", "Output": "DragonArmor", "Count": 1, "Ingredients": {"DragonScale": 4, "Leather": 6}, "Station": "Workbench", "Epoch": "None", "Stage": 1}
+	{"Name": "DragonArmor", "Output": "DragonArmor", "Count": 1, "Ingredients": {"DragonScale": 4, "Leather": 6}, "Station": "Workbench", "Epoch": "None", "Stage": 1},
+	{"Name": "StoneAxe", "Output": "StoneAxe", "Count": 1, "Ingredients": {"Pebble": 4, "PlantFiber": 4}, "Station": "None", "Epoch": "None", "Stage": 1},
+	{"Name": "StonePickaxe", "Output": "StonePickaxe", "Count": 1, "Ingredients": {"Pebble": 5, "PlantFiber": 4}, "Station": "None", "Epoch": "None", "Stage": 1},
+	{"Name": "LeatherCap", "Output": "LeatherCap", "Count": 1, "Ingredients": {"Leather": 2}, "Station": "Workbench", "Epoch": "None", "Stage": 1},
+	{"Name": "LeatherPants", "Output": "LeatherPants", "Count": 1, "Ingredients": {"Leather": 4, "Rope": 1}, "Station": "Workbench", "Epoch": "None", "Stage": 1},
+	{"Name": "LeatherBoots", "Output": "LeatherBoots", "Count": 1, "Ingredients": {"Leather": 2, "Rope": 1}, "Station": "Workbench", "Epoch": "None", "Stage": 1},
+	{"Name": "FurHat", "Output": "FurHat", "Count": 1, "Ingredients": {"Fur": 2}, "Station": "Workbench", "Epoch": "None", "Stage": 1},
+	{"Name": "FurBoots", "Output": "FurBoots", "Count": 1, "Ingredients": {"Fur": 2, "Leather": 1}, "Station": "Workbench", "Epoch": "None", "Stage": 1},
+	{"Name": "Galea", "Output": "Galea", "Count": 1, "Ingredients": {"IronIngot": 3, "Leather": 1}, "Station": "Workbench", "Epoch": "Roman", "Stage": 2},
+	{"Name": "Scutum", "Output": "Scutum", "Count": 1, "Ingredients": {"Plank": 5, "IronIngot": 2, "Leather": 2}, "Station": "Workbench", "Epoch": "Roman", "Stage": 2},
+	{"Name": "GreatHelm", "Output": "GreatHelm", "Count": 1, "Ingredients": {"Steel": 4}, "Station": "Workbench", "Epoch": "Medieval", "Stage": 3},
+	{"Name": "PlateLegs", "Output": "PlateLegs", "Count": 1, "Ingredients": {"Steel": 6, "Leather": 2}, "Station": "Workbench", "Epoch": "Medieval", "Stage": 3},
+	{"Name": "KiteShield", "Output": "KiteShield", "Count": 1, "Ingredients": {"Plank": 4, "IronIngot": 2, "Leather": 2}, "Station": "Workbench", "Epoch": "Medieval", "Stage": 2},
+	{"Name": "NorseHelm", "Output": "NorseHelm", "Count": 1, "Ingredients": {"IronIngot": 3, "Fur": 1}, "Station": "Workbench", "Epoch": "Norse", "Stage": 2},
+	{"Name": "RoundShield", "Output": "RoundShield", "Count": 1, "Ingredients": {"Plank": 4, "IronIngot": 1, "Leather": 1}, "Station": "Workbench", "Epoch": "Norse", "Stage": 1}
 ]

@@ -15,6 +15,7 @@
 #include "OWGVitalsComponent.h"
 #include "SOWGEventMenu.h"
 #include "SOWGGameMenu.h"
+#include "SOWGMapMenu.h"
 #include "SOWGMenus.h"
 #include "SOWGStorageMenu.h"
 #include "Styling/CoreStyle.h"
@@ -54,6 +55,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnNotify.AddUObject(this, &UOWGUISubsystem::Notify);
 	Player->OnShowStorage.AddUObject(this, &UOWGUISubsystem::ShowStorage);
 	Player->OnShowEvents.AddUObject(this, &UOWGUISubsystem::ShowEvents);
+	Player->OnToggleMap.AddUObject(this, &UOWGUISubsystem::ShowMap);
 	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
 	// Ohne Server gibt es nichts zu spielen, also nach einem fragen.
@@ -98,6 +100,15 @@ void UOWGUISubsystem::ShowStorage(const FString& Title, const TArray<FOWGItemSta
 		.Title(Title)
 		.Contents(Contents)
 		.Own(Own)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
+		true);
+}
+
+void UOWGUISubsystem::ShowMap()
+{
+	SetWidget(
+		SNew(SOWGMapMenu)
+		.Player(Player)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
 }
@@ -205,8 +216,10 @@ FText UOWGUISubsystem::GetInventoryText() const
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const TArray<FOWGItemStack>& Stacks = Inventory->GetStacks();
 	FString Text = Player->PendingBuildable.IsNone()
-		? TEXT("Mausrad: wählen | E/Linksklick: benutzen, angreifen | F: essen | X: abreißen | C: absteigen | Strg: schleichen | Tab: Menü\n")
+		? TEXT("Mausrad: wählen | E/Linksklick: benutzen, angreifen | F: essen, anlegen | X: abreißen | C: absteigen | Strg: schleichen | M: Karte | Tab: Menü\n")
 		: TEXT("Bauen: Linksklick setzt | R dreht | Rechtsklick beendet\n");
+	Text += FString::Printf(TEXT("Gewicht: %.0f von %.0f kg%s\n"), Inventory->GetWeight(), Inventory->GetCarryLimit(),
+		Inventory->GetWeight() > Inventory->GetCarryLimit() ? TEXT("  ÜBERLADEN") : TEXT(""));
 	for (int32 Slot = 0; Slot < Stacks.Num(); ++Slot)
 	{
 		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stacks[Slot].Item);

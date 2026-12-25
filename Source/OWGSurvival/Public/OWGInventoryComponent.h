@@ -6,6 +6,7 @@
 #include "Templates/Function.h"
 #include "OWGInventoryComponent.generated.h"
 
+enum class EOWGEquipSlot : uint8;
 enum class EOWGToolType : uint8;
 struct FOWGItemRow;
 
@@ -45,9 +46,34 @@ public:
 	static bool Spoil(TArray<FOWGItemStack>& Target, int32 Seconds);
 	TArray<FOWGItemStack>& GetMutableStacks() { return Stacks; }
 
-	/** Groesster Wert ueber alle Gegenstaende, mindestens 0. Getragen wird automatisch das Beste. */
-	int32 GetBest(TFunctionRef<int32(const FOWGItemRow&)> GetValue) const;
+	/** Bestes Werkzeug dieser Art, egal ob in der Hand oder im Gepaeck. 0 = keins dabei. */
 	int32 GetToolPower(EOWGToolType ToolType) const;
+
+	// --- Ausruestung
+	/** Angelegte Teile, Index ist EOWGEquipSlot. Count 0 = Platz leer. */
+	const TArray<FOWGItemStack>& GetEquipment() const { return Equipment; }
+	/** Summe eines Werts ueber alles, was angelegt ist */
+	int32 SumEquipped(TFunctionRef<int32(const FOWGItemRow&)> GetValue) const;
+	/** Schaden der Waffe in der Hand, sonst der Faeuste */
+	int32 GetAttackDamage() const;
+
+	/** Nur Server */
+	void SetEquipment(const TArray<FOWGItemStack>& NewEquipment);
+	/** Nur Server. Legt einen Gegenstand aus dem Inventar an, das bisherige Teil wandert zurueck. */
+	bool Equip(FName Item);
+	/** Nur Server. false, wenn im Inventar kein Platz ist */
+	bool Unequip(EOWGEquipSlot Slot);
+	/** Nur Server. Nimmt das in die Hand, was den groessten Wert hat, und liefert diesen Wert. */
+	int32 TakeInHand(TFunctionRef<int32(const FOWGItemRow&)> GetValue);
+	/** Nur Server. Leert Inventar und Ausruestung. */
+	TArray<FOWGItemStack> TakeEverything();
+
+	// --- Gewicht in Kilo
+	float GetWeight() const;
+	float GetCarryLimit() const { return CarryLimit; }
+	void SetCarryLimit(float Limit) { CarryLimit = Limit; }
+	/** 1 = normales Tempo. Ab CarryFreeShare wird man langsamer, ueber der Grenze kommt man kaum noch voran. */
+	float GetSpeedFactor() const;
 
 private:
 	/** SpoilIn < 0: frische Ware nach Items.json */
@@ -55,4 +81,11 @@ private:
 
 	UPROPERTY(Replicated)
 	TArray<FOWGItemStack> Stacks;
+
+	/** Fuer alle sichtbar, damit andere die Ruestung sehen */
+	UPROPERTY(Replicated)
+	TArray<FOWGItemStack> Equipment;
+
+	UPROPERTY(Replicated)
+	float CarryLimit = 100.f;
 };

@@ -2,12 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "OWGDataRows.h"
 #include "OWGTypes.h"
 #include "OWGPlayerController.generated.h"
 
 class AOWGBuilding;
 class AOWGPlayerState;
-struct FOWGRecipeRow;
 
 /** Fortschritt des eigenen Charakters. Andere Spieler bekommen ihn nicht zu sehen. */
 USTRUCT()
@@ -26,6 +26,19 @@ struct FOWGProgress
 
 	UPROPERTY()
 	TArray<FOWGQuestProgress> Quests;
+
+	/** Wo man nach dem Tod aufwacht */
+	UPROPERTY()
+	FVector Spawn = FVector::ZeroVector;
+
+	UPROPERTY()
+	bool bHasGrave = false;
+
+	UPROPERTY()
+	FVector Grave = FVector::ZeroVector;
+
+	UPROPERTY()
+	TArray<uint8> Explored;
 };
 
 /**
@@ -75,6 +88,10 @@ public:
 
 	UFUNCTION(Server, Reliable)
 	void ServerUseItem(FName Item);
+
+	/** Legt ein Teil ab. Angelegt wird mit ServerUseItem. */
+	UFUNCTION(Server, Reliable)
+	void ServerUnequip(EOWGEquipSlot Slot);
 
 	UFUNCTION(Server, Reliable)
 	void ServerCraft(FName Recipe);
@@ -131,6 +148,7 @@ public:
 
 	FSimpleMulticastDelegate OnEnterWorld;
 	FSimpleMulticastDelegate OnToggleMenu;
+	FSimpleMulticastDelegate OnToggleMap;
 
 	/** Nur Client: gewaehlter Platz im Inventar */
 	int32 SelectedSlot = 0;
@@ -150,6 +168,8 @@ public:
 
 	/** Uebertraegt Stufe, Rezepte und Aufgaben aus ActiveCharacter zum Client. */
 	void SyncProgress();
+	/** Setzt der GameMode vor SyncProgress: Bett oder Startplatz */
+	FVector SpawnMarker = FVector::ZeroVector;
 
 	/** Gruppe, die den Spieler eingeladen hat */
 	FGuid PendingInvite;

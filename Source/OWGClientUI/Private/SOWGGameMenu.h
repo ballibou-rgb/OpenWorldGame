@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "OWGDataRows.h"
 #include "OWGTypes.h"
 #include "Widgets/SCompoundWidget.h"
 
@@ -24,6 +25,7 @@ public:
 private:
 	void AddRecipes(const TSharedRef<SVerticalBox>& Box);
 	void AddBuildables(const TSharedRef<SVerticalBox>& Box);
+	void AddEquipment(const TSharedRef<SVerticalBox>& Box);
 	void AddQuests(const TSharedRef<SVerticalBox>& Box);
 	void AddPlayers(const TSharedRef<SVerticalBox>& Box);
 	void AddGroups(const TSharedRef<SVerticalBox>& Box);
@@ -31,6 +33,7 @@ private:
 
 	FReply Close();
 	FReply Craft(FName Recipe);
+	FReply Unequip(EOWGEquipSlot Slot);
 	FReply Build(FName Buildable);
 	FReply Give(TWeakObjectPtr<AOWGPlayerState> Target);
 	FReply Teach(TWeakObjectPtr<AOWGPlayerState> Target);

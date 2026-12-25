@@ -49,5 +49,14 @@
 	{"Name": "AnimalProductMinutes", "Value": 15.0, "Info": "Tiere: Abstand zwischen Milch, Eiern, Wolle und so weiter"},
 	{"Name": "AnimalProductCount", "Value": 2.0, "Info": "Tiere: Menge je Ertrag"},
 	{"Name": "TameChance", "Value": 35.0, "Info": "Tiere: Chance in Prozent, dass ein gefüttertes Tier zahm wird"},
-	{"Name": "DemolishRefund", "Value": 50.0, "Info": "Bauen: So viel Prozent Material gibt es beim Abreißen zurück"}
+	{"Name": "DemolishRefund", "Value": 50.0, "Info": "Bauen: So viel Prozent Material gibt es beim Abreißen zurück"},
+	{"Name": "GraveLifetimeMinutes", "Value": 1440.0, "Info": "Tod: So viele Minuten bleibt ein Grab mit allen Sachen liegen"},
+	{"Name": "MaxArmor", "Value": 80.0, "Info": "Rüstung: höchstens so viel Prozent weniger Schaden, egal was man trägt"},
+	{"Name": "FistDamage", "Value": 5.0, "Info": "Kampf: Schaden mit bloßen Händen"},
+	{"Name": "CarryBase", "Value": 150.0, "Info": "Gewicht: So viel Kilo kann jeder tragen"},
+	{"Name": "CarryPerStage", "Value": 20.0, "Info": "Gewicht: Kilo mehr mit jeder erreichten Stufe"},
+	{"Name": "CarryFreeShare", "Value": 70.0, "Info": "Gewicht: Bis zu so viel Prozent der Grenze läuft man normal schnell"},
+	{"Name": "CarryFullSpeed", "Value": 60.0, "Info": "Gewicht: Tempo in Prozent genau an der Grenze"},
+	{"Name": "CarryOverloadSpeed", "Value": 20.0, "Info": "Gewicht: Tempo in Prozent, wenn man überladen ist"},
+	{"Name": "MapRevealMeters", "Value": 120.0, "Info": "Karte: So weit um sich herum deckt man auf"}
 ]

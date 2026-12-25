@@ -66,3 +66,32 @@ const FOWGBiomeRow* OWGBiomeMap::FindBiome(FName Biome)
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	return Data.Find<FOWGBiomeRow>(Data.Biomes, Biome);
 }
+
+FVector OWGBiomeMap::GetMapCellCenter(int32 Cell)
+{
+	constexpr double Middle = (MapSide - 1) * 0.5;
+	return FVector((Cell % MapSide - Middle) * MapCellSize, (Cell / MapSide - Middle) * MapCellSize, 0.0);
+}
+
+bool OWGBiomeMap::IsExplored(const TArray<uint8>& Explored, int32 Cell)
+{
+	return Explored.IsValidIndex(Cell / 8) && (Explored[Cell / 8] & (1 << (Cell % 8))) != 0;
+}
+
+bool OWGBiomeMap::Explore(TArray<uint8>& Explored, const FVector& Location, double Radius)
+{
+	if (Explored.Num() != MapSide * MapSide / 8)
+	{
+		Explored.SetNumZeroed(MapSide * MapSide / 8);
+	}
+	bool bNew = false;
+	for (int32 Cell = 0; Cell < MapSide * MapSide; ++Cell)
+	{
+		if (!IsExplored(Explored, Cell) && FVector::Dist2D(GetMapCellCenter(Cell), Location) < Radius)
+		{
+			Explored[Cell / 8] |= uint8(1 << (Cell % 8));
+			bNew = true;
+		}
+	}
+	return bNew;
+}

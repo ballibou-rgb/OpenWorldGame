@@ -52,6 +52,21 @@ enum class EOWGToolType : uint8
 	Hoe
 };
 
+/** Fester Platz am Koerper. Die Reihenfolge steht im Spielstand, neue Plaetze nur vor Count einfuegen. */
+UENUM()
+enum class EOWGEquipSlot : uint8
+{
+	None,
+	Head,
+	Body,
+	Legs,
+	Feet,
+	Cloak,
+	MainHand,
+	OffHand,
+	Count
+};
+
 UENUM()
 enum class EOWGAnimalCategory : uint8
 {
@@ -148,7 +163,11 @@ struct OWGDATA_API FOWGItemRow : public FTableRowBase
 	UPROPERTY()
 	int32 Damage = 0;
 
-	/** Prozent weniger Schaden */
+	/** Wo man es anlegt, None = gar nicht */
+	UPROPERTY()
+	EOWGEquipSlot Slot = EOWGEquipSlot::None;
+
+	/** Prozent weniger Schaden, angelegte Teile zaehlen zusammen */
 	UPROPERTY()
 	int32 Armor = 0;
 
@@ -192,6 +211,10 @@ struct OWGDATA_API FOWGAnimalRow : public FTableRowBase
 	/** So lange braucht ein Jungtier, bis es ausgewachsen ist. 0 = kommt ausgewachsen zur Welt. */
 	UPROPERTY()
 	int32 GrowUpMinutes = 0;
+
+	/** So viel Kilo traegt man mehr, waehrend man darauf reitet. */
+	UPROPERTY()
+	int32 CarryBonus = 0;
 
 	/** So lange dauert es, bis nach dem Erlegen ein neues Tier kommt. */
 	UPROPERTY()
@@ -350,6 +373,7 @@ enum class EOWGBuildFunction : uint8
 	Boat,
 	Door,
 	Trap,
+	Bed,     // setzt den Spawnpunkt
 	Siege,   // schiesst oder rammt feindliche Bauteile
 	Ballista // schiesst auf Feinde und Raubtiere
 };

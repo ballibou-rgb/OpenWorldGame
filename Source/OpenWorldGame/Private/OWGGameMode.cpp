@@ -366,15 +366,26 @@ void AOWGGameMode::SelectCharacter(AOWGPlayerController* Player, const FGuid& Ch
 	PlayerState->CharacterId = Record.Summary.Id;
 	PlayerState->GroupId = Record.Group;
 	Player->ActiveCharacter = MoveTemp(Record);
-	Player->SyncProgress();
 	RestartPlayer(Player);
+	// Ein Grab, das waehrend der Abwesenheit verschwunden ist, nicht mehr anzeigen
+	FOWGCharacterRecord& Active = Player->ActiveCharacter.GetValue();
+	if (Active.Grave.IsValid() && !Buildings.ContainsByPredicate([&](const AOWGBuilding* Building) { return Building->GetRecord().Id == Active.Grave; }))
+	{
+		Active.Grave = FGuid();
+	}
+	SyncPlayer(Player);
 	ShowEvents(Player);
 }
 
 APawn* AOWGGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot)
 {
-	const AOWGPlayerController* Player = CastChecked<AOWGPlayerController>(NewPlayer);
-	const FOWGCharacterRecord& Record = Player->ActiveCharacter.GetValue();
+	AOWGPlayerController* Player = CastChecked<AOWGPlayerController>(NewPlayer);
+	FOWGCharacterRecord& Record = Player->ActiveCharacter.GetValue();
+	if (!Record.bHasStart)
+	{
+		Record.bHasStart = true;
+		Record.Start = GetStartLocation(Record.Summary.Epoch);
+	}
 
 	FTransform Transform;
 	if (Record.bHasLocation)
@@ -383,7 +394,7 @@ APawn* AOWGGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, 
 	}
 	else
 	{
-		Transform = FTransform(GetStartLocation(Record.Summary.Epoch));
+		Transform = FTransform(Record.Start);
 	}
 
 	AOWGCharacter* Character = Cast<AOWGCharacter>(SpawnDefaultPawnAtTransform(NewPlayer, Transform));
@@ -391,6 +402,7 @@ APawn* AOWGGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, 
 	{
 		Character->SetIdentity(Record.Summary);
 		Character->GetInventory()->SetStacks(Record.Inventory);
+		Character->GetInventory()->SetEquipment(Record.Equipment);
 		Character->GetVitals()->SetVitals(Record.Vitals);
 		UpdateMoveSpeed(Character);
 	}
@@ -409,6 +421,7 @@ void AOWGGameMode::UpdateRecord(AOWGPlayerController* Player)
 		Record.Location = Character->GetActorLocation();
 		Record.Yaw = Character->GetActorRotation().Yaw;
 		Record.Inventory = Character->GetInventory()->GetStacks();
+		Record.Equipment = Character->GetInventory()->GetEquipment();
 		Record.Vitals = Character->GetVitals()->GetVitals();
 	}
 }

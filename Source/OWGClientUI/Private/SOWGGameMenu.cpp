@@ -68,7 +68,9 @@ void SOWGGameMenu::Construct(const FArguments& InArgs)
 	{
 		AddRecipes(AddColumn(Columns, TEXT("Handwerk")));
 		AddBuildables(AddColumn(Columns, TEXT("Bauen")));
-		const TSharedRef<SVerticalBox> Society = AddColumn(Columns, TEXT("Aufgaben"));
+		const TSharedRef<SVerticalBox> Society = AddColumn(Columns, TEXT("Ausrüstung"));
+		AddEquipment(Society);
+		AddRow(Society, MakeText(TEXT("Aufgaben"), 18));
 		AddQuests(Society);
 		AddPlayers(Society);
 		AddGroups(Society);
@@ -131,6 +133,35 @@ void SOWGGameMenu::AddBuildables(const TSharedRef<SVerticalBox>& Box)
 			AddRow(Box, SNew(SButton).OnClicked(this, &SOWGGameMenu::Build, Id)[MakeText(Label, 11)], 2.f);
 		}
 	}
+}
+
+void SOWGGameMenu::AddEquipment(const TSharedRef<SVerticalBox>& Box)
+{
+	const TCHAR* const SlotNames[] = { TEXT(""), TEXT("Kopf"), TEXT("Körper"), TEXT("Beine"), TEXT("Füße"), TEXT("Umhang"), TEXT("Haupthand"), TEXT("Nebenhand") };
+	static_assert(UE_ARRAY_COUNT(SlotNames) == int32(EOWGEquipSlot::Count), "Fuer jeden Platz ein Name");
+
+	const APawn* Pawn = Player->GetPawn();
+	const UOWGInventoryComponent* Inventory = Pawn ? Pawn->FindComponentByClass<UOWGInventoryComponent>() : nullptr;
+	if (!Inventory)
+	{
+		return;
+	}
+	for (int32 Index = 1; Index < Inventory->GetEquipment().Num(); ++Index)
+	{
+		const FOWGItemStack& Worn = Inventory->GetEquipment()[Index];
+		if (Worn.Count > 0)
+		{
+			const FString Label = FString::Printf(TEXT("%s: %s (ablegen)"), SlotNames[Index], *GetItemName(Worn.Item));
+			AddRow(Box, SNew(SButton).OnClicked(this, &SOWGGameMenu::Unequip, EOWGEquipSlot(Index))[MakeText(Label, 11)], 2.f);
+		}
+		else
+		{
+			AddRow(Box, MakeText(FString::Printf(TEXT("%s: leer"), SlotNames[Index]), 11), 2.f);
+		}
+	}
+	const int32 Armor = Inventory->SumEquipped([](const FOWGItemRow& Row) { return Row.Armor; });
+	const int32 Warmth = Inventory->SumEquipped([](const FOWGItemRow& Row) { return Row.Warmth; });
+	AddRow(Box, MakeText(FString::Printf(TEXT("Rüstung %d %%, Wärme %d Grad, Schaden %d"), Armor, Warmth, Inventory->GetAttackDamage()), 11), 2.f);
 }
 
 void SOWGGameMenu::AddQuests(const TSharedRef<SVerticalBox>& Box)
@@ -269,6 +300,15 @@ FReply SOWGGameMenu::Craft(FName Recipe)
 		Player->ServerCraft(Recipe);
 	}
 	return FReply::Handled();
+}
+
+FReply SOWGGameMenu::Unequip(EOWGEquipSlot Slot)
+{
+	if (Player.IsValid())
+	{
+		Player->ServerUnequip(Slot);
+	}
+	return Close();
 }
 
 FReply SOWGGameMenu::Build(FName Buildable)

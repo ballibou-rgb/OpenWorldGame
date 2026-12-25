@@ -13,17 +13,26 @@ namespace
 		const FOWGItemRow* Row = Item == Wanted ? nullptr : Data.Find<FOWGItemRow>(Data.Items, Item);
 		return Item == Wanted || (Row && Row->Group == Wanted);
 	}
+
+	const FOWGItemRow* FindItemRow(FName Item)
+	{
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		return Data.Find<FOWGItemRow>(Data.Items, Item);
+	}
 }
 
 UOWGInventoryComponent::UOWGInventoryComponent()
 {
 	SetIsReplicatedByDefault(true);
+	Equipment.SetNum(int32(EOWGEquipSlot::Count));
 }
 
 void UOWGInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(UOWGInventoryComponent, Stacks, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UOWGInventoryComponent, CarryLimit, COND_OwnerOnly);
+	DOREPLIFETIME(UOWGInventoryComponent, Equipment);
 }
 
 void UOWGInventoryComponent::SetStacks(const TArray<FOWGItemStack>& NewStacks)
@@ -192,21 +201,156 @@ bool UOWGInventoryComponent::Exchange(const TMap<FName, int32>& Remove, FName Ad
 	return false;
 }
 
-int32 UOWGInventoryComponent::GetBest(TFunctionRef<int32(const FOWGItemRow&)> GetValue) const
+int32 UOWGInventoryComponent::GetToolPower(EOWGToolType ToolType) const
 {
-	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	int32 Best = 0;
+	auto Consider = [&](const TArray<FOWGItemStack>& Source)
+	{
+		for (const FOWGItemStack& Stack : Source)
+		{
+			const FOWGItemRow* Row = Stack.Count > 0 ? FindItemRow(Stack.Item) : nullptr;
+			if (Row && Row->ToolType == ToolType)
+			{
+				Best = FMath::Max(Best, Row->ToolPower);
+			}
+		}
+	};
+	Consider(Stacks);
+	Consider(Equipment);
+	return Best;
+}
+
+// ---------------------------------------------------------------- Ausruestung
+
+void UOWGInventoryComponent::SetEquipment(const TArray<FOWGItemStack>& NewEquipment)
+{
+	Equipment = NewEquipment;
+	Equipment.SetNum(int32(EOWGEquipSlot::Count));
+}
+
+int32 UOWGInventoryComponent::SumEquipped(TFunctionRef<int32(const FOWGItemRow&)> GetValue) const
+{
+	int32 Sum = 0;
+	for (const FOWGItemStack& Stack : Equipment)
+	{
+		const FOWGItemRow* Row = Stack.Count > 0 ? FindItemRow(Stack.Item) : nullptr;
+		Sum += Row ? GetValue(*Row) : 0;
+	}
+	return Sum;
+}
+
+int32 UOWGInventoryComponent::GetAttackDamage() const
+{
+	const FOWGItemStack& Hand = Equipment[int32(EOWGEquipSlot::MainHand)];
+	const FOWGItemRow* Row = Hand.Count > 0 ? FindItemRow(Hand.Item) : nullptr;
+	return FMath::Max(Row ? Row->Damage : 0, FMath::RoundToInt32(OWGSettings::Get(TEXT("FistDamage"))));
+}
+
+bool UOWGInventoryComponent::Equip(FName Item)
+{
+	const FOWGItemRow* Row = FindItemRow(Item);
+	const int32 Index = Stacks.IndexOfByPredicate([&](const FOWGItemStack& Stack) { return Stack.Item == Item; });
+	if (!Row || Row->Slot == EOWGEquipSlot::None || Index == INDEX_NONE)
+	{
+		return false;
+	}
+
+	// Anlegbares ist nie stapelbar, der Platz im Inventar wird also genau fuer das alte Teil frei.
+	FOWGItemStack& Worn = Equipment[int32(Row->Slot)];
+	const FOWGItemStack Old = Worn;
+	Worn = Stacks[Index];
+	if (Old.Count > 0)
+	{
+		Stacks[Index] = Old;
+	}
+	else
+	{
+		Stacks.RemoveAt(Index);
+	}
+	return true;
+}
+
+bool UOWGInventoryComponent::Unequip(EOWGEquipSlot Slot)
+{
+	if (Slot == EOWGEquipSlot::None || uint8(Slot) >= uint8(EOWGEquipSlot::Count) || Stacks.Num() >= MaxSlots)
+	{
+		return false;
+	}
+	FOWGItemStack& Worn = Equipment[int32(Slot)];
+	if (Worn.Count <= 0)
+	{
+		return false;
+	}
+	Stacks.Add(Worn);
+	Worn = FOWGItemStack();
+	return true;
+}
+
+int32 UOWGInventoryComponent::TakeInHand(TFunctionRef<int32(const FOWGItemRow&)> GetValue)
+{
+	const FOWGItemStack& Hand = Equipment[int32(EOWGEquipSlot::MainHand)];
+	const FOWGItemRow* HandRow = Hand.Count > 0 ? FindItemRow(Hand.Item) : nullptr;
+	int32 Best = HandRow ? GetValue(*HandRow) : 0;
+	FName BestItem;
 	for (const FOWGItemStack& Stack : Stacks)
 	{
-		if (const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stack.Item))
+		const FOWGItemRow* Row = FindItemRow(Stack.Item);
+		if (Row && Row->Slot == EOWGEquipSlot::MainHand && GetValue(*Row) > Best)
 		{
-			Best = FMath::Max(Best, GetValue(*Row));
+			Best = GetValue(*Row);
+			BestItem = Stack.Item;
 		}
+	}
+	if (!BestItem.IsNone())
+	{
+		Equip(BestItem);
 	}
 	return Best;
 }
 
-int32 UOWGInventoryComponent::GetToolPower(EOWGToolType ToolType) const
+TArray<FOWGItemStack> UOWGInventoryComponent::TakeEverything()
 {
-	return GetBest([ToolType](const FOWGItemRow& Row) { return Row.ToolType == ToolType ? Row.ToolPower : 0; });
+	TArray<FOWGItemStack> Everything = MoveTemp(Stacks);
+	Stacks.Reset();
+	for (FOWGItemStack& Worn : Equipment)
+	{
+		if (Worn.Count > 0)
+		{
+			Everything.Add(Worn);
+			Worn = FOWGItemStack();
+		}
+	}
+	return Everything;
+}
+
+// ---------------------------------------------------------------- Gewicht
+
+float UOWGInventoryComponent::GetWeight() const
+{
+	float Weight = 0.f;
+	auto AddAll = [&](const TArray<FOWGItemStack>& Source)
+	{
+		for (const FOWGItemStack& Stack : Source)
+		{
+			const FOWGItemRow* Row = Stack.Count > 0 ? FindItemRow(Stack.Item) : nullptr;
+			Weight += Row ? Row->Weight * Stack.Count : 0.f;
+		}
+	};
+	AddAll(Stacks);
+	AddAll(Equipment);
+	return Weight;
+}
+
+float UOWGInventoryComponent::GetSpeedFactor() const
+{
+	const float Load = GetWeight() / FMath::Max(1.f, CarryLimit);
+	const float FreeShare = FMath::Clamp(OWGSettings::Get(TEXT("CarryFreeShare")) / 100.f, 0.f, 0.99f);
+	const float FullSpeed = OWGSettings::Get(TEXT("CarryFullSpeed")) / 100.f;
+	if (Load > 1.f)
+	{
+		return OWGSettings::Get(TEXT("CarryOverloadSpeed")) / 100.f;
+	}
+	// Zwischen "traegt sich leicht" und der Grenze faellt das Tempo gleichmaessig ab.
+	const float Strain = FMath::Clamp((Load - FreeShare) / (1.f - FreeShare), 0.f, 1.f);
+	return 1.f - (1.f - FullSpeed) * Strain;
 }

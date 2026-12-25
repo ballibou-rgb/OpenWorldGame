@@ -46,6 +46,10 @@ void AOWGPlayerController::SyncProgress()
 	Progress.Stage = Record.Summary.Stage;
 	Progress.LearnedRecipes = Record.LearnedRecipes;
 	Progress.Quests = Record.Quests;
+	Progress.Spawn = SpawnMarker;
+	Progress.bHasGrave = Record.Grave.IsValid();
+	Progress.Grave = Record.GraveLocation;
+	Progress.Explored = Record.Explored;
 }
 
 bool AOWGPlayerController::CanUse(FName Epoch, int32 Stage) const
@@ -92,6 +96,11 @@ void AOWGPlayerController::ServerSelectCharacter_Implementation(FGuid CharacterI
 void AOWGPlayerController::ServerUseItem_Implementation(FName Item)
 {
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->UseItem(this, Item);
+}
+
+void AOWGPlayerController::ServerUnequip_Implementation(EOWGEquipSlot Slot)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Unequip(this, Slot);
 }
 
 void AOWGPlayerController::ServerCraft_Implementation(FName Recipe)
