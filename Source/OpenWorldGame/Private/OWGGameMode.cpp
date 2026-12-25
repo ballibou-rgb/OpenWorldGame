@@ -106,7 +106,7 @@ void AOWGGameMode::StartPlay()
 		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 		const bool bFixed = ServerConfig->EpochMode == EOWGEpochMode::Fixed;
 
-		if (!Data.IsDataValid())
+		if (!Data.AreTablesValid())
 		{
 			ShutdownWithError(TEXT("Spieldaten sind fehlerhaft, siehe oben"));
 		}

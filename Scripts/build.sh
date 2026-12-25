@@ -19,8 +19,8 @@ if ! run_ue "$UE_DIR/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
   -build -cook -stage -pak -archive -archivedirectory="$ROOT/Dist" \
   -ubtargs="-MaxParallelActions=$OWG_JOBS" -unattended -utf8output 2>&1 | tee "$LOG"; then
   echo
-  echo "=== Build fehlgeschlagen. Die ersten Fehler (alles in $LOG):"
-  grep -nE "error:|error C[0-9]+|Error:|ERROR:" "$LOG" | head -40 || true
+  echo "=== Build fehlgeschlagen (alles in $LOG)"
+  "$ROOT/Scripts/build-errors.sh" "$1"
   exit 1
 fi
 echo "Fertig: $ROOT/Dist"

@@ -17,7 +17,7 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
 	/** false, wenn eine Datei fehlt oder fehlerhaft ist. Der Grund steht im Log. */
-	bool IsDataValid() const { return bDataValid; }
+	bool AreTablesValid() const { return bDataValid; }
 
 	UPROPERTY(Transient)
 	TObjectPtr<UDataTable> Biomes;
