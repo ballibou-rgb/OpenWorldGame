@@ -267,7 +267,7 @@ void SOWGPauseMenu::Construct(const FArguments& InArgs)
 	AddRow(Box, MakeText(TEXT("E  benutzen, füttern     F  essen, anlegen     X  abreißen     G  Begleiter"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("Links  schlagen, spannen, graben     Mitte  schwerer Schlag"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("Rechts  blocken, aufschütten     Rechts + Leertaste  ausweichen"), 14), 2.f);
-	AddRow(Box, MakeText(TEXT("Umschalt  rennen     Strg  schleichen     C  absteigen     Mausrad  Gegenstand wählen"), 14), 2.f);
+	AddRow(Box, MakeText(TEXT("1 bis 0, Q  Gegenstand wählen     Umschalt  rennen     Strg  schleichen     C  absteigen     Mausrad  Kamera heran und weg"), 14), 2.f);
 	ChildSlot[MakeWindow(Box)];
 }
 

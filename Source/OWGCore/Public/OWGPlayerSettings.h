@@ -40,6 +40,10 @@ public:
 	UPROPERTY(Config)
 	bool bShowStats = false;
 
+	/** Abstand der Kamera in cm, Mausrad */
+	UPROPERTY(Config)
+	float CameraDistance = 400.f;
+
 	/** Sichtfeld in Grad */
 	UPROPERTY(Config)
 	float FieldOfView = 90.f;

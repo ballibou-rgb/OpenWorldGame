@@ -9,6 +9,7 @@ class UInputAction;
 class UInputMappingContext;
 class UOWGInventoryComponent;
 class UOWGVitalsComponent;
+class USpringArmComponent;
 class UStaticMeshComponent;
 struct FInputActionValue;
 
@@ -71,8 +72,15 @@ private:
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void RequestInteract();
+	/** Mausrad: Kamera heran und weg, beim Bauen dreht es das Teil */
+	void ZoomIn();
+	void ZoomOut();
+	void Zoom(int32 Step);
+	float GetCameraDistance() const;
+	/** Taste Q */
 	void SelectNextItem();
-	void SelectPreviousItem();
+	/** Tasten 1 bis 9 und 0 */
+	void SelectSlot(const FInputActionValue& Value);
 	void UseSelectedItem();
 	void Demolish();
 	void Dismount();
@@ -165,6 +173,9 @@ private:
 	TObjectPtr<UOWGVitalsComponent> Vitals;
 
 	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<USpringArmComponent> CameraBoom;
+
+	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Body;
 
 	UPROPERTY(Transient)
@@ -186,7 +197,13 @@ private:
 	TObjectPtr<UInputAction> NextItemAction;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> PreviousItemAction;
+	TObjectPtr<UInputAction> SlotAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> ZoomInAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> ZoomOutAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> UseAction;

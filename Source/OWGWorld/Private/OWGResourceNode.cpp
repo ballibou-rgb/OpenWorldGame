@@ -5,7 +5,20 @@
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGDebris.h"
 #include "OWGSurface.h"
+
+namespace
+{
+	constexpr float ShakeSeconds = 0.25f;
+	/** Anteil des Stamms, der nach dem Faellen stehen bleibt */
+	constexpr float StumpShare = 0.08f;
+
+	FLinearColor ReadColor(const FString& Hex)
+	{
+		return FLinearColor(FColor::FromHex(Hex));
+	}
+}
 
 AOWGResourceNode::AOWGResourceNode()
 {
@@ -37,6 +50,7 @@ void AOWGResourceNode::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AOWGResourceNode, NodeType);
 	DOREPLIFETIME(AOWGResourceNode, bDepleted);
+	DOREPLIFETIME(AOWGResourceNode, Hits);
 }
 
 const FOWGResourceNodeRow* AOWGResourceNode::GetRow() const
@@ -64,6 +78,9 @@ void AOWGResourceNode::BeginPlay()
 void AOWGResourceNode::ApplyDamage(int32 Damage)
 {
 	Health = FMath::Max(0, Health - Damage);
+	++Hits;
+	FlushNetDormancy();
+	ForceNetUpdate();
 }
 
 void AOWGResourceNode::SetDepleted(bool bNewDepleted)
@@ -85,8 +102,7 @@ void AOWGResourceNode::OnRep_NodeType()
 
 	// Die Engine-Grundformen sind 1 m gross und in der Mitte zentriert.
 	Trunk->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Row->Mesh));
-	Trunk->SetRelativeScale3D(FVector(Row->Width, Row->Width, Row->Height));
-	Trunk->SetRelativeLocation(FVector(0.f, 0.f, Row->Height * 50.f));
+	SetTrunkHeight(Row->Height);
 
 	if (Row->bIsTree)
 	{
@@ -116,30 +132,148 @@ void AOWGResourceNode::OnRep_Depleted()
 	}
 }
 
+void AOWGResourceNode::OnRep_Hits()
+{
+	const FOWGResourceNodeRow* Row = GetRow();
+	if (!HasActorBegunPlay() || !Row || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	ShakeTime = ShakeSeconds;
+	SetActorTickEnabled(true);
+
+	// Holzspaene oder Steinsplitter dort, wo ein Mensch hinschlaegt
+	FOWGBurst Chips;
+	Chips.Color = ReadColor(Row->Color);
+	Chips.Count = 8;
+	Chips.Size = 6.f;
+	Chips.Radius = Row->Width * 50.f;
+	Chips.bFlat = Row->bIsTree;
+	Chips.Ground = GetActorLocation().Z;
+	AOWGDebris::Burst(GetWorld(), GetActorLocation() + FVector(0.0, 0.0, FMath::Min(100.f, Row->Height * 60.f)), Chips);
+	if (Row->bIsTree)
+	{
+		BurstLeaves(Row->Height + Row->CrownHeight * 0.3f, 4);
+	}
+}
+
+void AOWGResourceNode::SetTrunkHeight(float Height)
+{
+	const FOWGResourceNodeRow* Row = GetRow();
+	Trunk->SetRelativeScale3D(FVector(Row->Width, Row->Width, Height));
+	Trunk->SetRelativeLocation(FVector(0.f, 0.f, Height * 50.f));
+}
+
+FVector AOWGResourceNode::GetPointOnTree(float Height) const
+{
+	const FRotator Tilt(-FMath::Min(FallAngle, 90.f), FallYaw, 0.f);
+	return GetActorLocation() + Tilt.RotateVector(FVector(0.0, 0.0, Height * 100.0));
+}
+
+void AOWGResourceNode::BurstLeaves(float Height, int32 Count) const
+{
+	const FOWGResourceNodeRow* Row = GetRow();
+	FOWGBurst Leaves;
+	Leaves.Color = ReadColor(Row->CrownColor);
+	Leaves.Count = Count;
+	Leaves.Size = 10.f;
+	Leaves.Radius = Row->CrownWidth * 45.f;
+	Leaves.Speed = 120.f;
+	Leaves.Gravity = 0.15f;
+	Leaves.bFlat = true;
+	Leaves.Ground = GetActorLocation().Z;
+	AOWGDebris::Burst(GetWorld(), GetPointOnTree(Height), Leaves);
+}
+
 void AOWGResourceNode::ShowDepleted(bool bAnimate)
 {
 	const FOWGResourceNodeRow* Row = GetRow();
 	SetActorEnableCollision(!bDepleted);
 	FallAngle = 0.f;
+	ShakeTime = 0.f;
+	NextLeaves = 0.f;
 	Pivot->SetRelativeRotation(FRotator::ZeroRotator);
+	if (!Row)
+	{
+		return;
+	}
 
-	const bool bFall = bDepleted && bAnimate && Row && Row->bIsTree && GetNetMode() != NM_DedicatedServer;
-	Trunk->SetVisibility(!bDepleted || bFall);
-	Crown->SetVisibility((!bDepleted || bFall) && Row && Row->bIsTree);
+	const bool bShow = bDepleted && bAnimate && GetNetMode() != NM_DedicatedServer;
+	const bool bFall = bShow && Row->bIsTree;
+	const bool bStump = bDepleted && !bFall && Row->bIsTree;
+	SetTrunkHeight(bStump ? Row->Height * StumpShare : Row->Height);
+	Trunk->SetVisibility(!bDepleted || Row->bIsTree);
+	Crown->SetVisibility((!bDepleted || bFall) && Row->bIsTree);
 	SetActorTickEnabled(bFall);
+
+	if (bFall)
+	{
+		// Aus der Stelle berechnet, damit der Baum bei allen in dieselbe Richtung faellt
+		const FVector Location = GetActorLocation();
+		FallYaw = float(FMath::Fmod(FMath::Abs(Location.X * 0.37 + Location.Y * 0.73), 360.0));
+	}
+	else if (bShow)
+	{
+		FOWGBurst Pieces;
+		Pieces.Color = ReadColor(Row->Color);
+		Pieces.Count = 14;
+		Pieces.Size = FMath::Clamp(Row->Width * 22.f, 6.f, 30.f);
+		Pieces.Radius = Row->Width * 45.f;
+		Pieces.Ground = GetActorLocation().Z;
+		AOWGDebris::Burst(GetWorld(), GetActorLocation() + FVector(0.0, 0.0, Row->Height * 40.f), Pieces);
+	}
 }
 
 void AOWGResourceNode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-
-	// Der Baum kippt immer schneller und verschwindet, wenn er liegt.
-	FallAngle += (10.f + FallAngle * 2.f) * DeltaSeconds;
-	Pivot->SetRelativeRotation(FRotator(-FMath::Min(FallAngle, 90.f), 0.f, 0.f));
-	if (FallAngle >= 90.f)
+	const FOWGResourceNodeRow* Row = GetRow();
+	if (!Row)
 	{
-		Trunk->SetVisibility(false);
-		Crown->SetVisibility(false);
-		SetActorTickEnabled(false);
+		return;
 	}
+
+	if (!bDepleted)
+	{
+		// Nach einem Schlag kurz zittern
+		ShakeTime = FMath::Max(0.f, ShakeTime - DeltaSeconds);
+		const float Tilt = float(FMath::Sin(ShakeTime * 60.0)) * 1.5f * ShakeTime / ShakeSeconds;
+		Pivot->SetRelativeRotation(FRotator(Tilt, 0.f, 0.f));
+		SetActorTickEnabled(ShakeTime > 0.f);
+		return;
+	}
+
+	// Der Baum kippt immer schneller, verliert dabei Laub und schlaegt am Ende auf.
+	FallAngle += (10.f + FallAngle * 2.f) * DeltaSeconds;
+	Pivot->SetRelativeRotation(FRotator(-FMath::Min(FallAngle, 90.f), FallYaw, 0.f));
+	const float CrownMiddle = Row->Height + Row->CrownHeight * 0.3f;
+	NextLeaves -= DeltaSeconds;
+	if (NextLeaves <= 0.f)
+	{
+		NextLeaves = 0.2f;
+		BurstLeaves(CrownMiddle, 4);
+	}
+	if (FallAngle < 90.f)
+	{
+		return;
+	}
+
+	BurstLeaves(CrownMiddle, 24);
+	FOWGBurst Dust;
+	Dust.Color = FLinearColor(0.35f, 0.28f, 0.2f);
+	Dust.Count = 6;
+	Dust.Size = 10.f;
+	Dust.Radius = 60.f;
+	Dust.Speed = 200.f;
+	Dust.Ground = GetActorLocation().Z;
+	for (const float Share : { 0.35f, 0.7f, 1.f })
+	{
+		AOWGDebris::Burst(GetWorld(), GetPointOnTree(Row->Height * Share), Dust);
+	}
+	// Es bleibt ein Stumpf, bis der Baum nachwaechst.
+	FallAngle = 0.f;
+	Pivot->SetRelativeRotation(FRotator::ZeroRotator);
+	SetTrunkHeight(Row->Height * StumpShare);
+	Crown->SetVisibility(false);
+	SetActorTickEnabled(false);
 }

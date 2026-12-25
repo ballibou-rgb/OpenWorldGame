@@ -50,7 +50,7 @@ AOWGCharacter::AOWGCharacter()
 	Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
 	Movement->SetCrouchedHalfHeight(65.f);
 
-	USpringArmComponent* CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
 	CameraBoom->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
 	CameraBoom->TargetArmLength = 400.f;
@@ -99,6 +99,8 @@ void AOWGCharacter::Tick(float DeltaSeconds)
 	if (IsLocallyControlled())
 	{
 		UpdatePreview();
+		// Weich nachziehen statt springen
+		CameraBoom->TargetArmLength = float(FMath::FInterpTo(CameraBoom->TargetArmLength, GetCameraDistance(), DeltaSeconds, 10.f));
 	}
 }
 
@@ -188,7 +190,9 @@ void AOWGCharacter::CreateInput()
 	JumpAction = MakeAction(EInputActionValueType::Boolean);
 	InteractAction = MakeAction(EInputActionValueType::Boolean);
 	NextItemAction = MakeAction(EInputActionValueType::Boolean);
-	PreviousItemAction = MakeAction(EInputActionValueType::Boolean);
+	SlotAction = MakeAction(EInputActionValueType::Axis1D);
+	ZoomInAction = MakeAction(EInputActionValueType::Boolean);
+	ZoomOutAction = MakeAction(EInputActionValueType::Boolean);
 	UseAction = MakeAction(EInputActionValueType::Boolean);
 	DemolishAction = MakeAction(EInputActionValueType::Boolean);
 	MenuAction = MakeAction(EInputActionValueType::Boolean);
@@ -236,8 +240,17 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(AttackAction, EKeys::LeftMouseButton);
 	InputMapping->MapKey(HeavyAction, EKeys::MiddleMouseButton);
 	InputMapping->MapKey(PetAction, EKeys::G);
-	InputMapping->MapKey(NextItemAction, EKeys::MouseScrollDown);
-	InputMapping->MapKey(PreviousItemAction, EKeys::MouseScrollUp);
+	InputMapping->MapKey(NextItemAction, EKeys::Q);
+	InputMapping->MapKey(ZoomInAction, EKeys::MouseScrollUp);
+	InputMapping->MapKey(ZoomOutAction, EKeys::MouseScrollDown);
+	// Alle Zifferntasten liegen auf einer Aktion, der Wert sagt, welcher Platz gemeint ist.
+	const FKey Digits[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero };
+	for (int32 Index = 0; Index < int32(UE_ARRAY_COUNT(Digits)); ++Index)
+	{
+		UInputModifierScalar* Scalar = NewObject<UInputModifierScalar>(InputMapping);
+		Scalar->Scalar = FVector(Index + 1.0, 1.0, 1.0);
+		InputMapping->MapKey(SlotAction, Digits[Index]).Modifiers.Add(Scalar);
+	}
 	InputMapping->MapKey(UseAction, EKeys::F);
 	InputMapping->MapKey(DemolishAction, EKeys::X);
 	InputMapping->MapKey(MenuAction, EKeys::J);
@@ -283,7 +296,9 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AOWGCharacter::RequestInteract);
 	Input->BindAction(NextItemAction, ETriggerEvent::Started, this, &AOWGCharacter::SelectNextItem);
-	Input->BindAction(PreviousItemAction, ETriggerEvent::Started, this, &AOWGCharacter::SelectPreviousItem);
+	Input->BindAction(SlotAction, ETriggerEvent::Started, this, &AOWGCharacter::SelectSlot);
+	Input->BindAction(ZoomInAction, ETriggerEvent::Started, this, &AOWGCharacter::ZoomIn);
+	Input->BindAction(ZoomOutAction, ETriggerEvent::Started, this, &AOWGCharacter::ZoomOut);
 	Input->BindAction(UseAction, ETriggerEvent::Started, this, &AOWGCharacter::UseSelectedItem);
 	Input->BindAction(DemolishAction, ETriggerEvent::Started, this, &AOWGCharacter::Demolish);
 	Input->BindAction(MenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMenu);
@@ -346,26 +361,45 @@ void AOWGCharacter::ChangeSelection(int32 Step)
 
 void AOWGCharacter::SelectNextItem()
 {
-	// Im Baumodus dreht das Mausrad das Teil.
-	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
-	if (Player && !Player->PendingBuildable.IsNone())
-	{
-		TurnPreview(1);
-		return;
-	}
 	ChangeSelection(1);
 }
 
-void AOWGCharacter::SelectPreviousItem()
+void AOWGCharacter::SelectSlot(const FInputActionValue& Value)
 {
-	// Im Baumodus dreht das Mausrad das Teil.
+	AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	const int32 Slot = FMath::RoundToInt32(Value.Get<float>()) - 1;
+	if (Player && Inventory->GetStacks().IsValidIndex(Slot))
+	{
+		Player->SelectedSlot = Slot;
+	}
+}
+
+float AOWGCharacter::GetCameraDistance() const
+{
+	return FMath::Clamp(UOWGPlayerSettings::Get().CameraDistance, OWGSettings::Get(TEXT("CameraNear")), OWGSettings::Get(TEXT("CameraFar")));
+}
+
+void AOWGCharacter::Zoom(int32 Step)
+{
 	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
 	if (Player && !Player->PendingBuildable.IsNone())
 	{
-		TurnPreview(-1);
+		TurnPreview(Step);
 		return;
 	}
-	ChangeSelection(-1);
+	// In Prozent statt in Zentimetern: nah dran fein, weit weg grob
+	constexpr float StepFactor = 1.15f;
+	UOWGPlayerSettings::Get().CameraDistance = GetCameraDistance() * (Step > 0 ? StepFactor : 1.f / StepFactor);
+}
+
+void AOWGCharacter::ZoomIn()
+{
+	Zoom(-1);
+}
+
+void AOWGCharacter::ZoomOut()
+{
+	Zoom(1);
 }
 
 void AOWGCharacter::UseSelectedItem()

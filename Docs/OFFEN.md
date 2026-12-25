@@ -1,6 +1,7 @@
 # Offene Themen
 
 ## Besprochen, fehlt noch
+- Geräusche für Schlag und fallenden Baum, dazu echte 3D-Bäume und Felsen mit Rinde und Laub (Client)
 - Animationen und Geräusche für Kampf, Begleiter und Graben (Client)
 - Tauchen, zusammen mit dem Wasser
 - Händler als NPC, vielleicht später
