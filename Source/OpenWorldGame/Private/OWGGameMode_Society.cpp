@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Misc/DateTime.h"
 #include "OWGCharacter.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -79,24 +80,46 @@ void AOWGGameMode::AddProgress(AOWGPlayerController* Player, EOWGQuestType Type,
 
 // ---------------------------------------------------------------- Beziehungen
 
-FGuid AOWGGameMode::GetGroupOf(const FGuid& CharacterId) const
+FGuid AOWGGameMode::GetPartyOf(const FGuid& CharacterId) const
 {
 	const FGuid* Group = Memberships.Find(CharacterId);
-	return Group ? *Group : FGuid();
+	return Group ? *Group : CharacterId;
+}
+
+FString AOWGGameMode::GetPartyName(const FGuid& Party) const
+{
+	const AOWGGameState* State = GetWorldState();
+	if (const FOWGGroup* Group = State->FindGroup(Party))
+	{
+		return Group->Name;
+	}
+	for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
+	{
+		if (It->ActiveCharacter.IsSet() && It->ActiveCharacter->Summary.Id == Party)
+		{
+			return It->ActiveCharacter->Summary.Name;
+		}
+	}
+	for (const FOWGRelationEntry& Entry : State->Relations)
+	{
+		if (Entry.Involves(Party))
+		{
+			return Entry.PartyA == Party ? Entry.NameA : Entry.NameB;
+		}
+	}
+	return FString();
 }
 
 bool AOWGGameMode::AreFriends(const FGuid& First, const FGuid& Second) const
 {
-	const FGuid FirstGroup = GetGroupOf(First);
-	const FGuid SecondGroup = GetGroupOf(Second);
-	return First == Second
-		|| (FirstGroup.IsValid() && SecondGroup.IsValid()
-			&& (FirstGroup == SecondGroup || GetWorldState()->GetRelation(FirstGroup, SecondGroup) == EOWGRelation::Alliance));
+	const FGuid FirstParty = GetPartyOf(First);
+	const FGuid SecondParty = GetPartyOf(Second);
+	return FirstParty == SecondParty || GetWorldState()->GetRelation(FirstParty, SecondParty) == EOWGRelation::Alliance;
 }
 
 bool AOWGGameMode::CanHarm(const FGuid& Attacker, const FGuid& Victim) const
 {
-	if (AreFriends(Attacker, Victim))
+	if (!Victim.IsValid() || AreFriends(Attacker, Victim))
 	{
 		return false;
 	}
@@ -105,10 +128,16 @@ bool AOWGGameMode::CanHarm(const FGuid& Attacker, const FGuid& Victim) const
 	case EOWGPvpMode::Always:
 		return true;
 	case EOWGPvpMode::War:
-		return GetWorldState()->GetRelation(GetGroupOf(Attacker), GetGroupOf(Victim)) == EOWGRelation::War;
+		return GetWorldState()->IsAtWar(GetPartyOf(Attacker), GetPartyOf(Victim));
 	default:
 		return false;
 	}
+}
+
+bool AOWGGameMode::HasWar(const FGuid& Party) const
+{
+	return GetWorldState()->Relations.ContainsByPredicate(
+		[&](const FOWGRelationEntry& Entry) { return Entry.Involves(Party) && Entry.Relation == EOWGRelation::War; });
 }
 
 // ---------------------------------------------------------------- Handel und Wissen
@@ -170,7 +199,7 @@ void AOWGGameMode::Teach(AOWGPlayerController* Player, AOWGPlayerState* Target)
 
 	const FGuid& TeacherId = Player->ActiveCharacter->Summary.Id;
 	const FGuid& StudentId = Student->ActiveCharacter->Summary.Id;
-	const EOWGRelation Relation = GetWorldState()->GetRelation(GetGroupOf(TeacherId), GetGroupOf(StudentId));
+	const EOWGRelation Relation = GetWorldState()->GetRelation(GetPartyOf(TeacherId), GetPartyOf(StudentId));
 	if (!AreFriends(TeacherId, StudentId) && Relation != EOWGRelation::Trade)
 	{
 		Player->ClientNotify(TEXT("Wissen teilst du nur mit deiner Gruppe, Verbündeten oder Handelspartnern."));
@@ -198,15 +227,57 @@ void AOWGGameMode::Teach(AOWGPlayerController* Player, AOWGPlayerState* Target)
 
 // ---------------------------------------------------------------- Gruppen und Diplomatie
 
-void AOWGGameMode::NotifyGroup(const FGuid& Group, const FString& Message)
+void AOWGGameMode::NotifyParty(const FGuid& Party, const FString& Message, bool bRemember)
 {
+	TSet<FGuid> Online;
 	for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
 	{
-		if (It->ActiveCharacter.IsSet() && It->ActiveCharacter->Group == Group)
+		if (It->ActiveCharacter.IsSet() && GetPartyOf(It->ActiveCharacter->Summary.Id) == Party)
 		{
 			It->ClientNotify(Message);
+			Online.Add(It->ActiveCharacter->Summary.Id);
 		}
 	}
+	if (!bRemember)
+	{
+		return;
+	}
+
+	const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
+	Database.Transaction([&]
+	{
+		if (!GetWorldState()->FindGroup(Party))
+		{
+			return Online.Contains(Party) || Database.AddEvent(Party, Now, Message);
+		}
+		for (const TPair<FGuid, FGuid>& Membership : Memberships)
+		{
+			if (Membership.Value == Party && !Online.Contains(Membership.Key) && !Database.AddEvent(Membership.Key, Now, Message))
+			{
+				return false;
+			}
+		}
+		return true;
+	});
+}
+
+void AOWGGameMode::ShowEvents(AOWGPlayerController* Player)
+{
+	constexpr int32 MaxShown = 30;
+	TArray<TPair<int64, FString>> Events;
+	if (!Database.TakeEvents(Player->ActiveCharacter->Summary.Id, Events) || Events.IsEmpty())
+	{
+		return;
+	}
+	const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
+	TArray<FString> Lines;
+	for (int32 Index = FMath::Max(0, Events.Num() - MaxShown); Index < Events.Num(); ++Index)
+	{
+		const int32 Minutes = int32((Now - Events[Index].Key) / 60);
+		const FString Age = Minutes < 60 ? FString::Printf(TEXT("vor %d min"), Minutes) : FString::Printf(TEXT("vor %d h"), Minutes / 60);
+		Lines.Add(FString::Printf(TEXT("%s: %s"), *Age, *Events[Index].Value));
+	}
+	Player->ClientShowEvents(Lines);
 }
 
 void AOWGGameMode::SetGroup(AOWGPlayerController* Player, const FGuid& Group)
@@ -247,7 +318,25 @@ void AOWGGameMode::CreateGroup(AOWGPlayerController* Player, const FString& Name
 	State->Groups.Add(Group);
 	SetGroup(Player, Group.Id);
 	Player->ClientNotify(FString::Printf(TEXT("Gruppe gegründet: %s"), *CleanName));
-	SaveWith(Player, [&] { return Database.SaveGroup(Group); });
+
+	// Abkommen und Kriege des Gruenders gelten jetzt fuer die Gruppe.
+	const FGuid Founder = Player->ActiveCharacter->Summary.Id;
+	SaveWith(Player, [&]
+	{
+		bool bSaved = Database.SaveGroup(Group);
+		for (FOWGRelationEntry& Entry : State->Relations)
+		{
+			if (bSaved && Entry.Involves(Founder))
+			{
+				bSaved = Database.DeleteRelation(Entry.PartyA, Entry.PartyB);
+				(Entry.PartyA == Founder ? Entry.NameA : Entry.NameB) = Group.Name;
+				(Entry.PartyA == Founder ? Entry.PartyA : Entry.PartyB) = Group.Id;
+				Entry.ProposedBy = FGuid();
+				bSaved = bSaved && Database.SaveRelation(Entry);
+			}
+		}
+		return bSaved;
+	});
 }
 
 void AOWGGameMode::Invite(AOWGPlayerController* Player, AOWGPlayerState* Target)
@@ -276,10 +365,18 @@ void AOWGGameMode::AcceptInvite(AOWGPlayerController* Player)
 	{
 		return;
 	}
+	const FGuid Self = Player->ActiveCharacter->Summary.Id;
+	if (HasWar(Self))
+	{
+		// Sonst koennte man vor einem Krieg einfach in eine Gruppe fluechten.
+		Player->ClientNotify(TEXT("Beende erst deinen Krieg, bevor du einer Gruppe beitrittst."));
+		return;
+	}
 	const FGuid Group = Player->PendingInvite;
 	SetGroup(Player, Group);
-	NotifyGroup(Group, FString::Printf(TEXT("%s gehört jetzt zur Gruppe."), *Player->ActiveCharacter->Summary.Name));
-	SavePlayer(Player);
+	NotifyParty(Group, FString::Printf(TEXT("%s gehört jetzt zur Gruppe."), *Player->ActiveCharacter->Summary.Name));
+	GetWorldState()->Relations.RemoveAll([&](const FOWGRelationEntry& Entry) { return Entry.Involves(Self); });
+	SaveWith(Player, [&] { return Database.DeleteGroup(Self); }); // loescht die Verhaeltnisse dieser Partei
 }
 
 void AOWGGameMode::LeaveGroup(AOWGPlayerController* Player)
@@ -288,10 +385,27 @@ void AOWGGameMode::LeaveGroup(AOWGPlayerController* Player)
 	{
 		return;
 	}
+	AOWGGameState* State = GetWorldState();
 	const FGuid Group = Player->ActiveCharacter->Group;
+	const FGuid Self = Player->ActiveCharacter->Summary.Id;
+	const FString& Name = Player->ActiveCharacter->Summary.Name;
 	SetGroup(Player, FGuid());
 	Player->ClientNotify(TEXT("Du hast die Gruppe verlassen."));
-	NotifyGroup(Group, FString::Printf(TEXT("%s hat die Gruppe verlassen."), *Player->ActiveCharacter->Summary.Name));
+	NotifyParty(Group, FString::Printf(TEXT("%s hat die Gruppe verlassen."), *Name));
+
+	// Kriege nimmt man mit, sonst waere Austreten eine Flucht. Abkommen bleiben bei der Gruppe.
+	TArray<FOWGRelationEntry> OwnWars;
+	for (const FOWGRelationEntry& Entry : State->Relations)
+	{
+		if (Entry.Involves(Group) && Entry.Relation == EOWGRelation::War)
+		{
+			FOWGRelationEntry& Own = OwnWars.Add_GetRef(Entry);
+			(Own.PartyA == Group ? Own.NameA : Own.NameB) = Name;
+			(Own.PartyA == Group ? Own.PartyA : Own.PartyB) = Self;
+			Own.ProposedBy = FGuid();
+		}
+	}
+	State->Relations.Append(OwnWars);
 
 	bool bEmpty = true;
 	for (const TPair<FGuid, FGuid>& Membership : Memberships)
@@ -300,55 +414,99 @@ void AOWGGameMode::LeaveGroup(AOWGPlayerController* Player)
 	}
 	if (bEmpty)
 	{
-		AOWGGameState* State = GetWorldState();
 		State->Groups.RemoveAll([&](const FOWGGroup& Entry) { return Entry.Id == Group; });
-		State->Relations.RemoveAll([&](const FOWGRelationEntry& Entry) { return Entry.GroupA == Group || Entry.GroupB == Group; });
+		State->Relations.RemoveAll([&](const FOWGRelationEntry& Entry) { return Entry.Involves(Group); });
 	}
-	SaveWith(Player, [&] { return !bEmpty || Database.DeleteGroup(Group); });
+	SaveWith(Player, [&]
+	{
+		bool bSaved = !bEmpty || Database.DeleteGroup(Group);
+		for (const FOWGRelationEntry& Entry : OwnWars)
+		{
+			bSaved = bSaved && Database.SaveRelation(Entry);
+		}
+		return bSaved;
+	});
 }
 
-void AOWGGameMode::ProposeRelation(AOWGPlayerController* Player, const FGuid& OtherGroup, EOWGRelation Relation)
+void AOWGGameMode::ProposeRelation(AOWGPlayerController* Player, const FGuid& OtherParty, EOWGRelation Relation)
 {
 	AOWGGameState* State = GetWorldState();
 	if (!GetActingCharacter(Player) || uint8(Relation) > uint8(EOWGRelation::War))
 	{
 		return;
 	}
-	const FGuid OwnGroup = Player->ActiveCharacter->Group;
-	const FOWGGroup* Own = State->FindGroup(OwnGroup);
-	const FOWGGroup* Other = State->FindGroup(OtherGroup);
-	if (!Own || !Other || OwnGroup == OtherGroup || State->GetRelation(OwnGroup, OtherGroup) == Relation)
+	const UOWGServerConfig* ServerConfig = GetDefault<UOWGServerConfig>();
+	if (Relation == EOWGRelation::War && ServerConfig->PvpMode != EOWGPvpMode::War)
+	{
+		Player->ClientNotify(ServerConfig->PvpMode == EOWGPvpMode::Off
+			? TEXT("Dieser Server ist friedlich, hier gibt es keinen Krieg.")
+			: TEXT("Auf diesem Server gilt kein Gesetz, ein Krieg muss nicht erklärt werden."));
+		return;
+	}
+
+	const FGuid OwnParty = GetPartyOf(Player->ActiveCharacter->Summary.Id);
+	const FString OwnName = GetPartyName(OwnParty);
+	const FString OtherName = GetPartyName(OtherParty);
+	// Ein Mitglied einer Gruppe ist keine eigene Partei, sonst liesse sich die Gruppe umgehen.
+	if (OtherName.IsEmpty() || Memberships.Contains(OtherParty) || OwnParty == OtherParty
+		|| State->GetRelation(OwnParty, OtherParty) == Relation)
 	{
 		return;
 	}
 
 	FOWGRelationEntry* Entry = State->Relations.FindByPredicate(
-		[&](const FOWGRelationEntry& Candidate) { return Candidate.Connects(OwnGroup, OtherGroup); });
+		[&](const FOWGRelationEntry& Candidate) { return Candidate.Connects(OwnParty, OtherParty); });
 	if (!Entry)
 	{
 		Entry = &State->Relations.AddDefaulted_GetRef();
-		Entry->GroupA = OwnGroup;
-		Entry->GroupB = OtherGroup;
+		Entry->PartyA = OwnParty;
+		Entry->PartyB = OtherParty;
 	}
+	Entry->NameA = Entry->PartyA == OwnParty ? OwnName : OtherName;
+	Entry->NameB = Entry->PartyA == OwnParty ? OtherName : OwnName;
 
-	const bool bAccepted = Entry->ProposedBy == OtherGroup && Entry->Proposal == Relation;
-	if (Relation == EOWGRelation::War || bAccepted)
+	if (Relation == EOWGRelation::War)
+	{
+		const int32 Delay = ServerConfig->WarDelayMinutes;
+		Entry->Relation = Relation;
+		Entry->ProposedBy = FGuid();
+		Entry->WarStartsAt = FDateTime::UtcNow().ToUnixTimestamp() + int64(Delay) * 60;
+		const FString When = Delay > 0 ? FString::Printf(TEXT("Angriffe sind in %d Minuten möglich."), Delay) : FString(TEXT("Angriffe sind ab sofort möglich."));
+		NotifyParty(OwnParty, FString::Printf(TEXT("Krieg gegen %s erklärt. %s"), *OtherName, *When), /*bRemember*/ true);
+		NotifyParty(OtherParty, FString::Printf(TEXT("%s erklärt euch den Krieg! %s"), *OwnName, *When), /*bRemember*/ true);
+	}
+	else if (Entry->ProposedBy == OtherParty && Entry->Proposal == Relation)
 	{
 		Entry->Relation = Relation;
 		Entry->ProposedBy = FGuid();
-		const FString Message = FString::Printf(TEXT("%s und %s: ab jetzt %s"), *Own->Name, *Other->Name, GetRelationName(Relation));
-		NotifyGroup(OwnGroup, Message);
-		NotifyGroup(OtherGroup, Message);
+		const FString Message = FString::Printf(TEXT("%s und %s: ab jetzt %s"), *OwnName, *OtherName, GetRelationName(Relation));
+		NotifyParty(OwnParty, Message, /*bRemember*/ true);
+		NotifyParty(OtherParty, Message, /*bRemember*/ true);
 	}
 	else
 	{
-		Entry->ProposedBy = OwnGroup;
+		Entry->ProposedBy = OwnParty;
 		Entry->Proposal = Relation;
-		NotifyGroup(OwnGroup, FString::Printf(TEXT("%s vorgeschlagen an %s"), GetRelationName(Relation), *Other->Name));
-		NotifyGroup(OtherGroup, FString::Printf(TEXT("%s schlägt vor: %s"), *Own->Name, GetRelationName(Relation)));
+		NotifyParty(OwnParty, FString::Printf(TEXT("%s vorgeschlagen an %s"), GetRelationName(Relation), *OtherName));
+		NotifyParty(OtherParty, FString::Printf(TEXT("%s schlägt vor: %s"), *OwnName, GetRelationName(Relation)), /*bRemember*/ true);
 	}
 	if (!Database.SaveRelation(*Entry))
 	{
-		UE_LOG(LogOWG, Error, TEXT("Verhältnis zwischen %s und %s konnte nicht gespeichert werden"), *Own->Name, *Other->Name);
+		UE_LOG(LogOWG, Error, TEXT("Verhältnis zwischen %s und %s konnte nicht gespeichert werden"), *OwnName, *OtherName);
 	}
+}
+
+void AOWGGameMode::TickWars()
+{
+	const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
+	for (const FOWGRelationEntry& Entry : GetWorldState()->Relations)
+	{
+		if (Entry.Relation == EOWGRelation::War && Entry.WarStartsAt > LastWarCheck && Entry.WarStartsAt <= Now)
+		{
+			const FString Message = FString::Printf(TEXT("Der Krieg zwischen %s und %s hat begonnen."), *Entry.NameA, *Entry.NameB);
+			NotifyParty(Entry.PartyA, Message);
+			NotifyParty(Entry.PartyB, Message);
+		}
+	}
+	LastWarCheck = Now;
 }

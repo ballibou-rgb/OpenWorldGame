@@ -290,7 +290,11 @@ enum class EOWGBuildFunction : uint8
 	Field,
 	Storage,
 	CoolStorage, // Essen haelt dreimal so lange
-	Boat
+	Boat,
+	Door,
+	Trap,
+	Siege,   // schiesst oder rammt feindliche Bauteile
+	Ballista // schiesst auf Feinde und Raubtiere
 };
 
 USTRUCT()
@@ -336,6 +340,42 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 	/** Nur Boote: Tempo auf dem Wasser */
 	UPROPERTY()
 	float Speed = 0.f;
+
+	/** Anteil des Waffenschadens, der durchkommt: Holz 0.04, Stein 0.01. Belagerungsgeraet wirkt immer voll. */
+	UPROPERTY()
+	float Toughness = 0.5f;
+
+	/** Fallen und Geschuetze: Schaden je Ausloesung oder Schuss */
+	UPROPERTY()
+	int32 Damage = 0;
+
+	/** Geschuetze: Reichweite in Metern */
+	UPROPERTY()
+	float Range = 0.f;
+
+	/** Geschuetze und wiederverwendbare Fallen */
+	UPROPERTY()
+	float CooldownSeconds = 0.f;
+
+	/** Geschuetze: ein Stueck je Schuss, None = keine Munition */
+	UPROPERTY()
+	FName Ammo;
+
+	/** Fallen: So lange haengt das Opfer fest. */
+	UPROPERTY()
+	float HoldSeconds = 0.f;
+
+	/** Fallen: warnt den Besitzer und seine Gruppe */
+	UPROPERTY()
+	bool bAlarm = false;
+
+	/** Fallen: muss nicht neu gespannt werden, ist dafuer sichtbar und steht im Weg */
+	UPROPERTY()
+	bool bReusable = false;
+
+	/** Fallen: Material zum Spannen */
+	UPROPERTY()
+	TMap<FName, int32> RearmCost;
 };
 
 UENUM()

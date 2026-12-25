@@ -27,6 +27,7 @@ private:
 	void AddQuests(const TSharedRef<SVerticalBox>& Box);
 	void AddPlayers(const TSharedRef<SVerticalBox>& Box);
 	void AddGroups(const TSharedRef<SVerticalBox>& Box);
+	void AddDiplomacy(const TSharedRef<SVerticalBox>& Box);
 
 	FReply Close();
 	FReply Craft(FName Recipe);
@@ -37,7 +38,7 @@ private:
 	FReply CreateGroup();
 	FReply AcceptInvite();
 	FReply LeaveGroup();
-	FReply Propose(FGuid Group, EOWGRelation Relation);
+	FReply Propose(FGuid Party, EOWGRelation Relation);
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	FSimpleDelegate OnClose;

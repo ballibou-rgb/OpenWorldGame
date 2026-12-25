@@ -43,6 +43,9 @@ public:
 	TOptional<FOWGTamedAnimalRecord> RiddenAnimal;
 	TOptional<FOWGBuildingRecord> SailedBoat;
 
+	/** Nur Server: So lange haengt die Figur in einer Falle fest. */
+	double HeldUntil = 0.0;
+
 	/** Nur Server: begrenzt, wie schnell ein Spieler zuschlagen kann */
 	double LastInteractTime = -1.0;
 
@@ -59,6 +62,8 @@ private:
 	void UseSelectedItem();
 	void Demolish();
 	void Dismount();
+	void StartSneaking();
+	void StopSneaking();
 	void RotatePreview();
 	void CancelPreview();
 	void UpdatePreview();
@@ -136,6 +141,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> DismountAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> SneakAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> RotateAction;

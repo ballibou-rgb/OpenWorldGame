@@ -15,7 +15,7 @@ UENUM()
 enum class EOWGPvpMode : uint8
 {
 	Off,   // Spieler koennen sich nie verletzen
-	War,   // nur Gruppen, die miteinander im Krieg sind
+	War,   // nur wer miteinander im Krieg ist, nach Ablauf der Vorlaufzeit
 	Always // jeder gegen jeden, ausser Verbuendeten und der eigenen Gruppe
 };
 
@@ -42,6 +42,10 @@ public:
 
 	UPROPERTY(Config)
 	EOWGPvpMode PvpMode = EOWGPvpMode::War;
+
+	/** Minuten zwischen Kriegserklaerung und erstem Angriff, 0 = sofort */
+	UPROPERTY(Config)
+	int32 WarDelayMinutes = 30;
 
 	/** Echte Minuten fuer einen Spieltag */
 	UPROPERTY(Config)

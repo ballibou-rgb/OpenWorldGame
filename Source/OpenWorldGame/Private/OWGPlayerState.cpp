@@ -6,5 +6,6 @@ void AOWGPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AOWGPlayerState, CharacterName);
+	DOREPLIFETIME(AOWGPlayerState, CharacterId);
 	DOREPLIFETIME(AOWGPlayerState, GroupId);
 }

@@ -84,22 +84,36 @@ struct OWGCORE_API FOWGGroup
 	FString Name;
 };
 
-/** Verhaeltnis zweier Gruppen. Ohne Eintrag gilt Neutral. */
+/**
+ * Verhaeltnis zweier Parteien. Ohne Eintrag gilt Neutral.
+ * Partei ist die Gruppe eines Spielers oder, wer allein spielt, sein eigener Charakter.
+ */
 USTRUCT()
 struct OWGCORE_API FOWGRelationEntry
 {
 	GENERATED_BODY()
 
 	UPROPERTY()
-	FGuid GroupA;
+	FGuid PartyA;
 
 	UPROPERTY()
-	FGuid GroupB;
+	FGuid PartyB;
+
+	/** Namen zur Anzeige, auch wenn die Partei gerade offline ist */
+	UPROPERTY()
+	FString NameA;
+
+	UPROPERTY()
+	FString NameB;
 
 	UPROPERTY()
 	EOWGRelation Relation = EOWGRelation::Neutral;
 
-	/** Gruppe, die Proposal vorgeschlagen hat und auf Zustimmung wartet. Ungueltig = kein Vorschlag. */
+	/** Nur bei War: Unix-Zeit, ab der gekaempft werden darf */
+	UPROPERTY()
+	int64 WarStartsAt = 0;
+
+	/** Partei, die Proposal vorgeschlagen hat und auf Zustimmung wartet. Ungueltig = kein Vorschlag. */
 	UPROPERTY()
 	FGuid ProposedBy;
 
@@ -108,8 +122,12 @@ struct OWGCORE_API FOWGRelationEntry
 
 	bool Connects(const FGuid& First, const FGuid& Second) const
 	{
-		return (GroupA == First && GroupB == Second) || (GroupA == Second && GroupB == First);
+		return (PartyA == First && PartyB == Second) || (PartyA == Second && PartyB == First);
 	}
+
+	bool Involves(const FGuid& Party) const { return PartyA == Party || PartyB == Party; }
+	const FString& GetOtherName(const FGuid& Party) const { return PartyA == Party ? NameB : NameA; }
+	bool IsWarActive(int64 UnixNow) const { return Relation == EOWGRelation::War && UnixNow >= WarStartsAt; }
 };
 
 USTRUCT()
@@ -137,7 +155,7 @@ struct OWGCORE_API FOWGBuildingRecord
 	UPROPERTY()
 	FName Type;
 
-	/** Charakter, der es gebaut hat */
+	/** Charakter, der es gebaut hat. Ungueltig = gehoert niemandem, etwa Beute. */
 	UPROPERTY()
 	FGuid Owner;
 
@@ -165,6 +183,14 @@ struct OWGCORE_API FOWGBuildingRecord
 
 	UPROPERTY()
 	bool bWatered = false;
+
+	/** Nur Tueren */
+	UPROPERTY()
+	bool bOpen = false;
+
+	/** Nur Fallen: gespannt */
+	UPROPERTY()
+	bool bArmed = true;
 
 	/** Nur Lager */
 	UPROPERTY()

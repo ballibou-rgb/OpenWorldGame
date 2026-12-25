@@ -1,5 +1,6 @@
 #include "OWGGameState.h"
 
+#include "Misc/DateTime.h"
 #include "Net/UnrealNetwork.h"
 
 void AOWGGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -52,4 +53,10 @@ EOWGRelation AOWGGameState::GetRelation(const FGuid& First, const FGuid& Second)
 {
 	const FOWGRelationEntry* Entry = FindRelation(First, Second);
 	return Entry ? Entry->Relation : EOWGRelation::Neutral;
+}
+
+bool AOWGGameState::IsAtWar(const FGuid& First, const FGuid& Second) const
+{
+	const FOWGRelationEntry* Entry = FindRelation(First, Second);
+	return Entry && Entry->IsWarActive(FDateTime::UtcNow().ToUnixTimestamp());
 }

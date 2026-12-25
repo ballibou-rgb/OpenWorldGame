@@ -17,7 +17,13 @@ public:
 	UPROPERTY(Replicated)
 	FString CharacterName;
 
+	UPROPERTY(Replicated)
+	FGuid CharacterId;
+
 	/** Ungueltig ohne Gruppe */
 	UPROPERTY(Replicated)
 	FGuid GroupId;
+
+	/** Wer in Diplomatie und Krieg zaehlt: die Gruppe oder, ohne Gruppe, der Charakter selbst */
+	const FGuid& GetPartyId() const { return GroupId.IsValid() ? GroupId : CharacterId; }
 };

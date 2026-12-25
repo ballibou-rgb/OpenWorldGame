@@ -16,7 +16,8 @@ enum class EOWGQuestType : uint8;
 
 /**
  * Existiert nur auf dem Server und trifft dort alle Entscheidungen.
- * OWGGameMode.cpp: Start, Anmeldung, Speichern. OWGGameMode_World.cpp: Umwelt, Abbau, Bauen, Tiere, Kampf.
+ * OWGGameMode.cpp: Start, Anmeldung, Speichern. OWGGameMode_World.cpp: Umwelt, Abbau, Bauen, Tiere.
+ * OWGGameMode_Combat.cpp: Angriff auf Bauteile, Tueren, Fallen, Belagerung, Beute.
  * OWGGameMode_Society.cpp: Aufgaben, Wissen, Handel, Gruppen, Diplomatie.
  */
 UCLASS()
@@ -53,9 +54,10 @@ public:
 	void Invite(AOWGPlayerController* Player, AOWGPlayerState* Target);
 	void AcceptInvite(AOWGPlayerController* Player);
 	void LeaveGroup(AOWGPlayerController* Player);
-	void ProposeRelation(AOWGPlayerController* Player, const FGuid& OtherGroup, EOWGRelation Relation);
+	void ProposeRelation(AOWGPlayerController* Player, const FGuid& OtherParty, EOWGRelation Relation);
 
-	void DamagePlayer(AOWGCharacter* Character, float Damage);
+	/** bByPlayer: Im Kampf mit Spielern oder durch deren Fallen verliert das Opfer beim Tod seine Waren. */
+	void DamagePlayer(AOWGCharacter* Character, float Damage, bool bByPlayer = false);
 	void SavePlayer(AOWGPlayerController* Player);
 
 private:
@@ -93,14 +95,36 @@ private:
 	float GetFeltTemperature(const AOWGCharacter* Character) const;
 	bool IsUnderRoof(const AOWGCharacter* Character) const;
 	bool IsBuildingNear(const FVector& Location, double Distance, TFunctionRef<bool(const AOWGBuilding&)> Filter) const;
-	void KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character);
+	void KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character, bool bByPlayer);
 
 	AActor* FindTarget(const AOWGCharacter* Character) const;
 	void HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGResourceNode* Node);
 	void InteractWithBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building, FName Item);
 	void InteractWithField(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Field, FName Item);
 	void InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal, FName Item);
-	void AttackBuilding(AOWGPlayerController* Player, AOWGBuilding* Building, int32 Damage);
+	/** Hunter ist nullptr, wenn eine Falle das Tier erlegt hat. Dann bleibt die Beute liegen. */
+	void KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal);
+
+	// --- Angriff und Schutz
+	/** Aendert ein Bauteil und speichert es. */
+	void UpdateBuilding(AOWGBuilding* Building, const FOWGBuildingRecord& Record);
+	void AttackBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building);
+	void HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Building, int32 Damage);
+	void SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents);
+	/** Niemandes Eigentum oder das eines Freundes */
+	bool CanAccess(const FGuid& CharacterId, const AOWGBuilding* Building) const;
+	void ToggleDoor(AOWGPlayerController* Player, AOWGBuilding* Door);
+	void InteractWithTrap(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Trap);
+	bool CanSeeTrap(const AOWGBuilding& Trap, const AActor* Viewer) const;
+	void TickTraps();
+	void TriggerTrap(AOWGBuilding* Trap, AActor* Victim);
+	void FireSiege(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Engine);
+	AActor* FindSiegeTarget(const AOWGCharacter* Character, const AOWGBuilding* Engine) const;
+	/** Meldet Kriege, deren Vorlaufzeit gerade abgelaufen ist, und raeumt alte Beute weg. */
+	void TickWars();
+	void TickLoot();
+	/** Zahme Hunde schlagen an, wenn sich ein Feind naehert. */
+	void TickWatchdogs();
 	void MountAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal);
 	void MountBoat(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Boat);
 	AOWGAnimal* SpawnTamedAnimal(const FOWGTamedAnimalRecord& Record);
@@ -110,14 +134,20 @@ private:
 	int32 ScaleYield(float Count) const;
 
 	// --- Gesellschaft
-	FGuid GetGroupOf(const FGuid& CharacterId) const;
-	/** Derselbe Charakter, dieselbe Gruppe oder verbuendet */
+	/** Gruppe des Charakters oder, ohne Gruppe, er selbst */
+	FGuid GetPartyOf(const FGuid& CharacterId) const;
+	FString GetPartyName(const FGuid& Party) const;
+	/** Dieselbe Partei oder verbuendet */
 	bool AreFriends(const FGuid& First, const FGuid& Second) const;
 	/** Nach den PvP-Regeln des Servers */
 	bool CanHarm(const FGuid& Attacker, const FGuid& Victim) const;
 	void AddProgress(AOWGPlayerController* Player, EOWGQuestType Type, FName Target, int32 Count);
 	void SetGroup(AOWGPlayerController* Player, const FGuid& Group);
-	void NotifyGroup(const FGuid& Group, const FString& Message);
+	/** bRemember: Wer offline ist, liest es beim naechsten Einloggen. */
+	void NotifyParty(const FGuid& Party, const FString& Message, bool bRemember = false);
+	void ShowEvents(AOWGPlayerController* Player);
+	/** Ob die Partei in einen Krieg verwickelt ist, auch in einen erst erklaerten */
+	bool HasWar(const FGuid& Party) const;
 	/** Spieler hinter Target, wenn er im Spiel und nah genug ist */
 	AOWGPlayerController* FindNearbyPlayer(const AOWGCharacter* Character, const AOWGPlayerState* Target) const;
 
@@ -129,6 +159,11 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<AOWGBuilding>> Buildings;
+
+	/** Naechster erlaubter Schuss je Geschuetz, naechste Ausloesung je Dauerfalle, naechstes Bellen je Hund */
+	TMap<FGuid, double> ReadyAt;
+	int64 LastWarCheck = 0;
+	FTimerHandle TrapTimer;
 
 	/** Charakter -> Gruppe, auch fuer Spieler, die offline sind */
 	TMap<FGuid, FGuid> Memberships;

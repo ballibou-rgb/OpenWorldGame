@@ -114,6 +114,11 @@ void AOWGPlayerController::ServerMoveStorage_Implementation(FName Item, bool bSt
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->MoveStorage(this, Item, bStore);
 }
 
+void AOWGPlayerController::ClientShowEvents_Implementation(const TArray<FString>& Lines)
+{
+	OnShowEvents.Broadcast(Lines);
+}
+
 void AOWGPlayerController::ClientShowStorage_Implementation(
 	const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own)
 {
@@ -155,9 +160,9 @@ void AOWGPlayerController::ServerLeaveGroup_Implementation()
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->LeaveGroup(this);
 }
 
-void AOWGPlayerController::ServerProposeRelation_Implementation(FGuid OtherGroup, EOWGRelation Relation)
+void AOWGPlayerController::ServerProposeRelation_Implementation(FGuid OtherParty, EOWGRelation Relation)
 {
-	GetWorld()->GetAuthGameMode<AOWGGameMode>()->ProposeRelation(this, OtherGroup, Relation);
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->ProposeRelation(this, OtherParty, Relation);
 }
 
 void AOWGPlayerController::AcknowledgePossession(APawn* P)

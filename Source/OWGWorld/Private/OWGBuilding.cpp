@@ -10,6 +10,8 @@
 #include "OWGDataSubsystem.h"
 #include "UObject/ConstructorHelpers.h"
 
+TFunction<bool(const AOWGBuilding&, const AActor*)> AOWGBuilding::CanSeeTrap;
+
 AOWGBuilding::AOWGBuilding()
 {
 	bReplicates = true;
@@ -43,6 +45,23 @@ void AOWGBuilding::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AOWGBuilding, Crop);
 	DOREPLIFETIME(AOWGBuilding, bLit);
 	DOREPLIFETIME(AOWGBuilding, bRipe);
+	DOREPLIFETIME(AOWGBuilding, bOpen);
+	DOREPLIFETIME(AOWGBuilding, bArmed);
+}
+
+bool AOWGBuilding::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const
+{
+	const FOWGBuildableRow* Row = GetRow();
+	const bool bHidden = Row && Row->Function == EOWGBuildFunction::Trap && !Row->bReusable;
+	return Super::IsNetRelevantFor(RealViewer, ViewTarget, SrcLocation)
+		&& (!bHidden || !CanSeeTrap || CanSeeTrap(*this, RealViewer));
+}
+
+bool AOWGBuilding::IsInFootprint(const FVector& Point, double Margin) const
+{
+	const FOWGBuildableRow* Row = GetRow();
+	const FVector Local = GetActorTransform().InverseTransformPosition(Point);
+	return FMath::Abs(Local.X) < Row->SizeX * 50.0 + Margin && FMath::Abs(Local.Y) < Row->SizeY * 50.0 + Margin;
 }
 
 const FOWGBuildableRow* AOWGBuilding::GetRow() const
@@ -55,6 +74,11 @@ void AOWGBuilding::InitBuilding(const FOWGBuildingRecord& InRecord)
 {
 	Type = InRecord.Type;
 	OnRep_Type();
+	if (GetRow()->Function == EOWGBuildFunction::Trap)
+	{
+		// Sichtbarkeit haengt vom Zuschauer ab, deshalb darf eine Falle nie ruhen.
+		NetDormancy = DORM_Awake;
+	}
 	SetRecord(InRecord);
 }
 
@@ -69,11 +93,13 @@ void AOWGBuilding::UpdateTimedState()
 	const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
 	const bool bNewLit = Record.FuelUntil > Now;
 	const bool bNewRipe = !Record.Crop.IsNone() && Record.RipeAt <= Now;
-	if (bNewLit != bLit || bNewRipe != bRipe || Record.Crop != Crop)
+	if (bNewLit != bLit || bNewRipe != bRipe || Record.Crop != Crop || Record.bOpen != bOpen || Record.bArmed != bArmed)
 	{
 		bLit = bNewLit;
 		bRipe = bNewRipe;
 		Crop = Record.Crop;
+		bOpen = Record.bOpen;
+		bArmed = Record.bArmed;
 		OnRep_State();
 		FlushNetDormancy();
 	}
@@ -91,6 +117,11 @@ void AOWGBuilding::OnRep_Type()
 	Mesh->SetRelativeScale3D(FVector(Row->SizeX, Row->SizeY, Row->SizeZ));
 	Mesh->SetRelativeLocation(FVector(0.f, 0.f, Row->SizeZ * 50.f));
 	Light->SetRelativeLocation(FVector(0.f, 0.f, Row->SizeZ * 100.f + 40.f));
+	if (Row->Function == EOWGBuildFunction::Trap && !Row->bReusable)
+	{
+		// Man laeuft hinein statt dagegen, der Server findet sie trotzdem.
+		Mesh->SetCollisionProfileName(TEXT("OverlapAll"));
+	}
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
@@ -103,6 +134,16 @@ void AOWGBuilding::OnRep_Type()
 
 void AOWGBuilding::OnRep_State()
 {
+	if (const FOWGBuildableRow* Row = GetRow())
+	{
+		// Tueren schwingen um ihre linke Kante, ausgeloeste Fallen liegen flach am Boden.
+		const double Hinge = Row->SizeX * 50.0;
+		const bool bFlat = Row->Function == EOWGBuildFunction::Trap && !bArmed;
+		Mesh->SetRelativeRotation(FRotator(0.0, bOpen ? 90.0 : 0.0, 0.0));
+		Mesh->SetRelativeLocation(FVector(bOpen ? -Hinge : 0.0, bOpen ? Hinge : 0.0, Row->SizeZ * (bFlat ? 15.0 : 50.0)));
+		Mesh->SetRelativeScale3D(FVector(Row->SizeX, Row->SizeY, Row->SizeZ * (bFlat ? 0.3 : 1.0)));
+	}
+
 	Light->SetVisibility(bLit);
 
 	CropMesh->SetVisibility(!Crop.IsNone());

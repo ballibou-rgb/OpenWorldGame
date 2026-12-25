@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 1;
+	constexpr int32 SchemaVersion = 2;
 
 	FGuid ReadGuid(const FSQLitePreparedStatement& Statement, int32 Column)
 	{
@@ -149,9 +149,30 @@ bool FOWGWorldDatabase::Open(const FString& Path)
 		UE_LOG(LogOWG, Error, TEXT("Datenbank %s stammt von einem neueren Server (Schema %d)"), *Path, Version);
 		return false;
 	}
-	return Version == SchemaVersion || CreateSchema();
+	return Version == SchemaVersion || UpgradeSchema(Version);
 }
 
+bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
+{
+	return Transaction([&]
+	{
+		if (FromVersion < 1 && !CreateSchema())
+		{
+			return false;
+		}
+		// Version 2: Tueren, Fallen, Kriegsbeginn, Nachrichten
+		return Run(TEXT("ALTER TABLE building ADD COLUMN open INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE building ADD COLUMN armed INTEGER NOT NULL DEFAULT 1"))
+			&& Run(TEXT("ALTER TABLE relation ADD COLUMN war_starts_at INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE relation ADD COLUMN name_a TEXT NOT NULL DEFAULT ''"))
+			&& Run(TEXT("ALTER TABLE relation ADD COLUMN name_b TEXT NOT NULL DEFAULT ''"))
+			&& Run(TEXT("CREATE TABLE event_log (character_id TEXT NOT NULL, happened_at INTEGER NOT NULL, message TEXT NOT NULL)"))
+			&& Run(TEXT("CREATE INDEX event_log_character ON event_log (character_id)"))
+			&& Run(TEXT("PRAGMA user_version = 2"));
+	});
+}
+
+// Aufbau von Version 1. Nie aendern, sondern in UpgradeSchema ergaenzen.
 bool FOWGWorldDatabase::CreateSchema()
 {
 	return Transaction([this]
@@ -167,8 +188,7 @@ bool FOWGWorldDatabase::CreateSchema()
 			&& Run(TEXT("CREATE TABLE tamed_animal (id TEXT PRIMARY KEY, type TEXT NOT NULL, owner TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, product_ready_at INTEGER NOT NULL)"))
 			&& Run(TEXT("CREATE TABLE player_group (id TEXT PRIMARY KEY, name TEXT NOT NULL)"))
 			&& Run(TEXT("CREATE TABLE relation (group_a TEXT NOT NULL, group_b TEXT NOT NULL, relation INTEGER NOT NULL, proposed_by TEXT NOT NULL, proposal INTEGER NOT NULL, PRIMARY KEY (group_a, group_b))"))
-			&& Run(TEXT("CREATE TABLE world_time (id INTEGER PRIMARY KEY CHECK (id = 1), seconds REAL NOT NULL)"))
-			&& Run(TEXT("PRAGMA user_version = 1"));
+			&& Run(TEXT("CREATE TABLE world_time (id INTEGER PRIMARY KEY CHECK (id = 1), seconds REAL NOT NULL)"));
 	});
 }
 
@@ -334,10 +354,11 @@ bool FOWGWorldDatabase::SaveBuilding(const FOWGBuildingRecord& Record)
 {
 	return Transaction([&]
 	{
-		if (!Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
+		if (!Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"),
 				Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
 				double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), double(Record.Yaw),
-				Record.Health, Record.FuelUntil, Record.Crop.ToString(), Record.RipeAt, int32(Record.bFertilized), int32(Record.bWatered))
+				Record.Health, Record.FuelUntil, Record.Crop.ToString(), Record.RipeAt, int32(Record.bFertilized), int32(Record.bWatered),
+				int32(Record.bOpen), int32(Record.bArmed))
 			|| !Run(TEXT("DELETE FROM building_item WHERE building_id = ?1"), Record.Id.ToString()))
 		{
 			return false;
@@ -372,7 +393,7 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 	}
 
 	FSQLitePreparedStatement Statement = Prepare(
-		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered FROM building"));
+		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed FROM building"));
 	return ReadRows(Statement, [&]
 	{
 		FOWGBuildingRecord& Record = Out.AddDefaulted_GetRef();
@@ -387,6 +408,8 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 		Record.RipeAt = ReadInt64(Statement, 10);
 		Record.bFertilized = ReadInt(Statement, 11) != 0;
 		Record.bWatered = ReadInt(Statement, 12) != 0;
+		Record.bOpen = ReadInt(Statement, 13) != 0;
+		Record.bArmed = ReadInt(Statement, 14) != 0;
 		if (TArray<FOWGItemStack>* Stacks = Contents.Find(Record.Id))
 		{
 			Record.Contents = MoveTemp(*Stacks);
@@ -480,22 +503,50 @@ bool FOWGWorldDatabase::LoadMemberships(TMap<FGuid, FGuid>& Out)
 	});
 }
 
+bool FOWGWorldDatabase::DeleteRelation(const FGuid& PartyA, const FGuid& PartyB)
+{
+	return Run(TEXT("DELETE FROM relation WHERE group_a = ?1 AND group_b = ?2"), PartyA.ToString(), PartyB.ToString());
+}
+
+bool FOWGWorldDatabase::AddEvent(const FGuid& CharacterId, int64 HappenedAt, const FString& Message)
+{
+	return Run(TEXT("INSERT INTO event_log (character_id, happened_at, message) VALUES (?1, ?2, ?3)"),
+		CharacterId.ToString(), HappenedAt, Message);
+}
+
+bool FOWGWorldDatabase::TakeEvents(const FGuid& CharacterId, TArray<TPair<int64, FString>>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(
+		TEXT("SELECT happened_at, message FROM event_log WHERE character_id = ?1 ORDER BY happened_at, rowid"), CharacterId.ToString());
+	return ReadRows(Statement, [&]
+	{
+		TPair<int64, FString>& Event = Out.AddDefaulted_GetRef();
+		Event.Key = ReadInt64(Statement, 0);
+		Statement.GetColumnValueByIndex(1, Event.Value);
+	})
+		&& Run(TEXT("DELETE FROM event_log WHERE character_id = ?1"), CharacterId.ToString());
+}
+
 bool FOWGWorldDatabase::SaveRelation(const FOWGRelationEntry& Entry)
 {
-	return Run(TEXT("INSERT OR REPLACE INTO relation (group_a, group_b, relation, proposed_by, proposal) VALUES (?1, ?2, ?3, ?4, ?5)"),
-		Entry.GroupA.ToString(), Entry.GroupB.ToString(), int32(Entry.Relation), Entry.ProposedBy.ToString(), int32(Entry.Proposal));
+	return Run(TEXT("INSERT OR REPLACE INTO relation (group_a, group_b, relation, proposed_by, proposal, war_starts_at, name_a, name_b) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"),
+		Entry.PartyA.ToString(), Entry.PartyB.ToString(), int32(Entry.Relation), Entry.ProposedBy.ToString(), int32(Entry.Proposal),
+		Entry.WarStartsAt, Entry.NameA, Entry.NameB);
 }
 
 bool FOWGWorldDatabase::LoadRelations(TArray<FOWGRelationEntry>& Out)
 {
-	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT group_a, group_b, relation, proposed_by, proposal FROM relation"));
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT group_a, group_b, relation, proposed_by, proposal, war_starts_at, name_a, name_b FROM relation"));
 	return ReadRows(Statement, [&]
 	{
 		FOWGRelationEntry& Entry = Out.AddDefaulted_GetRef();
-		Entry.GroupA = ReadGuid(Statement, 0);
-		Entry.GroupB = ReadGuid(Statement, 1);
+		Entry.PartyA = ReadGuid(Statement, 0);
+		Entry.PartyB = ReadGuid(Statement, 1);
 		Entry.Relation = EOWGRelation(ReadInt(Statement, 2));
 		Entry.ProposedBy = ReadGuid(Statement, 3);
 		Entry.Proposal = EOWGRelation(ReadInt(Statement, 4));
+		Entry.WarStartsAt = ReadInt64(Statement, 5);
+		Statement.GetColumnValueByIndex(6, Entry.NameA);
+		Statement.GetColumnValueByIndex(7, Entry.NameB);
 	});
 }

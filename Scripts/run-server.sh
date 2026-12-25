@@ -17,6 +17,7 @@ ARGS=(-log -port="$PORT" -LOG="Server-$PORT.log"
 [ -z "${MAX_PLAYERS:-}" ] || ARGS+=(-OWGMaxPlayers="$MAX_PLAYERS")
 [ -z "${RESOURCE_MULTIPLIER:-}" ] || ARGS+=(-OWGResourceMultiplier="$RESOURCE_MULTIPLIER")
 [ -z "${PVP:-}" ]             || ARGS+=(-OWGPvp="$PVP")
+[ -z "${WAR_DELAY_MINUTES:-}" ] || ARGS+=(-OWGWarDelayMinutes="$WAR_DELAY_MINUTES")
 [ -z "${DAY_MINUTES:-}" ]     || ARGS+=(-OWGDayMinutes="$DAY_MINUTES")
 [ -z "${DAYS_PER_SEASON:-}" ] || ARGS+=(-OWGDaysPerSeason="$DAYS_PER_SEASON")
 # Direkt starten, damit ein Stopp-Signal von systemd, OpenRC oder Strg+C beim Server selbst ankommt und er noch speichert.

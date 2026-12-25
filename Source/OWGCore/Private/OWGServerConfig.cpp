@@ -40,6 +40,8 @@ bool UOWGServerConfig::ApplyCommandLine(FString& OutError)
 	FParse::Value(CommandLine, TEXT("OWGDayMinutes="), DayMinutes);
 	FParse::Value(CommandLine, TEXT("OWGDaysPerSeason="), DaysPerSeason);
 
+	FParse::Value(CommandLine, TEXT("OWGWarDelayMinutes="), WarDelayMinutes);
+
 	FString PvpText;
 	if (FParse::Value(CommandLine, TEXT("OWGPvp="), PvpText))
 	{
@@ -65,6 +67,11 @@ bool UOWGServerConfig::ApplyCommandLine(FString& OutError)
 	if (MaxPlayers < 1)
 	{
 		OutError = FString::Printf(TEXT("MaxPlayers muss mindestens 1 sein, ist aber %d"), MaxPlayers);
+		return false;
+	}
+	if (WarDelayMinutes < 0)
+	{
+		OutError = TEXT("WarDelayMinutes darf nicht negativ sein");
 		return false;
 	}
 	if (ResourceMultiplier <= 0.f || AutosaveSeconds <= 0.f || DayMinutes <= 0.f || DaysPerSeason < 1)

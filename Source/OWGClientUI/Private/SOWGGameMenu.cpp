@@ -2,6 +2,7 @@
 
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "Misc/DateTime.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
@@ -71,6 +72,7 @@ void SOWGGameMenu::Construct(const FArguments& InArgs)
 		AddQuests(Society);
 		AddPlayers(Society);
 		AddGroups(Society);
+		AddDiplomacy(Society);
 	}
 
 	ChildSlot
@@ -190,15 +192,52 @@ void SOWGGameMenu::AddGroups(const TSharedRef<SVerticalBox>& Box)
 	}
 
 	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGGameMenu::LeaveGroup)[MakeText(TEXT("Gruppe verlassen"), 11)], 2.f);
-	for (const FOWGGroup& Other : State->Groups)
+}
+
+void SOWGGameMenu::AddDiplomacy(const TSharedRef<SVerticalBox>& Box)
+{
+	const AOWGGameState* State = Player->GetWorld()->GetGameState<AOWGGameState>();
+	const AOWGPlayerState* Self = Player->GetPlayerState<AOWGPlayerState>();
+	if (!State || !Self)
 	{
-		if (Other.Id == Own->Id)
+		return;
+	}
+
+	// Alle Gruppen, alle Einzelspieler, die gerade da sind, und alle, zu denen es schon ein Verhaeltnis gibt
+	const FGuid Own = Self->GetPartyId();
+	TMap<FGuid, FString> Parties;
+	for (const FOWGGroup& Group : State->Groups)
+	{
+		Parties.Add(Group.Id, Group.Name);
+	}
+	for (APlayerState* Entry : State->PlayerArray)
+	{
+		const AOWGPlayerState* Other = Cast<AOWGPlayerState>(Entry);
+		if (Other && Other->CharacterId.IsValid() && !Other->GroupId.IsValid())
 		{
-			continue;
+			Parties.Add(Other->CharacterId, Other->CharacterName);
 		}
-		const FOWGRelationEntry* Entry = State->FindRelation(Own->Id, Other.Id);
-		FString Label = FString::Printf(TEXT("%s: %s"), *Other.Name, GetRelationName(Entry ? Entry->Relation : EOWGRelation::Neutral));
-		if (Entry && Entry->ProposedBy == Other.Id)
+	}
+	for (const FOWGRelationEntry& Entry : State->Relations)
+	{
+		if (Entry.Involves(Own))
+		{
+			Parties.Add(Entry.PartyA == Own ? Entry.PartyB : Entry.PartyA, Entry.GetOtherName(Own));
+		}
+	}
+	Parties.Remove(Own);
+
+	AddRow(Box, MakeText(TEXT("Diplomatie"), 18));
+	const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
+	for (const TPair<FGuid, FString>& Party : Parties)
+	{
+		const FOWGRelationEntry* Entry = State->FindRelation(Own, Party.Key);
+		FString Label = FString::Printf(TEXT("%s: %s"), *Party.Value, GetRelationName(Entry ? Entry->Relation : EOWGRelation::Neutral));
+		if (Entry && Entry->Relation == EOWGRelation::War && Entry->WarStartsAt > Now)
+		{
+			Label += FString::Printf(TEXT(" (beginnt in %d min)"), int32((Entry->WarStartsAt - Now) / 60 + 1));
+		}
+		if (Entry && Entry->ProposedBy == Party.Key)
 		{
 			Label += FString::Printf(TEXT(" (schlägt vor: %s)"), GetRelationName(Entry->Proposal));
 		}
@@ -210,7 +249,7 @@ void SOWGGameMenu::AddGroups(const TSharedRef<SVerticalBox>& Box)
 			Buttons->AddSlot()
 				.AutoWidth()
 				[
-					SNew(SButton).OnClicked(this, &SOWGGameMenu::Propose, Other.Id, Relation)[MakeText(GetRelationName(Relation), 11)]
+					SNew(SButton).OnClicked(this, &SOWGGameMenu::Propose, Party.Key, Relation)[MakeText(GetRelationName(Relation), 11)]
 				];
 		}
 		AddRow(Box, Buttons, 2.f);
@@ -297,11 +336,11 @@ FReply SOWGGameMenu::LeaveGroup()
 	return Close();
 }
 
-FReply SOWGGameMenu::Propose(FGuid Group, EOWGRelation Relation)
+FReply SOWGGameMenu::Propose(FGuid Party, EOWGRelation Relation)
 {
 	if (Player.IsValid())
 	{
-		Player->ServerProposeRelation(Group, Relation);
+		Player->ServerProposeRelation(Party, Relation);
 	}
 	return Close();
 }

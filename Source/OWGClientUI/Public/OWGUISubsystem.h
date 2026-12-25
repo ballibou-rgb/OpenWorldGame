@@ -24,6 +24,7 @@ private:
 	void ShowConnect();
 	void ShowCharacters(const TArray<FOWGCharacterSummary>& Characters, const TArray<FName>& Epochs, const FString& Message);
 	void ShowHud();
+	void ShowEvents(const TArray<FString>& Lines);
 	void ShowGameMenu();
 	void ShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);
 	void Notify(const FString& Message);
@@ -38,6 +39,9 @@ private:
 	TSharedPtr<SWidget> Widget;
 	/** Bleibt ueber den Kartenwechsel erhalten und erscheint dann im Verbindungsmenue. */
 	FString LastError;
+	/** Ereignisse koennen vor der eigenen Figur ankommen, dann warten sie hier auf die Spielanzeige. */
+	TArray<FString> PendingEvents;
+	bool bInWorld = false;
 	FString Notice;
 	double NoticeTime = 0.0;
 };

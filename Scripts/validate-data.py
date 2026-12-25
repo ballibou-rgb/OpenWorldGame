@@ -15,6 +15,7 @@ REFERENCES = [("Items", "Biomes", "Biomes"), ("Animals", "Biomes", "Biomes"), ("
               ("ResourceNodes", "DropItem", "Items"), ("ResourceNodes", "Biomes", "Biomes"),
               ("Recipes", "Output", "Items"), ("Recipes", "Ingredients", "Items"), ("Recipes", "Station", "Buildables"),
               ("Recipes", "Epoch", "Epochs"), ("Buildables", "Cost", "Items"), ("Buildables", "Epoch", "Epochs"),
+              ("Buildables", "Ammo", "Items"), ("Buildables", "RearmCost", "Items"),
               ("Quests", "Epoch", "Epochs")]
 
 errors = []
@@ -67,6 +68,13 @@ def check_progression(epoch):
         errors.extend(f"Quests/{row['Name']}: auf Stufe {stage} allein nicht erreichbar"
                       for row in quests if row["Target"] not in possible[row["Type"]])
 
+
+errors += [f"Buildables/{row['Name']}: Falle ohne Wirkung" for row in tables["Buildables"]
+           if row["Function"] == "Trap" and not (row["Damage"] or row["HoldSeconds"] or row["bAlarm"])]
+errors += [f"Buildables/{row['Name']}: Geschuetz ohne Schaden, Reichweite oder Pause" for row in tables["Buildables"]
+           if row["Function"] in ("Siege", "Ballista") and not (row["Damage"] and row["Range"] and row["CooldownSeconds"])]
+errors += [f"Buildables: {name} fehlt, der Server braucht es" for name in ["LootSack"]
+           if name not in {row["Name"] for row in tables["Buildables"]}]
 
 for epoch_row in tables["Epochs"]:
     check_progression(epoch_row)

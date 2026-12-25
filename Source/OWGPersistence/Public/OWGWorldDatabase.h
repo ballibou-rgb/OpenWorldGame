@@ -46,8 +46,14 @@ public:
 	bool DeleteGroup(const FGuid& Id);
 	/** Charakter -> Gruppe, auch fuer Spieler, die gerade offline sind */
 	bool LoadMemberships(TMap<FGuid, FGuid>& Out);
+	bool DeleteRelation(const FGuid& PartyA, const FGuid& PartyB);
 	bool SaveRelation(const FOWGRelationEntry& Entry);
 	bool LoadRelations(TArray<FOWGRelationEntry>& Out);
+
+	/** Merkt eine Nachricht, bis der Charakter das naechste Mal ins Spiel kommt. */
+	bool AddEvent(const FGuid& CharacterId, int64 HappenedAt, const FString& Message);
+	/** Liefert alle gemerkten Nachrichten der Reihe nach und loescht sie. */
+	bool TakeEvents(const FGuid& CharacterId, TArray<TPair<int64, FString>>& Out);
 
 	bool SaveWorldTime(double Seconds);
 	bool LoadWorldTime(double& Out);
@@ -60,6 +66,8 @@ public:
 
 private:
 	bool CreateSchema();
+	/** Hebt einen aelteren Spielstand auf den aktuellen Aufbau. Bestehende Daten bleiben erhalten. */
+	bool UpgradeSchema(int32 FromVersion);
 	/** Inventar, gelernte Rezepte und Aufgaben */
 	bool WriteDetails(const FOWGCharacterRecord& Record);
 

@@ -1,5 +1,7 @@
 # Projekt-Status
 
+**Beide neu bauen:** Krieg, Türen und Fallen ändern die Verbindung. Der auf `datanet` gebaute Server kennt sie noch nicht.
+
 **Aktuell:** Der Linux-Server ist auf `datanet` erfolgreich mit UE 5.8.4 gebaut und gepackt. Er startet dort in unter einer
 Sekunde, lädt alle Spieldaten, legt den Spielstand an und lauscht auf UDP 7777 (`Welt bereit`). Noch offen: sauberes Beenden,
 Neustart mit vorhandenem Spielstand und die erste Verbindung eines Clients.
@@ -21,6 +23,8 @@ Der Client ist noch nicht gebaut, seine Module kompilieren und linken aber in de
 - **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Bauen im Raster mit Vorschau und Drehen, Abreißen
 - **Ackerbau:** Acker anlegen, düngen, säen (nur im passenden Biom), bewässern, ernten
 - **Tiere:** Flucht, Jagd, Zähmen, regelmäßige Erträge, 4 Bosse
+- **Krieg und Schutz:** Kriegserklärung mit Vorlaufzeit, Türen und Tore, 9 Fallen (nur schleichend zu entdecken), Belagerungsgeräte,
+  Skorpion, Wachhund, plünderbare Beute, Nachrichten beim Einloggen
 - **Lager und Vorräte:** Truhe, kühler Keller, Essen verdirbt zu Kompost
 - **Fortbewegung:** Reiten auf eigenen Transporttieren, Floß und Schiffe je Epoche, Schwimmen kostet Ausdauer
 - **Gesellschaft:** Aufgaben mit Stufenaufstieg, Gegenstände geben, Rezepte lehren, Gruppen, Diplomatie, PvP-Regeln

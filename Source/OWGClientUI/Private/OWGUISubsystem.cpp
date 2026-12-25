@@ -13,6 +13,7 @@
 #include "OWGInventoryComponent.h"
 #include "OWGPlayerController.h"
 #include "OWGVitalsComponent.h"
+#include "SOWGEventMenu.h"
 #include "SOWGGameMenu.h"
 #include "SOWGMenus.h"
 #include "SOWGStorageMenu.h"
@@ -41,6 +42,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Super::PlayerControllerChanged(NewPlayerController);
 
 	Player = Cast<AOWGPlayerController>(NewPlayerController);
+	bInWorld = false;
 	SetWidget(nullptr, false);
 	if (!Player.IsValid())
 	{
@@ -51,6 +53,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnEnterWorld.AddUObject(this, &UOWGUISubsystem::ShowHud);
 	Player->OnNotify.AddUObject(this, &UOWGUISubsystem::Notify);
 	Player->OnShowStorage.AddUObject(this, &UOWGUISubsystem::ShowStorage);
+	Player->OnShowEvents.AddUObject(this, &UOWGUISubsystem::ShowEvents);
 	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
 	// Ohne Server gibt es nichts zu spielen, also nach einem fragen.
@@ -99,8 +102,30 @@ void UOWGUISubsystem::ShowStorage(const FString& Title, const TArray<FOWGItemSta
 		true);
 }
 
+void UOWGUISubsystem::ShowEvents(const TArray<FString>& Lines)
+{
+	if (!bInWorld)
+	{
+		PendingEvents = Lines;
+		return;
+	}
+	SetWidget(
+		SNew(SOWGEventMenu)
+		.Lines(Lines)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
+		true);
+}
+
 void UOWGUISubsystem::ShowHud()
 {
+	bInWorld = true;
+	if (!PendingEvents.IsEmpty())
+	{
+		const TArray<FString> Lines = MoveTemp(PendingEvents);
+		PendingEvents.Reset();
+		ShowEvents(Lines);
+		return;
+	}
 	const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 14);
 	SetWidget(
 		SNew(SVerticalBox)
@@ -180,7 +205,7 @@ FText UOWGUISubsystem::GetInventoryText() const
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const TArray<FOWGItemStack>& Stacks = Inventory->GetStacks();
 	FString Text = Player->PendingBuildable.IsNone()
-		? TEXT("Mausrad: wählen | E/Linksklick: benutzen, angreifen | F: essen | X: abreißen | C: absteigen | Tab: Menü\n")
+		? TEXT("Mausrad: wählen | E/Linksklick: benutzen, angreifen | F: essen | X: abreißen | C: absteigen | Strg: schleichen | Tab: Menü\n")
 		: TEXT("Bauen: Linksklick setzt | R dreht | Rechtsklick beendet\n");
 	for (int32 Slot = 0; Slot < Stacks.Num(); ++Slot)
 	{

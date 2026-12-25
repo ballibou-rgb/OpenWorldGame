@@ -43,6 +43,9 @@ AOWGCharacter::AOWGCharacter()
 	Movement->RotationRate = FRotator(0.f, 540.f, 0.f);
 	Movement->MaxWalkSpeed = 450.f;
 	Movement->JumpZVelocity = 450.f;
+	// Schleichen: langsam, dafuer entdeckt man versteckte Fallen.
+	Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
+	Movement->SetCrouchedHalfHeight(65.f);
 
 	USpringArmComponent* CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
@@ -126,7 +129,9 @@ void AOWGCharacter::SetMoveSpeed(float Speed)
 
 void AOWGCharacter::OnRep_MoveSpeed()
 {
+	constexpr float SneakSpeed = 180.f;
 	GetCharacterMovement()->MaxWalkSpeed = MoveSpeed;
+	GetCharacterMovement()->MaxWalkSpeedCrouched = FMath::Min(MoveSpeed, SneakSpeed);
 }
 
 void AOWGCharacter::OnRep_Appearance()
@@ -191,6 +196,7 @@ void AOWGCharacter::CreateInput()
 	DemolishAction = MakeAction(EInputActionValueType::Boolean);
 	MenuAction = MakeAction(EInputActionValueType::Boolean);
 	DismountAction = MakeAction(EInputActionValueType::Boolean);
+	SneakAction = MakeAction(EInputActionValueType::Boolean);
 	RotateAction = MakeAction(EInputActionValueType::Boolean);
 	CancelAction = MakeAction(EInputActionValueType::Boolean);
 
@@ -224,6 +230,7 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(DemolishAction, EKeys::X);
 	InputMapping->MapKey(MenuAction, EKeys::Tab);
 	InputMapping->MapKey(DismountAction, EKeys::C);
+	InputMapping->MapKey(SneakAction, EKeys::LeftControl);
 	InputMapping->MapKey(RotateAction, EKeys::R);
 	InputMapping->MapKey(CancelAction, EKeys::RightMouseButton);
 }
@@ -258,6 +265,8 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(DemolishAction, ETriggerEvent::Started, this, &AOWGCharacter::Demolish);
 	Input->BindAction(MenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMenu);
 	Input->BindAction(DismountAction, ETriggerEvent::Started, this, &AOWGCharacter::Dismount);
+	Input->BindAction(SneakAction, ETriggerEvent::Started, this, &AOWGCharacter::StartSneaking);
+	Input->BindAction(SneakAction, ETriggerEvent::Completed, this, &AOWGCharacter::StopSneaking);
 	Input->BindAction(RotateAction, ETriggerEvent::Started, this, &AOWGCharacter::RotatePreview);
 	Input->BindAction(CancelAction, ETriggerEvent::Started, this, &AOWGCharacter::CancelPreview);
 }
@@ -347,6 +356,16 @@ void AOWGCharacter::Dismount()
 	{
 		Player->ServerDismount();
 	}
+}
+
+void AOWGCharacter::StartSneaking()
+{
+	Crouch();
+}
+
+void AOWGCharacter::StopSneaking()
+{
+	UnCrouch();
 }
 
 void AOWGCharacter::RotatePreview()

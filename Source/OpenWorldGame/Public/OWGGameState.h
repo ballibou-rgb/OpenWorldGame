@@ -33,6 +33,8 @@ public:
 	const FOWGGroup* FindGroup(const FGuid& Id) const;
 	const FOWGRelationEntry* FindRelation(const FGuid& First, const FGuid& Second) const;
 	EOWGRelation GetRelation(const FGuid& First, const FGuid& Second) const;
+	/** true erst nach Ablauf der Vorlaufzeit */
+	bool IsAtWar(const FGuid& First, const FGuid& Second) const;
 
 	// --- Setzt nur der Server
 	UPROPERTY(Replicated)

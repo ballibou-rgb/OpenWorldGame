@@ -1,5 +1,6 @@
 #include "OWGGameMode.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Engine/HitResult.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -292,9 +293,10 @@ void AOWGGameMode::TickSurvival()
 		Character->GetVitals()->TickSecond(GetFeltTemperature(Character), bInSmoke);
 		if (Character->GetVitals()->IsDead())
 		{
-			KillPlayer(*It, Character);
+			KillPlayer(*It, Character, /*bByPlayer*/ false);
 		}
 	}
+	TickWatchdogs();
 }
 
 void AOWGGameMode::TickBuildings()
@@ -303,6 +305,8 @@ void AOWGGameMode::TickBuildings()
 	{
 		Building->UpdateTimedState();
 	}
+	TickLoot();
+	TickWars();
 }
 
 void AOWGGameMode::TickSpoilage()
@@ -342,6 +346,11 @@ void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 	constexpr float SwimSpeed = 200.f;
 	constexpr float StrandedSpeed = 80.f;
 
+	if (GetWorld()->GetTimeSeconds() < Character->HeldUntil)
+	{
+		Character->SetMoveSpeed(0.f);
+		return;
+	}
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()));
 	float Speed = Biome->bOpenWater ? SwimSpeed : WalkSpeed;
@@ -357,7 +366,7 @@ void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 	Character->SetMoveSpeed(Speed);
 }
 
-void AOWGGameMode::DamagePlayer(AOWGCharacter* Character, float Damage)
+void AOWGGameMode::DamagePlayer(AOWGCharacter* Character, float Damage, bool bByPlayer)
 {
 	AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
 	if (!Player || !Player->ActiveCharacter.IsSet())
@@ -368,19 +377,39 @@ void AOWGGameMode::DamagePlayer(AOWGCharacter* Character, float Damage)
 	Character->GetVitals()->ApplyDamage(Damage * (100 - Armor) / 100.f);
 	if (Character->GetVitals()->IsDead())
 	{
-		KillPlayer(Player, Character);
+		KillPlayer(Player, Character, bByPlayer);
 	}
 }
 
-void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character)
+void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character, bool bByPlayer)
 {
 	Dismount(Player);
+	Character->HeldUntil = 0.0;
+	if (bByPlayer)
+	{
+		// Waren bleiben als Beute liegen. Werkzeug, Waffen und Kleidung behaelt man, sonst kaeme niemand wieder auf die Beine.
+		TArray<FOWGItemStack> Loot;
+		TArray<FOWGItemStack>& Stacks = Character->GetInventory()->GetMutableStacks();
+		for (int32 Index = Stacks.Num() - 1; Index >= 0; --Index)
+		{
+			const FOWGItemRow* Row = FindItem(Stacks[Index].Item);
+			const bool bKeep = Row && (Row->Category == EOWGItemCategory::Tool || Row->Category == EOWGItemCategory::Weapon
+				|| Row->Category == EOWGItemCategory::Clothing);
+			if (!bKeep)
+			{
+				Loot.Add(Stacks[Index]);
+				Stacks.RemoveAt(Index);
+			}
+		}
+		SpawnLoot(Character->GetActorLocation(), Loot);
+	}
 	FOWGVitals Vitals;
 	Vitals.Food = 50.f;
 	Vitals.Water = 50.f;
 	Character->GetVitals()->SetVitals(Vitals);
 	Character->TeleportTo(GetStartLocation(Player->ActiveCharacter->Summary.Epoch), FRotator::ZeroRotator);
 	Player->ClientNotify(TEXT("Du bist gestorben und erwachst in deiner Heimat."));
+	UpdateMoveSpeed(Character);
 	SavePlayer(Player);
 }
 
@@ -414,7 +443,12 @@ AActor* AOWGGameMode::FindTarget(const AOWGCharacter* Character) const
 		if (const AOWGBuilding* Building = Cast<AOWGBuilding>(Actor))
 		{
 			const EOWGBuildFunction Function = Building->GetRow()->Function;
-			return (Function != EOWGBuildFunction::Structure && Function != EOWGBuildFunction::Station)
+			if (Function == EOWGBuildFunction::Trap && !Building->GetRow()->bReusable)
+			{
+				// Fremde Fallen reagieren nur, wenn man sie ueberhaupt bemerkt hat.
+				return CanSeeTrap(*Building, Character->GetController());
+			}
+			return (Function != EOWGBuildFunction::Structure && Function != EOWGBuildFunction::Station && Function != EOWGBuildFunction::Trap)
 				|| CanHarm(Self, Building->GetRecord().Owner);
 		}
 		if (const AOWGCharacter* Other = Cast<AOWGCharacter>(Actor))
@@ -482,7 +516,7 @@ void AOWGGameMode::Interact(AOWGCharacter* Character, FName SelectedItem)
 		const int32 Damage = FMath::Max(5, Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Damage; }));
 		Victim->GetController<AOWGPlayerController>()->ClientNotify(
 			FString::Printf(TEXT("%s greift dich an!"), *Player->ActiveCharacter->Summary.Name));
-		DamagePlayer(Victim, float(Damage));
+		DamagePlayer(Victim, float(Damage), /*bByPlayer*/ true);
 	}
 	else
 	{
@@ -533,9 +567,14 @@ void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Char
 void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building, FName Item)
 {
 	const FGuid& Self = Player->ActiveCharacter->Summary.Id;
+	if (Building->GetRow()->Function == EOWGBuildFunction::Trap && !Building->GetRow()->bReusable)
+	{
+		InteractWithTrap(Player, Character, Building);
+		return;
+	}
 	if (CanHarm(Self, Building->GetRecord().Owner))
 	{
-		AttackBuilding(Player, Building, FMath::Max(5, Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Damage; })));
+		AttackBuilding(Player, Character, Building);
 		return;
 	}
 	if (Building->GetRow()->Function == EOWGBuildFunction::Field)
@@ -545,11 +584,20 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 	}
 	const EOWGBuildFunction Function = Building->GetRow()->Function;
 	const bool bStorage = Function == EOWGBuildFunction::Storage || Function == EOWGBuildFunction::CoolStorage;
-	if (bStorage || Function == EOWGBuildFunction::Boat)
+	const bool bSiege = Function == EOWGBuildFunction::Siege || Function == EOWGBuildFunction::Ballista;
+	if (bStorage || bSiege || Function == EOWGBuildFunction::Boat || Function == EOWGBuildFunction::Door)
 	{
-		if (!AreFriends(Self, Building->GetRecord().Owner))
+		if (!CanAccess(Self, Building))
 		{
-			Player->ClientNotify(TEXT("Das gehört jemand anderem."));
+			Player->ClientNotify(Function == EOWGBuildFunction::Door ? TEXT("Verschlossen.") : TEXT("Das gehört jemand anderem."));
+		}
+		else if (Function == EOWGBuildFunction::Door)
+		{
+			ToggleDoor(Player, Building);
+		}
+		else if (bSiege)
+		{
+			FireSiege(Player, Character, Building);
 		}
 		else if (bStorage)
 		{
@@ -744,25 +792,56 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 		return;
 	}
 
-	for (const FName Product : Row->Products)
+	KillAnimal(Player, Animal);
+}
+
+void AOWGGameMode::KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal)
+{
+	const FOWGAnimalRow* Row = Animal->GetRow();
+	const int32 Count = ScaleYield(FMath::Max(1.f, Row->Size * 2.f));
+	const FGuid TamedId = Animal->TamedId;
+
+	if (Hunter)
 	{
-		// Was nicht mehr ins Inventar passt, bleibt liegen und verdirbt.
-		Inventory->AddItem(Product, ScaleYield(FMath::Max(1.f, Row->Size * 2.f)));
+		for (const FName Product : Row->Products)
+		{
+			// Was nicht mehr ins Inventar passt, bleibt liegen und verdirbt.
+			Hunter->GetPawn<AOWGCharacter>()->GetInventory()->AddItem(Product, Count);
+		}
+		Hunter->ClientNotify(FString::Printf(TEXT("%s erlegt."), *Row->DisplayName));
+		AddProgress(Hunter, EOWGQuestType::Hunt, Animal->GetType(), 1);
+		if (Row->Category == EOWGAnimalCategory::Boss)
+		{
+			AddProgress(Hunter, EOWGQuestType::Hunt, TEXT("Boss"), 1);
+		}
 	}
-	Player->ClientNotify(FString::Printf(TEXT("%s erlegt."), *Row->DisplayName));
-	AddProgress(Player, EOWGQuestType::Hunt, Animal->GetType(), 1);
-	if (Row->Category == EOWGAnimalCategory::Boss)
+	else
 	{
-		AddProgress(Player, EOWGQuestType::Hunt, TEXT("Boss"), 1);
+		TArray<FOWGItemStack> Loot;
+		for (const FName Product : Row->Products)
+		{
+			FOWGItemStack& Stack = Loot.AddDefaulted_GetRef();
+			Stack.Item = Product;
+			Stack.Count = FMath::Min(Count, FindItem(Product)->MaxStack);
+			Stack.SpoilIn = FindItem(Product)->SpoilMinutes * 60;
+		}
+		SpawnLoot(Animal->GetActorLocation(), Loot);
 	}
 
-	const FGuid TamedId = Animal->TamedId;
 	if (!TamedId.IsValid())
 	{
 		ScheduleAnimalRespawn(Animal);
 	}
 	Animal->Destroy();
-	SaveWith(Player, [&] { return !TamedId.IsValid() || Database.DeleteAnimal(TamedId); });
+	auto ForgetAnimal = [&] { return !TamedId.IsValid() || Database.DeleteAnimal(TamedId); };
+	if (Hunter)
+	{
+		SaveWith(Hunter, ForgetAnimal);
+	}
+	else
+	{
+		ForgetAnimal();
+	}
 }
 
 // ---------------------------------------------------------------- Reiten, Boote, Lager
@@ -810,7 +889,7 @@ void AOWGGameMode::Dismount(AOWGPlayerController* Player)
 	}
 	// Beim Herunterfahren nur noch speichern, neue Objekte darf die Welt dann nicht mehr bekommen.
 	const bool bCanSpawn = !GetWorld()->bIsTearingDown;
-	const FVector Feet = Character->GetActorLocation() - FVector(0.0, 0.0, 90.0);
+	const FVector Feet = Character->GetActorLocation() - FVector(0.0, 0.0, Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 
 	if (Character->RiddenAnimal.IsSet())
 	{
@@ -857,9 +936,9 @@ void AOWGGameMode::MoveStorage(AOWGPlayerController* Player, FName Item, bool bS
 	AOWGCharacter* Character = GetActingCharacter(Player);
 	AOWGBuilding* Storage = Player->OpenStorage.Get();
 	const FOWGItemRow* Row = FindItem(Item);
-	// Freundschaft neu pruefen: Seit dem Oeffnen kann ein Krieg begonnen haben.
+	// Zugriff neu pruefen: Seit dem Oeffnen kann ein Krieg begonnen haben.
 	if (!Character || !Storage || !Row || FVector::Dist(Storage->GetActorLocation(), Character->GetActorLocation()) > Range
-		|| !AreFriends(Player->ActiveCharacter->Summary.Id, Storage->GetRecord().Owner))
+		|| !CanAccess(Player->ActiveCharacter->Summary.Id, Storage))
 	{
 		return;
 	}
@@ -880,6 +959,7 @@ void AOWGGameMode::MoveStorage(AOWGPlayerController* Player, FName Item, bool bS
 	}
 	Storage->SetRecord(Record);
 	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
+	// Leere Beute raeumt TickLoot weg, die Anzeige bleibt bis dahin gueltig.
 	ShowStorage(Player, Character, Storage);
 }
 
@@ -1002,22 +1082,6 @@ void AOWGGameMode::RemoveBuilding(AOWGBuilding* Building)
 {
 	Buildings.Remove(Building);
 	Building->Destroy();
-}
-
-void AOWGGameMode::AttackBuilding(AOWGPlayerController* Player, AOWGBuilding* Building, int32 Damage)
-{
-	FOWGBuildingRecord Record = Building->GetRecord();
-	Record.Health -= Damage;
-	if (Record.Health > 0)
-	{
-		Building->SetRecord(Record);
-		Player->ClientNotify(FString::Printf(TEXT("%s: %d / %d"), *Building->GetRow()->DisplayName, Record.Health, Building->GetRow()->Health));
-		Database.SaveBuilding(Record);
-		return;
-	}
-	Player->ClientNotify(FString::Printf(TEXT("%s zerstört."), *Building->GetRow()->DisplayName));
-	RemoveBuilding(Building);
-	Database.DeleteBuilding(Record.Id);
 }
 
 void AOWGGameMode::Demolish(AOWGPlayerController* Player)

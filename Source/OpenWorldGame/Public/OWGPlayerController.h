@@ -55,6 +55,10 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientNotify(const FString& Message);
 
+	/** Was passiert ist, waehrend der Spieler weg war */
+	UFUNCTION(Client, Reliable)
+	void ClientShowEvents(const TArray<FString>& Lines);
+
 	/** Beide Seiten zusammen, damit die Anzeige zueinander passt */
 	UFUNCTION(Client, Reliable)
 	void ClientShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);
@@ -108,9 +112,9 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerLeaveGroup();
 
-	/** Krieg gilt sofort, alles andere erst, wenn die Gegenseite dasselbe vorschlaegt. */
+	/** Krieg beginnt nach der Vorlaufzeit des Servers, alles andere erst, wenn die Gegenseite dasselbe vorschlaegt. */
 	UFUNCTION(Server, Reliable)
-	void ServerProposeRelation(FGuid OtherGroup, EOWGRelation Relation);
+	void ServerProposeRelation(FGuid OtherParty, EOWGRelation Relation);
 
 	// --- Events fuer die Oberflaeche, nur auf dem Client
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnShowCharacters, const TArray<FOWGCharacterSummary>&, const TArray<FName>&, const FString&);
@@ -118,6 +122,9 @@ public:
 
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnShowStorage, const FString&, const TArray<FOWGItemStack>&, const TArray<FOWGItemStack>&);
 	FOnShowStorage OnShowStorage;
+
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnShowEvents, const TArray<FString>&);
+	FOnShowEvents OnShowEvents;
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnNotify, const FString&);
 	FOnNotify OnNotify;

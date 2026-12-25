@@ -1,8 +1,14 @@
 # Entscheidungen zum Spiel
 
-Mit dem Nutzer besprochen, wenn nicht anders angegeben noch **nicht** gebaut.
+Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spiel getestet.
 
-## Angriff und Schutz
+## Angriff und Schutz (Code da)
+- Partei in Diplomatie und Krieg ist die Gruppe oder, wer allein spielt, der Charakter selbst. Wer einer Gruppe beitreten will, muss
+  seinen Krieg erst beenden, wer sie verlässt, nimmt ihre Kriege mit. So entkommt niemand einem Krieg durch Gruppenwechsel.
+- Von Claude ergänzt, vom Nutzer noch nicht bestätigt: Wer im Kampf mit Spielern stirbt, verliert alle Waren als Beute, behält aber
+  Werkzeug, Waffen und Kleidung. Beute liegt 30 Minuten.
+- Handwaffen: Holz lässt 4 % des Schadens durch, Stein 1 %. Belagerungsgerät wirkt voll. Zahlen stehen in `Buildables.json`.
+- Offen: Bauteile reparieren, Schlösser knacken, einzelne Rechte in der Gruppe.
 - Angreifen, ausrauben und zerstören gehört zum Spiel, auch wenn der Besitzer offline ist. Kein Offline-Schutz.
 - Modus pro Server (`OWGPvp`, gibt es schon): `Always` jeder gegen jeden außer Gruppe und Verbündeten, `War` nur nach
   Kriegserklärung, `Off` friedlich.

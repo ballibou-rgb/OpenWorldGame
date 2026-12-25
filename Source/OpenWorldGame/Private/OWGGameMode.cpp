@@ -4,7 +4,9 @@
 #include "EngineUtils.h"
 #include "GameFramework/GameSession.h"
 #include "HAL/PlatformMisc.h"
+#include "Misc/DateTime.h"
 #include "Misc/SecureHash.h"
+#include "OWGBuilding.h"
 #include "OWGCharacter.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -153,6 +155,9 @@ void AOWGGameMode::StartWorld()
 	Timers.SetTimer(AutosaveTimer, this, &AOWGGameMode::SaveAll, ServerConfig->AutosaveSeconds, /*bLoop*/ true);
 	Timers.SetTimer(SurvivalTimer, this, &AOWGGameMode::TickSurvival, 1.f, /*bLoop*/ true);
 	Timers.SetTimer(BuildingTimer, this, &AOWGGameMode::TickBuildings, 5.f, /*bLoop*/ true);
+	Timers.SetTimer(TrapTimer, this, &AOWGGameMode::TickTraps, 0.2f, /*bLoop*/ true);
+	LastWarCheck = FDateTime::UtcNow().ToUnixTimestamp();
+	AOWGBuilding::CanSeeTrap = [this](const AOWGBuilding& Trap, const AActor* Viewer) { return CanSeeTrap(Trap, Viewer); };
 	Timers.SetTimer(SpoilageTimer, this, &AOWGGameMode::TickSpoilage, 60.f, /*bLoop*/ true);
 }
 
@@ -163,6 +168,7 @@ AOWGGameState* AOWGGameMode::GetWorldState() const
 
 void AOWGGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	AOWGBuilding::CanSeeTrap = nullptr;
 	if (Database.IsOpen())
 	{
 		// Reittiere und Boote dort abstellen, wo ihre Reiter gerade sind
@@ -319,10 +325,12 @@ void AOWGGameMode::SelectCharacter(AOWGPlayerController* Player, const FGuid& Ch
 	UE_LOG(LogOWG, Display, TEXT("%s betritt die Welt"), *Record.Summary.Name);
 	AOWGPlayerState* PlayerState = Player->GetPlayerState<AOWGPlayerState>();
 	PlayerState->CharacterName = Record.Summary.Name;
+	PlayerState->CharacterId = Record.Summary.Id;
 	PlayerState->GroupId = Record.Group;
 	Player->ActiveCharacter = MoveTemp(Record);
 	Player->SyncProgress();
 	RestartPlayer(Player);
+	ShowEvents(Player);
 }
 
 APawn* AOWGGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot)
