@@ -1,6 +1,7 @@
 # Offene Themen
 
 ## Besprochen, fehlt noch
+- Kampf wie in Valheim, siehe `ENTSCHEIDUNGEN.md`
 - Echte Grafik statt Platzhalter, automatisch nach Ordnernamen gefunden (Client)
 - Echte Landschaft mit Bergen, Tälern und Stränden, sichtbares Wasser
 - Echte Key-Prüfung über einen zentralen Dienst und Verschlüsselung, vor jedem öffentlichen Server
@@ -15,7 +16,7 @@
 
 ## Muss besprochen werden
 **Zuerst, weil vieles davon abhängt**
-1. Kampf: Blocken mit Schild, Ausweichen, Bogen und Armbrust, Abnutzung von Waffen und Rüstung?
+1. Fertigkeiten: Wird man wie in Valheim durch Benutzen besser, etwa bei Schwert, Bogen, Holzfällen? Verliert man beim Tod etwas davon?
 
 **Danach**
 2. Tiere: Zucht mit Nachwuchs, Futter im Stall, Altern und Sterben? Mammut zähmbar?

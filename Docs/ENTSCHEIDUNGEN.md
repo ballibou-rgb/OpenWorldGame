@@ -30,6 +30,16 @@ Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spie
 - **Feste Plätze:** Kopf, Körper, Beine, Füße, Umhang, Haupthand, Nebenhand. Nur Angelegtes schützt und wärmt.
   Das passende Werkzeug und im Kampf die beste Waffe nimmt die Figur von selbst in die Hand.
 
+## Kampf (entschieden, noch nicht gebaut)
+Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
+- Blocken mit Schild oder Waffe, im richtigen Moment abgewehrt gerät der Gegner ins Taumeln. Ausweichrolle. Beides kostet Ausdauer.
+- Leichter und schwerer Angriff, Rückstoß, mehr Schaden auf ahnungslose Gegner.
+- Schadensarten Hieb, Stich und Stumpf, Gegner sind gegen sie verschieden empfindlich.
+- Fernkampf: Bogen für alle, dazu Pilum (Rom), Armbrust (Mittelalter), Wurfaxt (Wikinger). Pfeile sind Munition mit Gewicht.
+- Waffen, Werkzeug, Schilde und Rüstung nutzen sich ab und werden an der Werkbank repariert.
+- Der Server prüft Reichweite, Zeitpunkt und Ausdauer. Fertigkeiten, die durch Benutzen steigen, sind noch zu besprechen.
+- Reihenfolge: erst wenn der aktuelle Stand mit der echten Engine baut und ein Client verbunden war.
+
 ## Fortschritt
 - Weiter kommt man, wenn bestimmte Dinge erfüllt sind, nicht nach Zeit. Eine Stufe darf Tage oder Wochen dauern.
   Die Bedingungen stehen in `Quests.json` (Mengen sind ein erster Entwurf, beim Testen anpassen):
