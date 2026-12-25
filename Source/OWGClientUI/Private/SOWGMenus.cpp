@@ -2,7 +2,7 @@
 
 #include "HttpModule.h"
 #include "Interfaces/IHttpResponse.h"
-#include "OWGClientConfig.h"
+#include "OWGBuildSettings.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGPlayerController.h"
@@ -59,7 +59,7 @@ void SOWGConnectMenu::Construct(const FArguments& InArgs)
 	AddRow(Box, SAssignNew(ServerBox, SVerticalBox));
 	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGConnectMenu::LoadList)[MakeText(TEXT("Liste neu laden"), 12)]);
 	AddRow(Box, MakeText(TEXT("Oder Adresse eingeben"), 16));
-	AddRow(Box, SAssignNew(Address, SEditableTextBox).Text(FText::FromString(TEXT("127.0.0.1:7777"))));
+	AddRow(Box, SAssignNew(Address, SEditableTextBox).Text(FText::FromString(OWGBuildSettings::DefaultServerAddress)));
 	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGConnectMenu::Connect)[MakeText(TEXT("Verbinden"), 16)]);
 	ChildSlot[MakeScreen(Box)];
 
@@ -68,7 +68,7 @@ void SOWGConnectMenu::Construct(const FArguments& InArgs)
 
 FReply SOWGConnectMenu::LoadList()
 {
-	const FString Url = UOWGClientConfig::GetServerListUrl();
+	const FString Url = OWGBuildSettings::ServerListUrl;
 	if (Url.IsEmpty())
 	{
 		ShowListMessage(TEXT("Keine Serverliste eingestellt."));

@@ -7,6 +7,7 @@
 #include "Misc/DateTime.h"
 #include "OWGAnimal.h"
 #include "OWGBuilding.h"
+#include "OWGBuildSettings.h"
 #include "OWGCharacter.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -88,7 +89,7 @@ void AOWGGameMode::HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Bu
 
 void AOWGGameMode::SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents)
 {
-	constexpr int64 LifeTime = 1800;
+	constexpr int64 LifeTime = int64(OWGBuildSettings::LootLifetimeMinutes) * 60;
 	if (Contents.IsEmpty())
 	{
 		return;

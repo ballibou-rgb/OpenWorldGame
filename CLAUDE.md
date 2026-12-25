@@ -31,6 +31,9 @@ Gemeinsam: `OWGCore`, `OWGData`, `OWGSurvival`, `OWGPlayerController`, `OWGGameS
 - SQL nur in `FOWGWorldDatabase`. Zeitabhängiges als Unix-Zeitstempel speichern.
 - `OWGClientUI` ist nie Teil des Servers. Der Server lädt keine Grafik.
 
+- Feste Werte, die der Nutzer vor dem Bauen anpasst, stehen gesammelt in `Source/OWGCore/Public/OWGBuildSettings.h`.
+  Neue Werte dieser Art dort ergänzen, mit deutschem Kommentar. Regeln je Server gehören in `OWGServerConfig`.
+
 ## Prüfen ohne Engine
 ```bash
 python3 Scripts/validate-data.py

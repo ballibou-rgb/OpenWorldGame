@@ -1,0 +1,34 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ * ==========================================================================
+ *  HIER ANPASSEN - VOR DEM BAUEN
+ *
+ *  Diese Werte werden fest in Client und Server eingebaut. Spieler koennen
+ *  sie nicht aendern. Nach einer Aenderung beide neu bauen.
+ *
+ *  Texte stehen immer in TEXT("..."), Zahlen ohne Anfuehrungszeichen.
+ *  Regeln einzelner Server (PvP, Spielerzahl, Epochen ...) gehoeren nicht
+ *  hierher, die stellt man beim Start ein: Deploy/example.env
+ * ==========================================================================
+ */
+namespace OWGBuildSettings
+{
+	// ---------------------------------------------------------------- Client
+
+	/** Adresse der Serverliste, siehe Docs/SERVERLISTE.md. Leer = keine Liste. */
+	inline constexpr const TCHAR* ServerListUrl = TEXT("https://serverliste.uiengine.eu/servers.json");
+
+	/** Steht im Feld "Oder Adresse eingeben" schon drin. */
+	inline constexpr const TCHAR* DefaultServerAddress = TEXT("127.0.0.1:7777");
+
+	// ---------------------------------------------------------------- Server
+
+	/** So viele Charaktere darf ein Schluessel auf einem Server haben. */
+	inline constexpr int32 MaxCharactersPerAccount = 8;
+
+	/** So lange liegt Beute herum, bevor sie verschwindet. */
+	inline constexpr int32 LootLifetimeMinutes = 30;
+}

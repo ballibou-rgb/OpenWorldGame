@@ -4,12 +4,8 @@ Der Client lädt beim Start eine JSON-Datei mit allen Servern und zeigt sie im V
 Vorlage: `Web/serverliste/servers.json`
 
 ## Adresse der Liste
-Standard ist `https://serverliste.uiengine.eu/servers.json`. Ändern:
-
-| Wo | Wie |
-|---|---|
-| für alle Spieler, vor dem Bauen | `Config/DefaultGame.ini`, Abschnitt `[/Script/OWGClientUI.OWGClientConfig]`, `ServerListUrl=` |
-| für einen einzelnen Start | Startparameter `-OWGServerListUrl=https://…` |
+Sie ist fest eingebaut und wird **vor dem Bauen** in `Source/OWGCore/Public/OWGBuildSettings.h` bei `ServerListUrl` eingetragen.
+Standard: `https://serverliste.uiengine.eu/servers.json`
 
 Ist die Liste nicht erreichbar, kann man eine Adresse weiterhin von Hand eingeben.
 

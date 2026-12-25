@@ -25,7 +25,7 @@ Der Client ist noch nicht gebaut, seine Module kompilieren und linken aber in de
 - **Tiere:** Flucht, Jagd, Zähmen, regelmäßige Erträge, 4 Bosse
 - **Krieg und Schutz:** Kriegserklärung mit Vorlaufzeit, Türen und Tore, 9 Fallen (nur schleichend zu entdecken), Belagerungsgeräte,
   Skorpion, Wachhund, plünderbare Beute, Nachrichten beim Einloggen
-- **Serverliste:** Der Client lädt sie als JSON von einer einstellbaren Adresse, siehe `Docs/SERVERLISTE.md`
+- **Serverliste:** Der Client lädt sie als JSON von einer fest eingebauten Adresse (`OWGBuildSettings.h`), siehe `Docs/SERVERLISTE.md`
 - **Lager und Vorräte:** Truhe, kühler Keller, Essen verdirbt zu Kompost
 - **Fortbewegung:** Reiten auf eigenen Transporttieren, Floß und Schiffe je Epoche, Schwimmen kostet Ausdauer
 - **Gesellschaft:** Aufgaben mit Stufenaufstieg, Gegenstände geben, Rezepte lehren, Gruppen, Diplomatie, PvP-Regeln

@@ -7,6 +7,7 @@
 #include "Misc/DateTime.h"
 #include "Misc/SecureHash.h"
 #include "OWGBuilding.h"
+#include "OWGBuildSettings.h"
 #include "OWGCharacter.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -22,7 +23,6 @@
 
 namespace
 {
-	constexpr int32 MaxCharactersPerAccount = 8;
 
 	bool IsValidKey(const FString& Key)
 	{
@@ -282,7 +282,7 @@ void AOWGGameMode::CreateCharacter(AOWGPlayerController* Player, const FString& 
 		return;
 	}
 	TArray<FOWGCharacterSummary> Existing;
-	if (!Database.LoadCharacters(Player->Account, Existing) || Existing.Num() >= MaxCharactersPerAccount)
+	if (!Database.LoadCharacters(Player->Account, Existing) || Existing.Num() >= OWGBuildSettings::MaxCharactersPerAccount)
 	{
 		SendCharacters(Player, TEXT("Du hast schon die höchste Anzahl an Charakteren."));
 		return;
