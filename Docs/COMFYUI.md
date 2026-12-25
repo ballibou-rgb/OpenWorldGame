@@ -145,7 +145,7 @@ Seltene Dinge wie Dolabra, Scutum oder Skorpion trifft SDXL oft nicht genau, dor
 |---|---|---|
 | SDXL mit unserem Zusatzmodul | Farbe und geschätzte Normal-Map, nahtlos | **bleibt**, Nutzung im Verkauf erlaubt |
 | CHORD (Ubisoft) | Farbe, Normal, Höhe, Rauheit, Metall | **nein**, Lizenz nur für Forschung |
-| Comfy Tatami (Dezember 2026) | Farbe, Normal, Höhe, Rauheit, AO | nutzt sehr große Modelle, für 12 GB vermutlich zu knapp, Lizenz ungeprüft |
+| Comfy Tatami (Dezember 2026) | macht aus einer fertigen Textur Farbe, Normal, Höhe, Rauheit und AO, nahtlos | **zweiter Schritt nach SDXL**, laut Hersteller Apache 2.0 und im Verkauf erlaubt. Nur "Image to Material" nehmen (rund 30 GB). "Text to Material" (rund 79 GB) enthält ein Modell mit anderer Lizenz. Auf 8 und 12 GB noch nicht erprobt |
 
 ## Für Unreal
 - **Menüs:** Die Bilder aus `Scenes` (`Epoch_Roman`, `Epoch_Medieval`, `Epoch_Norse`) und `UI_Parts` nach `Content/OWG/UI` kopieren und den
