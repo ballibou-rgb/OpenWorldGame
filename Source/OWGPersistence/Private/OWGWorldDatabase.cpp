@@ -51,6 +51,8 @@ namespace
 	}
 }
 
+FOWGWorldDatabase::FOWGWorldDatabase() = default;
+
 FOWGWorldDatabase::~FOWGWorldDatabase()
 {
 	Close();

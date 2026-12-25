@@ -13,6 +13,8 @@
 class OWGPERSISTENCE_API FOWGWorldDatabase
 {
 public:
+	// Beide in der .cpp, damit andere Module nicht gegen SQLiteCore linken muessen.
+	FOWGWorldDatabase();
 	~FOWGWorldDatabase();
 
 	bool Open(const FString& Path);
