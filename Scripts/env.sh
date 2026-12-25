@@ -29,6 +29,10 @@ if [ -z "${OWG_JOBS:-}" ]; then
   if [ "$OWG_JOBS" -lt 1 ]; then OWG_JOBS=1; fi
 fi
 
+# Nach "su" oder in einer alten tmux-Sitzung fehlt der Weg zum systemd des Benutzers.
+if [ -z "${XDG_RUNTIME_DIR:-}" ] && [ -S "/run/user/$(id -u)/bus" ]; then
+  export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+fi
 RAM_LIMIT=(systemd-run --user --scope --quiet -p "MemoryMax=${LIMIT_MB}M" -p "MemorySwapMax=${LIMIT_SWAP_MB}M"
   -p CPUWeight=20 -p IOWeight=20)
 

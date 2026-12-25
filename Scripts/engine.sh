@@ -62,7 +62,11 @@ cmd_check() {
     ok "RAM und Auslagerung fuer den Build: $((LIMIT_MB + LIMIT_SWAP_MB)) MB"
   fi
   if ram_limit_works; then ok "RAM-Grenze greift"
-  else bad "RAM-Grenze greift nicht (als normaler Benutzer direkt per SSH angemeldet?)"; fi
+  else
+    bad "RAM-Grenze greift nicht. Meldung von systemd:"
+    "${RAM_LIMIT[@]}" true 2>&1 | sed 's/^/           /' || true
+    echo "           Abhilfe: sudo loginctl enable-linger $(id -un), dann direkt per SSH als $(id -un) anmelden"
+  fi
 
   for cmd in git curl python3 xz unzip ssh; do
     if command -v "$cmd" >/dev/null; then ok "Programm: $cmd"
