@@ -1,0 +1,14 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "Open-World-Survival mit Dedicated Server",
+	"Modules": [
+		{ "Name": "OWGCore", "Type": "Runtime", "LoadingPhase": "PreDefault" },
+		{ "Name": "OpenWorldGame", "Type": "Runtime", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "EnhancedInput", "Enabled": true },
+		{ "Name": "OnlineSubsystemUtils", "Enabled": true }
+	]
+}
