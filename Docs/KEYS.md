@@ -50,6 +50,43 @@ Ein Konto kann nur einmal gleichzeitig spielen. Meldet es sich woanders an, wird
 **Zwei Arten von Sperren:** Global sperren nur wir (Betrug, Cheats). Auf seinem eigenen Server sperrt jeder Betreiber selbst, das gilt nur dort.
 Jede Sperre hat Grund, Zeitpunkt, Ende und wer sie verhängt hat.
 
+## Rollen und Mietserver
+Vom Nutzer gewünscht (26.12.): Wir vermieten Server, der Mieter hat Rechte nur auf seinem eigenen. Die Verteilung der Rechte ist ein Vorschlag.
+
+| Recht | Wir (Betreiber) | Mieter | Admin | Mod |
+|---|---|---|---|---|
+| gilt auf | allen Servern | nur seinem | nur diesem | nur diesem |
+| verwarnen, stummschalten, rauswerfen | ja | ja | ja | ja |
+| Auszeit | ja | ja | ja | ja, bis zu einer Höchstdauer |
+| dauerhaft sperren, entsperren | ja | ja | ja | nein |
+| Nachricht an alle | ja | ja | ja | ja |
+| Neustart, Sicherung einspielen | ja | ja | ja | nein |
+| Regeln ändern (PvP, Plätze, Tempo ...) | ja | ja, im Rahmen des Pakets | nein | nein |
+| Mods ernennen | ja | ja | ja | nein |
+| Admins ernennen | ja | ja | nein | nein |
+| global sperren, Keys, Server abschalten | ja | nein | nein | nein |
+
+- Niemand kann jemanden bestrafen, der gleich viel oder mehr darf. Ein Mod kann also keinen Admin rauswerfen.
+- Rollen hängen am Konto, nicht am Namen, und liegen auf dem Server. Der Client bekommt sie nur zur Anzeige.
+- Mieter, Admins und Mods sehen nie E-Mail, Key oder Adresse eines Spielers.
+- Gegenstände herbeizaubern, fliegen oder unsichtbar werden bekommt vorerst niemand. Falls doch, steht jede Benutzung im Protokoll.
+- Endet die Miete, geht der Server aus. Der Spielstand bleibt eine Frist lang zum Abholen, danach wird er gelöscht.
+
+## Strafen
+| Strafe | Dauer |
+|---|---|
+| Verwarnung | bleibt in der Akte des Spielers |
+| Stumm (Chat) | einstellbar |
+| Rauswurf | sofort, darf wiederkommen |
+| **Auszeit** | frei einstellbar, Schnellauswahl 1 Stunde, 1 Tag, 3 Tage, 7 Tage, 30 Tage |
+| Dauerhaft | bis jemand sie aufhebt |
+
+- Jede Strafe braucht einen Grund. Der Spieler sieht ihn, dazu das Ende: "Auszeit bis 02.01. 18:30, Grund: Beleidigung".
+- Die Auszeit läuft als Zeitpunkt weiter, auch wenn Server oder Spieler offline sind. Danach ist der Zugang von selbst wieder frei.
+- Protokoll: wer, wen, was, wie lange, warum, wann, und wer es vorzeitig aufgehoben hat.
+- Bei einer Auszeit bleiben Figur und Gebäude stehen und angreifbar, wie bei jedem, der offline ist. Noch zu bestätigen.
+- Eine Sperre auf einem Mietserver gilt nur dort. Wer auf vielen Servern gesperrt ist, fällt uns auf, wird aber nie automatisch global gesperrt.
+
 ## Meldungen an den Spieler
 Kein Konto, Key falsch, Key schon benutzt, Spiel nicht gekauft, gesperrt bis (mit Grund), auf diesem Server gesperrt, Server voll,
 Spielversion veraltet, Anmeldung gerade nicht erreichbar.
@@ -65,12 +102,14 @@ Wer schon spielt, spielt weiter. Neu herein darf, wer in den letzten Tagen auf d
   und alle, die in der Serverliste stehen, bleiben geschützt.
 
 ## Reihenfolge
-1. **Admins und Sperren auf dem Spielserver:** rauswerfen, sperren, entsperren, Protokoll. Braucht noch keinen Kontodienst.
+1. **Rollen und Strafen auf dem Spielserver:** Besitzer, Admin, Mod, Auszeit, Sperre, Protokoll, dazu ein Verwaltungsfenster im Spiel.
+   Braucht noch keinen Kontodienst. Bis es ihn gibt, ist es nur zum Testen gut: Wer seinen Schlüssel löscht, bekommt einen neuen.
 2. **Kontodienst:** Datenbank, Keys erzeugen und einlösen, Konten, globale Sperren, Verwaltung.
 3. **Client und Spielserver anbinden:** Anmeldefenster, Eintrittskarten, Verschlüsselung.
 4. **Geschlossener Test** mit verschenkten Keys.
 5. **Shop:** Zahlung, automatische Key-Mail, Erstattung zieht den Key zurück.
-6. **Steam** als zweiter Weg: Dort ersetzt der Kauf auf Steam den Key, danach gilt dasselbe Konto.
+6. **Vermietung:** Server buchen, automatisch starten, Verwaltung auf der Webseite, Abrechnung.
+7. **Steam** als zweiter Weg: Dort ersetzt der Kauf auf Steam den Key, danach gilt dasselbe Konto.
 
 ## Vor dem Verkauf rechtlich klären
 Impressum, Datenschutz, AGB, Umsatzsteuer für digitale Ware im Ausland, Widerrufsrecht samt Zustimmung im Bestellablauf und Widerrufsfunktion.
@@ -78,7 +117,8 @@ Ein Verkaufsdienst, der selbst als Verkäufer auftritt (Merchant of Record), kan
 oder Steuerberater, nicht Claude.
 
 ## Offene Fragen
-1. Dürfen Spieler eigene Server betreiben oder gibt es nur unsere?
+1. Gibt es nur unsere und vermietete Server, oder darf jeder das Serverprogramm herunterladen? Vorschlag: nur vermietete. Dann verlässt das
+   Serverprogramm nie unsere Rechner, das ist der beste Kopierschutz.
 2. Konto mit E-Mail oder nur der nackte Key?
 3. Wo soll der Kontodienst laufen?
 4. Verkauf selbst abwickeln oder über einen Verkaufsdienst?
