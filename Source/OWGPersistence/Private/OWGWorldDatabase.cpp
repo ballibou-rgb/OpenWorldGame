@@ -156,11 +156,12 @@ bool FOWGWorldDatabase::CreateSchema()
 	{
 		return Run(TEXT("CREATE TABLE character (id TEXT PRIMARY KEY, account TEXT NOT NULL, name TEXT NOT NULL UNIQUE COLLATE NOCASE, epoch TEXT NOT NULL, female INTEGER NOT NULL, stage INTEGER NOT NULL, has_location INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, yaw REAL NOT NULL, health REAL NOT NULL, food REAL NOT NULL, water REAL NOT NULL, stamina REAL NOT NULL, group_id TEXT NOT NULL)"))
 			&& Run(TEXT("CREATE INDEX character_account ON character (account)"))
-			&& Run(TEXT("CREATE TABLE inventory (character_id TEXT NOT NULL REFERENCES character (id), slot INTEGER NOT NULL, item TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (character_id, slot))"))
+			&& Run(TEXT("CREATE TABLE inventory (character_id TEXT NOT NULL REFERENCES character (id), slot INTEGER NOT NULL, item TEXT NOT NULL, count INTEGER NOT NULL, spoil_in INTEGER NOT NULL, PRIMARY KEY (character_id, slot))"))
 			&& Run(TEXT("CREATE TABLE learned_recipe (character_id TEXT NOT NULL REFERENCES character (id), recipe TEXT NOT NULL, PRIMARY KEY (character_id, recipe))"))
 			&& Run(TEXT("CREATE TABLE quest_progress (character_id TEXT NOT NULL REFERENCES character (id), quest TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (character_id, quest))"))
 			&& Run(TEXT("CREATE TABLE depleted_node (id TEXT PRIMARY KEY, depleted_at INTEGER NOT NULL)"))
 			&& Run(TEXT("CREATE TABLE building (id TEXT PRIMARY KEY, type TEXT NOT NULL, owner TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, yaw REAL NOT NULL, health INTEGER NOT NULL, fuel_until INTEGER NOT NULL, crop TEXT NOT NULL, ripe_at INTEGER NOT NULL, fertilized INTEGER NOT NULL, watered INTEGER NOT NULL)"))
+			&& Run(TEXT("CREATE TABLE building_item (building_id TEXT NOT NULL, slot INTEGER NOT NULL, item TEXT NOT NULL, count INTEGER NOT NULL, spoil_in INTEGER NOT NULL, PRIMARY KEY (building_id, slot))"))
 			&& Run(TEXT("CREATE TABLE tamed_animal (id TEXT PRIMARY KEY, type TEXT NOT NULL, owner TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, product_ready_at INTEGER NOT NULL)"))
 			&& Run(TEXT("CREATE TABLE player_group (id TEXT PRIMARY KEY, name TEXT NOT NULL)"))
 			&& Run(TEXT("CREATE TABLE relation (group_a TEXT NOT NULL, group_b TEXT NOT NULL, relation INTEGER NOT NULL, proposed_by TEXT NOT NULL, proposal INTEGER NOT NULL, PRIMARY KEY (group_a, group_b))"))
@@ -217,7 +218,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 	}
 
 	FSQLitePreparedStatement Items = Prepare(
-		TEXT("SELECT item, count FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
+		TEXT("SELECT item, count, spoil_in FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
 	FSQLitePreparedStatement Recipes = Prepare(
 		TEXT("SELECT recipe FROM learned_recipe WHERE character_id = ?1"), IdText);
 	FSQLitePreparedStatement Quests = Prepare(
@@ -227,6 +228,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 			FOWGItemStack& Stack = Out.Inventory.AddDefaulted_GetRef();
 			Stack.Item = ReadName(Items, 0);
 			Stack.Count = ReadInt(Items, 1);
+			Stack.SpoilIn = ReadInt(Items, 2);
 		})
 		&& ReadRows(Recipes, [&] { Out.LearnedRecipes.Add(ReadName(Recipes, 0)); })
 		&& ReadRows(Quests, [&]
@@ -278,8 +280,8 @@ bool FOWGWorldDatabase::WriteDetails(const FOWGCharacterRecord& Record)
 	for (int32 Slot = 0; Slot < Record.Inventory.Num(); ++Slot)
 	{
 		const FOWGItemStack& Stack = Record.Inventory[Slot];
-		if (!Run(TEXT("INSERT INTO inventory (character_id, slot, item, count) VALUES (?1, ?2, ?3, ?4)"),
-			Id, Slot, Stack.Item.ToString(), Stack.Count))
+		if (!Run(TEXT("INSERT INTO inventory (character_id, slot, item, count, spoil_in) VALUES (?1, ?2, ?3, ?4, ?5)"),
+			Id, Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn))
 		{
 			return false;
 		}
@@ -328,14 +330,45 @@ bool FOWGWorldDatabase::DeleteDepletedNode(const FString& NodeId)
 
 bool FOWGWorldDatabase::SaveBuilding(const FOWGBuildingRecord& Record)
 {
-	return Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
-		Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
-		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), double(Record.Yaw),
-		Record.Health, Record.FuelUntil, Record.Crop.ToString(), Record.RipeAt, int32(Record.bFertilized), int32(Record.bWatered));
+	return Transaction([&]
+	{
+		if (!Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
+				Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
+				double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), double(Record.Yaw),
+				Record.Health, Record.FuelUntil, Record.Crop.ToString(), Record.RipeAt, int32(Record.bFertilized), int32(Record.bWatered))
+			|| !Run(TEXT("DELETE FROM building_item WHERE building_id = ?1"), Record.Id.ToString()))
+		{
+			return false;
+		}
+		for (int32 Slot = 0; Slot < Record.Contents.Num(); ++Slot)
+		{
+			const FOWGItemStack& Stack = Record.Contents[Slot];
+			if (!Run(TEXT("INSERT INTO building_item (building_id, slot, item, count, spoil_in) VALUES (?1, ?2, ?3, ?4, ?5)"),
+				Record.Id.ToString(), Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn))
+			{
+				return false;
+			}
+		}
+		return true;
+	});
 }
 
 bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 {
+	TMap<FGuid, TArray<FOWGItemStack>> Contents;
+	FSQLitePreparedStatement Items = Prepare(
+		TEXT("SELECT building_id, item, count, spoil_in FROM building_item ORDER BY building_id, slot"));
+	if (!ReadRows(Items, [&]
+		{
+			FOWGItemStack& Stack = Contents.FindOrAdd(ReadGuid(Items, 0)).AddDefaulted_GetRef();
+			Stack.Item = ReadName(Items, 1);
+			Stack.Count = ReadInt(Items, 2);
+			Stack.SpoilIn = ReadInt(Items, 3);
+		}))
+	{
+		return false;
+	}
+
 	FSQLitePreparedStatement Statement = Prepare(
 		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered FROM building"));
 	return ReadRows(Statement, [&]
@@ -352,12 +385,20 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 		Record.RipeAt = ReadInt64(Statement, 10);
 		Record.bFertilized = ReadInt(Statement, 11) != 0;
 		Record.bWatered = ReadInt(Statement, 12) != 0;
+		if (TArray<FOWGItemStack>* Stacks = Contents.Find(Record.Id))
+		{
+			Record.Contents = MoveTemp(*Stacks);
+		}
 	});
 }
 
 bool FOWGWorldDatabase::DeleteBuilding(const FGuid& Id)
 {
-	return Run(TEXT("DELETE FROM building WHERE id = ?1"), Id.ToString());
+	return Transaction([&]
+	{
+		return Run(TEXT("DELETE FROM building_item WHERE building_id = ?1"), Id.ToString())
+			&& Run(TEXT("DELETE FROM building WHERE id = ?1"), Id.ToString());
+	});
 }
 
 bool FOWGWorldDatabase::SaveAnimal(const FOWGTamedAnimalRecord& Record)

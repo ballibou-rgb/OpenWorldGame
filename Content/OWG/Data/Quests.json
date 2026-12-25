@@ -28,7 +28,7 @@
 	{"Name": "Norse2_1", "Epoch": "Norse", "Stage": 2, "Description": "Baue 4 Langhaus-Segmente", "Type": "Build", "Target": "Longhouse", "Count": 4},
 	{"Name": "Norse2_2", "Epoch": "Norse", "Stage": 2, "Description": "Fertige 12 Klinkerplanken", "Type": "Craft", "Target": "ClinkerPlanks", "Count": 12},
 	{"Name": "Norse2_3", "Epoch": "Norse", "Stage": 2, "Description": "Errichte einen Runenstein", "Type": "Build", "Target": "Runestone", "Count": 1},
-	{"Name": "Norse3_1", "Epoch": "Norse", "Stage": 3, "Description": "Baue einen Langschiff-Rumpf", "Type": "Build", "Target": "LongshipHull", "Count": 1},
+	{"Name": "Norse3_1", "Epoch": "Norse", "Stage": 3, "Description": "Baue ein Langschiff am Wasser", "Type": "Build", "Target": "LongshipHull", "Count": 1},
 	{"Name": "Norse3_2", "Epoch": "Norse", "Stage": 3, "Description": "Erlege einen Wal", "Type": "Hunt", "Target": "Whale", "Count": 1},
 	{"Name": "Norse3_3", "Epoch": "Norse", "Stage": 3, "Description": "Schmiede ein Kettenhemd", "Type": "Craft", "Target": "ChainMail", "Count": 1},
 	{"Name": "Norse3_4", "Epoch": "Norse", "Stage": 3, "Description": "Erlege einen Boss", "Type": "Hunt", "Target": "Boss", "Count": 1}

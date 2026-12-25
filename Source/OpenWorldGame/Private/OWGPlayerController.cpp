@@ -7,6 +7,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Net/UnrealNetwork.h"
+#include "OWGBuilding.h"
 #include "OWGDataRows.h"
 #include "OWGGameMode.h"
 #include "OWGPlayerState.h"
@@ -98,9 +99,25 @@ void AOWGPlayerController::ServerCraft_Implementation(FName Recipe)
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Craft(this, Recipe);
 }
 
-void AOWGPlayerController::ServerBuild_Implementation(FName Buildable)
+void AOWGPlayerController::ServerBuild_Implementation(FName Buildable, uint8 Rotation)
 {
-	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Build(this, Buildable);
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Build(this, Buildable, Rotation);
+}
+
+void AOWGPlayerController::ServerDismount_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Dismount(this);
+}
+
+void AOWGPlayerController::ServerMoveStorage_Implementation(FName Item, bool bStore)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->MoveStorage(this, Item, bStore);
+}
+
+void AOWGPlayerController::ClientShowStorage_Implementation(
+	const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own)
+{
+	OnShowStorage.Broadcast(Title, Contents, Own);
 }
 
 void AOWGPlayerController::ServerDemolish_Implementation()
@@ -157,6 +174,7 @@ void AOWGPlayerController::PawnLeavingGame()
 	// Letzte Gelegenheit zum Speichern: Super zerstoert die Figur samt Inventar.
 	if (AOWGGameMode* GameMode = GetWorld()->GetAuthGameMode<AOWGGameMode>())
 	{
+		GameMode->Dismount(this);
 		GameMode->SavePlayer(this);
 	}
 	Super::PawnLeavingGame();

@@ -15,10 +15,10 @@
 #include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
 #include "OWGInventoryComponent.h"
+#include "OWGPlacement.h"
 #include "OWGPlayerController.h"
 #include "OWGResourceNode.h"
 #include "OWGServerConfig.h"
-#include "OWGTestArena.h"
 #include "OWGVitalsComponent.h"
 #include "TimerManager.h"
 
@@ -206,12 +206,18 @@ void AOWGGameMode::SpawnAnimals()
 	{
 		if (Data.Find<FOWGAnimalRow>(Data.Animals, Record.Type))
 		{
-			AOWGAnimal* Animal = SpawnAnimal(Record.Type, Record.Location);
-			Animal->TamedId = Record.Id;
-			Animal->OwnerCharacter = Record.Owner;
-			Animal->ProductReadyAt = Record.ProductReadyAt;
+			SpawnTamedAnimal(Record);
 		}
 	}
+}
+
+AOWGAnimal* AOWGGameMode::SpawnTamedAnimal(const FOWGTamedAnimalRecord& Record)
+{
+	AOWGAnimal* Animal = SpawnAnimal(Record.Type, Record.Location);
+	Animal->TamedId = Record.Id;
+	Animal->OwnerCharacter = Record.Owner;
+	Animal->ProductReadyAt = Record.ProductReadyAt;
+	return Animal;
 }
 
 // ---------------------------------------------------------------- Ueberleben
@@ -267,6 +273,17 @@ void AOWGGameMode::TickSurvival()
 		{
 			continue;
 		}
+		UpdateMoveSpeed(Character);
+		// Schwimmen kostet mehr Ausdauer, als nachwaechst. Wer nicht mehr kann, ertrinkt.
+		constexpr float SwimStamina = 8.f;
+		constexpr float DrownDamage = 5.f;
+		const bool bSwimming = !Character->SailedBoat.IsSet()
+			&& OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()))->bOpenWater;
+		if (bSwimming && !Character->GetVitals()->SpendStamina(SwimStamina))
+		{
+			Character->GetVitals()->ApplyDamage(DrownDamage);
+		}
+
 		const bool bInSmoke = IsUnderRoof(Character)
 			&& IsBuildingNear(Character->GetActorLocation(), FireRadius, [](const AOWGBuilding& Building)
 			{
@@ -288,6 +305,58 @@ void AOWGGameMode::TickBuildings()
 	}
 }
 
+void AOWGGameMode::TickSpoilage()
+{
+	constexpr int32 Interval = 60;
+	constexpr int32 CoolFactor = 3;
+
+	for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
+	{
+		AOWGCharacter* Character = It->GetPawn<AOWGCharacter>();
+		if (Character && UOWGInventoryComponent::Spoil(Character->GetInventory()->GetMutableStacks(), Interval))
+		{
+			It->ClientNotify(TEXT("Etwas in deinem Inventar ist verdorben."));
+		}
+	}
+
+	Database.Transaction([&]
+	{
+		for (AOWGBuilding* Building : Buildings)
+		{
+			FOWGBuildingRecord Record = Building->GetRecord();
+			if (!Record.Contents.IsEmpty())
+			{
+				const bool bCool = Building->GetRow()->Function == EOWGBuildFunction::CoolStorage;
+				UOWGInventoryComponent::Spoil(Record.Contents, bCool ? Interval / CoolFactor : Interval);
+				Building->SetRecord(Record);
+				Database.SaveBuilding(Record);
+			}
+		}
+		return true;
+	});
+}
+
+void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
+{
+	constexpr float WalkSpeed = 450.f;
+	constexpr float SwimSpeed = 200.f;
+	constexpr float StrandedSpeed = 80.f;
+
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()));
+	float Speed = Biome->bOpenWater ? SwimSpeed : WalkSpeed;
+	if (Character->SailedBoat.IsSet())
+	{
+		const bool bAfloat = Biome->WaterType != EOWGWaterType::None;
+		Speed = bAfloat ? Data.Find<FOWGBuildableRow>(Data.Buildables, Character->SailedBoat->Type)->Speed : StrandedSpeed;
+	}
+	else if (Character->RiddenAnimal.IsSet() && !Biome->bOpenWater)
+	{
+		Speed = Data.Find<FOWGAnimalRow>(Data.Animals, Character->RiddenAnimal->Type)->Speed;
+	}
+	Character->SetMoveSpeed(Speed);
+}
+
 void AOWGGameMode::DamagePlayer(AOWGCharacter* Character, float Damage)
 {
 	AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
@@ -305,6 +374,7 @@ void AOWGGameMode::DamagePlayer(AOWGCharacter* Character, float Damage)
 
 void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character)
 {
+	Dismount(Player);
 	FOWGVitals Vitals;
 	Vitals.Food = 50.f;
 	Vitals.Water = 50.f;
@@ -473,6 +543,25 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 		InteractWithField(Player, Character, Building, Item);
 		return;
 	}
+	const EOWGBuildFunction Function = Building->GetRow()->Function;
+	const bool bStorage = Function == EOWGBuildFunction::Storage || Function == EOWGBuildFunction::CoolStorage;
+	if (bStorage || Function == EOWGBuildFunction::Boat)
+	{
+		if (!AreFriends(Self, Building->GetRecord().Owner))
+		{
+			Player->ClientNotify(TEXT("Das gehört jemand anderem."));
+		}
+		else if (bStorage)
+		{
+			Player->OpenStorage = Building;
+			ShowStorage(Player, Character, Building);
+		}
+		else
+		{
+			MountBoat(Player, Character, Building);
+		}
+		return;
+	}
 
 	// Feuer und Lampen nachfuellen
 	constexpr int64 SecondsPerFuel = 300;
@@ -601,6 +690,12 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 
 	if (Animal->IsTamed() && !CanHarm(Self, Animal->OwnerCharacter))
 	{
+		const bool bNothingToCollect = Row->Renewables.IsEmpty() || Now < Animal->ProductReadyAt;
+		if (Row->Category == EOWGAnimalCategory::Transport && Self == Animal->OwnerCharacter && bNothingToCollect)
+		{
+			MountAnimal(Player, Character, Animal);
+			return;
+		}
 		if (!AreFriends(Self, Animal->OwnerCharacter) || Row->Renewables.IsEmpty())
 		{
 			Player->ClientNotify(FString::Printf(TEXT("%s (zahm)"), *Row->DisplayName));
@@ -670,6 +765,124 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 	SaveWith(Player, [&] { return !TamedId.IsValid() || Database.DeleteAnimal(TamedId); });
 }
 
+// ---------------------------------------------------------------- Reiten, Boote, Lager
+
+void AOWGGameMode::MountAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal)
+{
+	if (Character->RiddenAnimal.IsSet() || Character->SailedBoat.IsSet())
+	{
+		return;
+	}
+	// In der Datenbank bleibt das Tier stehen, wo es war. Selbst nach einem Absturz geht es nicht verloren.
+	FOWGTamedAnimalRecord Record;
+	Record.Id = Animal->TamedId;
+	Record.Type = Animal->GetType();
+	Record.Owner = Animal->OwnerCharacter;
+	Record.Location = Animal->Home;
+	Record.ProductReadyAt = Animal->ProductReadyAt;
+	Animal->Destroy();
+	Character->SetMount(Record.Type);
+	Character->RiddenAnimal = MoveTemp(Record);
+	UpdateMoveSpeed(Character);
+	Player->ClientNotify(TEXT("Aufgesessen. Mit C steigst du ab."));
+}
+
+void AOWGGameMode::MountBoat(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Boat)
+{
+	if (Character->RiddenAnimal.IsSet() || Character->SailedBoat.IsSet())
+	{
+		return;
+	}
+	FOWGBuildingRecord Record = Boat->GetRecord();
+	RemoveBuilding(Boat);
+	Character->SetMount(Record.Type);
+	Character->SailedBoat = MoveTemp(Record);
+	UpdateMoveSpeed(Character);
+	Player->ClientNotify(TEXT("Leinen los! Mit C gehst du von Bord."));
+}
+
+void AOWGGameMode::Dismount(AOWGPlayerController* Player)
+{
+	AOWGCharacter* Character = Player->GetPawn<AOWGCharacter>();
+	if (!Character || !Database.IsOpen())
+	{
+		return;
+	}
+	// Beim Herunterfahren nur noch speichern, neue Objekte darf die Welt dann nicht mehr bekommen.
+	const bool bCanSpawn = !GetWorld()->bIsTearingDown;
+	const FVector Feet = Character->GetActorLocation() - FVector(0.0, 0.0, 90.0);
+
+	if (Character->RiddenAnimal.IsSet())
+	{
+		FOWGTamedAnimalRecord Record = Character->RiddenAnimal.GetValue();
+		Character->RiddenAnimal.Reset();
+		Record.Location = Feet + Character->GetActorRightVector() * 200.0;
+		Database.SaveAnimal(Record);
+		if (bCanSpawn)
+		{
+			SpawnTamedAnimal(Record);
+		}
+	}
+	else if (Character->SailedBoat.IsSet())
+	{
+		FOWGBuildingRecord Record = Character->SailedBoat.GetValue();
+		Character->SailedBoat.Reset();
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		const FOWGBuildableRow* Row = Data.Find<FOWGBuildableRow>(Data.Buildables, Record.Type);
+		Record.Location = Feet + Character->GetActorRightVector() * (Row->SizeY * 50.0 + 80.0);
+		Record.Yaw = float(Character->GetActorRotation().Yaw);
+		Database.SaveBuilding(Record);
+		if (bCanSpawn)
+		{
+			SpawnBuilding(Record);
+		}
+	}
+	else
+	{
+		return;
+	}
+	Character->SetMount(FName());
+	UpdateMoveSpeed(Character);
+}
+
+void AOWGGameMode::ShowStorage(AOWGPlayerController* Player, const AOWGCharacter* Character, const AOWGBuilding* Storage) const
+{
+	Player->ClientShowStorage(Storage->GetRow()->DisplayName, Storage->GetRecord().Contents, Character->GetInventory()->GetStacks());
+}
+
+void AOWGGameMode::MoveStorage(AOWGPlayerController* Player, FName Item, bool bStore)
+{
+	constexpr double Range = 600.0;
+
+	AOWGCharacter* Character = GetActingCharacter(Player);
+	AOWGBuilding* Storage = Player->OpenStorage.Get();
+	const FOWGItemRow* Row = FindItem(Item);
+	// Freundschaft neu pruefen: Seit dem Oeffnen kann ein Krieg begonnen haben.
+	if (!Character || !Storage || !Row || FVector::Dist(Storage->GetActorLocation(), Character->GetActorLocation()) > Range
+		|| !AreFriends(Player->ActiveCharacter->Summary.Id, Storage->GetRecord().Owner))
+	{
+		return;
+	}
+
+	FOWGBuildingRecord Record = Storage->GetRecord();
+	TArray<FOWGItemStack>& Own = Character->GetInventory()->GetMutableStacks();
+	TArray<FOWGItemStack>& From = bStore ? Own : Record.Contents;
+	TArray<FOWGItemStack>& To = bStore ? Record.Contents : Own;
+	int32 Available = 0;
+	for (const FOWGItemStack& Stack : From)
+	{
+		Available += Stack.Item == Item ? Stack.Count : 0;
+	}
+	if (!UOWGInventoryComponent::Move(From, To, Item, FMath::Min(Available, Row->MaxStack)))
+	{
+		Player->ClientNotify(TEXT("Dafür ist kein Platz."));
+		return;
+	}
+	Storage->SetRecord(Record);
+	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
+	ShowStorage(Player, Character, Storage);
+}
+
 // ---------------------------------------------------------------- Handwerk und Bauen
 
 void AOWGGameMode::UseItem(AOWGPlayerController* Player, FName Item)
@@ -735,9 +948,8 @@ void AOWGGameMode::Craft(AOWGPlayerController* Player, FName RecipeId)
 	SavePlayer(Player);
 }
 
-void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId)
+void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, uint8 Rotation)
 {
-	constexpr double Grid = 50.0;
 	constexpr int64 InitialBurnTime = 900;
 
 	AOWGCharacter* Character = GetActingCharacter(Player);
@@ -753,48 +965,15 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId)
 		return;
 	}
 
-	// Vor die Figur, eingerastet auf Raster und 90 Grad, damit Teile buendig aneinander passen
-	const FVector Forward = Character->GetActorForwardVector();
-	const FVector Wanted = Character->GetActorLocation() + Forward * (150.0 + FMath::Max(Row->SizeX, Row->SizeY) * 50.0);
-	const double X = FMath::GridSnap(Wanted.X, Grid);
-	const double Y = FMath::GridSnap(Wanted.Y, Grid);
-	const float Yaw = float(FMath::GridSnap(Forward.Rotation().Yaw + 90.0, 90.0));
-
-	FCollisionQueryParams Params;
-	Params.AddIgnoredActor(Character);
-	FHitResult Ground;
-	if (!GetWorld()->LineTraceSingleByObjectType(Ground, FVector(X, Y, Character->GetActorLocation().Z + 500.0),
-		FVector(X, Y, -200.0), FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	if (Row->Function == EOWGBuildFunction::Field && Character->GetInventory()->GetToolPower(EOWGToolType::Hoe) <= 0)
 	{
-		Player->ClientNotify(TEXT("Hier ist kein Boden."));
+		Player->ClientNotify(TEXT("Zum Umgraben brauchst du eine Hacke."));
 		return;
 	}
-	const FVector Location(X, Y, Ground.ImpactPoint.Z);
-
-	const bool bOnGround = Cast<AOWGTestArena>(Ground.GetActor()) != nullptr;
-	if (Row->Function == EOWGBuildFunction::Field)
+	const FOWGPlacement Placement = FOWGPlacement::Compute(*Character, *Row, Rotation);
+	if (!Placement.Problem.IsEmpty())
 	{
-		if (Character->GetInventory()->GetToolPower(EOWGToolType::Hoe) <= 0)
-		{
-			Player->ClientNotify(TEXT("Zum Umgraben brauchst du eine Hacke."));
-			return;
-		}
-		if (!bOnGround || OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location))->WaterType == EOWGWaterType::Salt)
-		{
-			Player->ClientNotify(TEXT("Hier lässt sich kein Acker anlegen."));
-			return;
-		}
-	}
-
-	// Etwas kleiner pruefen, damit Teile einander beruehren duerfen
-	const FVector HalfSize = FVector(Row->SizeX, Row->SizeY, Row->SizeZ) * 50.0;
-	const FVector Center = Location + FVector(0.0, 0.0, HalfSize.Z + 3.0);
-	FCollisionObjectQueryParams Obstacles(ECC_WorldStatic);
-	Obstacles.AddObjectTypesToQuery(ECC_Pawn);
-	if (GetWorld()->OverlapAnyTestByObjectType(Center, FRotator(0.0, Yaw, 0.0).Quaternion(), Obstacles,
-		FCollisionShape::MakeBox(FVector(HalfSize.X * 0.88, HalfSize.Y * 0.88, FMath::Max(HalfSize.Z - 2.0, 1.0)))))
-	{
-		Player->ClientNotify(TEXT("Hier steht etwas im Weg. Rode erst Bäume und Felsen."));
+		Player->ClientNotify(Placement.Problem);
 		return;
 	}
 	if (!Character->GetInventory()->RemoveItems(Row->Cost))
@@ -809,8 +988,8 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId)
 	Record.Id = FGuid::NewGuid();
 	Record.Type = BuildableId;
 	Record.Owner = Player->ActiveCharacter->Summary.Id;
-	Record.Location = Location;
-	Record.Yaw = Yaw;
+	Record.Location = Placement.Location;
+	Record.Yaw = Placement.Yaw;
 	Record.Health = Row->Health;
 	Record.FuelUntil = bBurns ? UnixNow() + InitialBurnTime : 0;
 	SpawnBuilding(Record);
@@ -865,6 +1044,12 @@ void AOWGGameMode::Demolish(AOWGPlayerController* Player)
 	if (!Nearest)
 	{
 		Player->ClientNotify(TEXT("Hier steht nichts, das dir gehört."));
+		return;
+	}
+
+	if (!Nearest->GetRecord().Contents.IsEmpty())
+	{
+		Player->ClientNotify(TEXT("Räum das Lager erst aus."));
 		return;
 	}
 

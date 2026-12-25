@@ -15,6 +15,7 @@
 #include "OWGVitalsComponent.h"
 #include "SOWGGameMenu.h"
 #include "SOWGMenus.h"
+#include "SOWGStorageMenu.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
@@ -49,6 +50,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnShowCharacters.AddUObject(this, &UOWGUISubsystem::ShowCharacters);
 	Player->OnEnterWorld.AddUObject(this, &UOWGUISubsystem::ShowHud);
 	Player->OnNotify.AddUObject(this, &UOWGUISubsystem::Notify);
+	Player->OnShowStorage.AddUObject(this, &UOWGUISubsystem::ShowStorage);
 	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
 	// Ohne Server gibt es nichts zu spielen, also nach einem fragen.
@@ -81,6 +83,18 @@ void UOWGUISubsystem::ShowGameMenu()
 		SNew(SOWGGameMenu)
 		.Player(Player)
 		.Notice_UObject(this, &UOWGUISubsystem::GetNoticeText)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
+		true);
+}
+
+void UOWGUISubsystem::ShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own)
+{
+	SetWidget(
+		SNew(SOWGStorageMenu)
+		.Player(Player)
+		.Title(Title)
+		.Contents(Contents)
+		.Own(Own)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
 }
@@ -165,12 +179,15 @@ FText UOWGUISubsystem::GetInventoryText() const
 
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const TArray<FOWGItemStack>& Stacks = Inventory->GetStacks();
-	FString Text = TEXT("Mausrad: wählen | E/Linksklick: benutzen, angreifen | F: essen | X: abreißen | Tab: Menü\n");
+	FString Text = Player->PendingBuildable.IsNone()
+		? TEXT("Mausrad: wählen | E/Linksklick: benutzen, angreifen | F: essen | X: abreißen | C: absteigen | Tab: Menü\n")
+		: TEXT("Bauen: Linksklick setzt | R dreht | Rechtsklick beendet\n");
 	for (int32 Slot = 0; Slot < Stacks.Num(); ++Slot)
 	{
 		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stacks[Slot].Item);
-		Text += FString::Printf(TEXT("%s %d x %s\n"), Slot == Player->SelectedSlot ? TEXT(">") : TEXT("  "),
-			Stacks[Slot].Count, Row ? *Row->DisplayName : *Stacks[Slot].Item.ToString());
+		const FString Spoil = Stacks[Slot].SpoilIn > 0 ? FString::Printf(TEXT(" (%d min)"), Stacks[Slot].SpoilIn / 60) : FString();
+		Text += FString::Printf(TEXT("%s %d x %s%s\n"), Slot == Player->SelectedSlot ? TEXT(">") : TEXT("  "),
+			Stacks[Slot].Count, Row ? *Row->DisplayName : *Stacks[Slot].Item.ToString(), *Spoil);
 	}
 	return FText::FromString(Text);
 }

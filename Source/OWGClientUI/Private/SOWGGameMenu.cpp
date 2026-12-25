@@ -18,13 +18,6 @@ using namespace OWGSlate;
 
 namespace
 {
-	FString GetItemName(FName Item)
-	{
-		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
-		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Item);
-		return Row ? Row->DisplayName : Item.ToString();
-	}
-
 	FString DescribeCost(const TMap<FName, int32>& Cost)
 	{
 		FString Text;
@@ -243,9 +236,9 @@ FReply SOWGGameMenu::Build(FName Buildable)
 {
 	if (Player.IsValid())
 	{
-		Player->ServerBuild(Buildable);
+		Player->PendingBuildable = Buildable;
 	}
-	return FReply::Handled();
+	return Close();
 }
 
 FReply SOWGGameMenu::Give(TWeakObjectPtr<AOWGPlayerState> Target)

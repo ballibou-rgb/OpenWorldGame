@@ -16,9 +16,11 @@ Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
 ### Phase 6
 - **Welt:** 18 Biome als Kacheln (2 x 1,6 km), Tag/Nacht, Jahreszeiten, Start je Epoche in einem anderen Biom
 - **Überleben:** Leben, Hunger, Durst, Ausdauer, Temperatur mit Kleidung und Feuer, Rauch unter Dächern ohne Kamin
-- **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Bauen im Raster, Abreißen
+- **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Bauen im Raster mit Vorschau und Drehen, Abreißen
 - **Ackerbau:** Acker anlegen, düngen, säen (nur im passenden Biom), bewässern, ernten
 - **Tiere:** Flucht, Jagd, Zähmen, regelmäßige Erträge, 4 Bosse
+- **Lager und Vorräte:** Truhe, kühler Keller, Essen verdirbt zu Kompost
+- **Fortbewegung:** Reiten auf eigenen Transporttieren, Floß und Schiffe je Epoche, Schwimmen kostet Ausdauer
 - **Gesellschaft:** Aufgaben mit Stufenaufstieg, Gegenstände geben, Rezepte lehren, Gruppen, Diplomatie, PvP-Regeln
 
 ## Module
@@ -50,7 +52,7 @@ Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
   Vor einem öffentlichen Server braucht es den zentralen Key-Dienst und Verschlüsselung.
 - Figuren, Bäume und Felsen sind Grundformen als Platzhalter.
 - Zahlen (Schaden, Hunger, Kosten, Wachstum) sind geschätzt und noch nie ausbalanciert worden.
-- Noch nicht begonnen: Reiten, Wagen und fahrende Schiffe, Schwimmen, Lagerkisten, Verderb, Ausrüstung anlegen
-  (es zählt das Beste im Inventar), Bauvorschau, Geschichte, echte Landschaft mit World Partition, Ton
+- Noch nicht begonnen: Wagen, Mitfahrer auf Schiffen, Ausrüstung anlegen
+  (es zählt das Beste im Inventar), Geschichte, echte Landschaft mit World Partition, Ton
 - Es gibt keinen passenden PC: Gebaut wird mit `Scripts/cloud-build.sh` auf einem Mietserver. Zum Spielen und für
   Grafiken fehlt noch ein Rechner mit Grafikkarte. Der WebServer (3,8 GB RAM) reicht nur zum Betrieb des Prototyps.

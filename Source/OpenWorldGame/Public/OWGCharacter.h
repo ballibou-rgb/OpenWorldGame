@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "OWGTypes.h"
 #include "OWGCharacter.generated.h"
 
 class UInputAction;
@@ -10,7 +11,6 @@ class UOWGInventoryComponent;
 class UOWGVitalsComponent;
 class UStaticMeshComponent;
 struct FInputActionValue;
-struct FOWGCharacterSummary;
 
 /**
  * Spielfigur in Third-Person-Sicht. Die Bewegung laeuft ueber UCharacterMovementComponent:
@@ -34,6 +34,15 @@ public:
 
 	virtual float TakeDamage(float Damage, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
+	virtual void Tick(float DeltaSeconds) override;
+
+	// --- Reiten und Boote, nur Server
+	/** Aendert Aussehen und Tempo. MountId ist eine ID aus Animals oder Buildables, None = zu Fuss. */
+	void SetMount(FName MountId);
+	void SetMoveSpeed(float Speed);
+	TOptional<FOWGTamedAnimalRecord> RiddenAnimal;
+	TOptional<FOWGBuildingRecord> SailedBoat;
+
 	/** Nur Server: begrenzt, wie schnell ein Spieler zuschlagen kann */
 	double LastInteractTime = -1.0;
 
@@ -49,6 +58,10 @@ private:
 	void SelectPreviousItem();
 	void UseSelectedItem();
 	void Demolish();
+	void Dismount();
+	void RotatePreview();
+	void CancelPreview();
+	void UpdatePreview();
 	void ToggleMenu();
 	FName GetSelectedItem() const;
 	void ChangeSelection(int32 Step);
@@ -59,12 +72,28 @@ private:
 
 	UFUNCTION()
 	void OnRep_Appearance();
+	UFUNCTION()
+	void OnRep_MoveSpeed();
 
 	UPROPERTY(ReplicatedUsing = OnRep_Appearance)
 	FName Epoch;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Appearance)
 	bool bFemale = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Appearance)
+	FName Mount;
+
+	/** Kommt vom Server, damit die Vorhersage des Clients mit demselben Tempo rechnet. */
+	UPROPERTY(ReplicatedUsing = OnRep_MoveSpeed)
+	float MoveSpeed = 450.f;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> MountMesh;
+
+	/** Nur beim eigenen Client sichtbar */
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> PreviewMesh;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UOWGInventoryComponent> Inventory;
@@ -104,4 +133,13 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> MenuAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> DismountAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> RotateAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> CancelAction;
 };

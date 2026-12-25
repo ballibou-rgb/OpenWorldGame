@@ -64,6 +64,10 @@ struct OWGDATA_API FOWGBiomeRow : public FTableRowBase
 	UPROPERTY()
 	EOWGWaterType WaterType = EOWGWaterType::None;
 
+	/** Offenes Wasser: Zu Fuss schwimmt man hier, Aecker sind nicht moeglich. */
+	UPROPERTY()
+	bool bOpenWater = false;
+
 	/** Lage im Kachelraster der Welt */
 	UPROPERTY()
 	int32 TileX = 0;
@@ -123,6 +127,10 @@ struct OWGDATA_API FOWGItemRow : public FTableRowBase
 	/** Schutz vor Kaelte in Grad */
 	UPROPERTY()
 	int32 Warmth = 0;
+
+	/** Verdirbt nach so vielen Spielminuten zu Kompost, 0 = nie */
+	UPROPERTY()
+	int32 SpoilMinutes = 0;
 
 	/** Groesser 0: laesst sich auf einem Acker anbauen, aber nur in den Biomen aus Biomes. */
 	UPROPERTY()
@@ -279,7 +287,10 @@ enum class EOWGBuildFunction : uint8
 	VentedFire, // waermt ohne Rauch
 	Light,
 	Station,
-	Field
+	Field,
+	Storage,
+	CoolStorage, // Essen haelt dreimal so lange
+	Boat
 };
 
 USTRUCT()
@@ -321,6 +332,10 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 
 	UPROPERTY()
 	int32 Health = 100;
+
+	/** Nur Boote: Tempo auf dem Wasser */
+	UPROPERTY()
+	float Speed = 0.f;
 };
 
 UENUM()

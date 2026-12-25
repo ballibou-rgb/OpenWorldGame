@@ -43,7 +43,9 @@ public:
 	void Interact(AOWGCharacter* Character, FName SelectedItem);
 	void UseItem(AOWGPlayerController* Player, FName Item);
 	void Craft(AOWGPlayerController* Player, FName RecipeId);
-	void Build(AOWGPlayerController* Player, FName BuildableId);
+	void Build(AOWGPlayerController* Player, FName BuildableId, uint8 Rotation);
+	void Dismount(AOWGPlayerController* Player);
+	void MoveStorage(AOWGPlayerController* Player, FName Item, bool bStore);
 	void Demolish(AOWGPlayerController* Player);
 	void GiveItem(AOWGPlayerController* Player, AOWGPlayerState* Target, FName Item);
 	void Teach(AOWGPlayerController* Player, AOWGPlayerState* Target);
@@ -85,6 +87,9 @@ private:
 
 	void TickSurvival();
 	void TickBuildings();
+	/** Laesst Essen in Inventaren und Lagern altern. */
+	void TickSpoilage();
+	void UpdateMoveSpeed(AOWGCharacter* Character) const;
 	float GetFeltTemperature(const AOWGCharacter* Character) const;
 	bool IsUnderRoof(const AOWGCharacter* Character) const;
 	bool IsBuildingNear(const FVector& Location, double Distance, TFunctionRef<bool(const AOWGBuilding&)> Filter) const;
@@ -96,6 +101,10 @@ private:
 	void InteractWithField(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Field, FName Item);
 	void InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal, FName Item);
 	void AttackBuilding(AOWGPlayerController* Player, AOWGBuilding* Building, int32 Damage);
+	void MountAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal);
+	void MountBoat(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Boat);
+	AOWGAnimal* SpawnTamedAnimal(const FOWGTamedAnimalRecord& Record);
+	void ShowStorage(AOWGPlayerController* Player, const AOWGCharacter* Character, const AOWGBuilding* Storage) const;
 	void RemoveBuilding(AOWGBuilding* Building);
 	/** Ertrag nach dem Ressourcen-Multiplikator des Servers */
 	int32 ScaleYield(float Count) const;
@@ -116,6 +125,7 @@ private:
 	FTimerHandle AutosaveTimer;
 	FTimerHandle SurvivalTimer;
 	FTimerHandle BuildingTimer;
+	FTimerHandle SpoilageTimer;
 
 	UPROPERTY()
 	TArray<TObjectPtr<AOWGBuilding>> Buildings;

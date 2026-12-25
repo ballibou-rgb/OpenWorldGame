@@ -140,12 +140,12 @@ void AOWGGameMode::GiveItem(AOWGPlayerController* Player, AOWGPlayerState* Targe
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Item);
 	const int32 Count = Row ? FMath::Min(Character->GetInventory()->CountItem(Item), Row->MaxStack) : 0;
-	if (Count <= 0 || !Receiver->GetPawn<AOWGCharacter>()->GetInventory()->AddItem(Item, Count))
+	if (Count <= 0 || !UOWGInventoryComponent::Move(Character->GetInventory()->GetMutableStacks(),
+		Receiver->GetPawn<AOWGCharacter>()->GetInventory()->GetMutableStacks(), Item, Count))
 	{
 		Player->ClientNotify(TEXT("Die Übergabe hat nicht geklappt."));
 		return;
 	}
-	Character->GetInventory()->RemoveItems({ { Item, Count } });
 	Player->ClientNotify(FString::Printf(TEXT("%d x %s übergeben."), Count, *Row->DisplayName));
 	Receiver->ClientNotify(FString::Printf(TEXT("%s gibt dir %d x %s."), *Player->ActiveCharacter->Summary.Name, Count, *Row->DisplayName));
 

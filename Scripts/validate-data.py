@@ -71,6 +71,10 @@ def check_progression(epoch):
 for epoch_row in tables["Epochs"]:
     check_progression(epoch_row)
 
+water = next(row["Biomes"] for row in tables["ResourceNodes"] if row["DropItem"] == "FreshWater")
+errors += [f"Epochs/{row['Name']}: im Startbiom {row['StartBiome']} gibt es kein Suesswasser"
+           for row in tables["Epochs"] if row["StartBiome"] not in water]
+
 tiles = [(row["TileX"], row["TileY"]) for row in tables["Biomes"]]
 if len(set(tiles)) != len(tiles):
     errors.append("Biomes: zwei Biome liegen auf derselben Kachel")

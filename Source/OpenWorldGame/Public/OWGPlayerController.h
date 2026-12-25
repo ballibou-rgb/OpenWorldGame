@@ -5,6 +5,7 @@
 #include "OWGTypes.h"
 #include "OWGPlayerController.generated.h"
 
+class AOWGBuilding;
 class AOWGPlayerState;
 struct FOWGRecipeRow;
 
@@ -54,6 +55,10 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientNotify(const FString& Message);
 
+	/** Beide Seiten zusammen, damit die Anzeige zueinander passt */
+	UFUNCTION(Client, Reliable)
+	void ClientShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);
+
 	// --- Client -> Server
 	UFUNCTION(Server, Reliable)
 	void ServerAuthenticate(const FString& Key);
@@ -71,7 +76,15 @@ public:
 	void ServerCraft(FName Recipe);
 
 	UFUNCTION(Server, Reliable)
-	void ServerBuild(FName Buildable);
+	void ServerBuild(FName Buildable, uint8 Rotation);
+
+	/** Absteigen oder vom Boot gehen */
+	UFUNCTION(Server, Reliable)
+	void ServerDismount();
+
+	/** Bewegt einen Stapel zwischen Inventar und geoeffnetem Lager. */
+	UFUNCTION(Server, Reliable)
+	void ServerMoveStorage(FName Item, bool bStore);
 
 	/** Reisst das naechste eigene Bauteil vor der Figur ab. */
 	UFUNCTION(Server, Reliable)
@@ -103,6 +116,9 @@ public:
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnShowCharacters, const TArray<FOWGCharacterSummary>&, const TArray<FName>&, const FString&);
 	FOnShowCharacters OnShowCharacters;
 
+	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnShowStorage, const FString&, const TArray<FOWGItemStack>&, const TArray<FOWGItemStack>&);
+	FOnShowStorage OnShowStorage;
+
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnNotify, const FString&);
 	FOnNotify OnNotify;
 
@@ -111,6 +127,9 @@ public:
 
 	/** Nur Client: gewaehlter Platz im Inventar */
 	int32 SelectedSlot = 0;
+	/** Nur Client: Bauteil, das gerade platziert wird, sonst None */
+	FName PendingBuildable;
+	uint8 PendingRotation = 0;
 
 	virtual void AcknowledgePossession(APawn* P) override;
 	virtual void PawnLeavingGame() override;
@@ -127,6 +146,7 @@ public:
 
 	/** Gruppe, die den Spieler eingeladen hat */
 	FGuid PendingInvite;
+	TWeakObjectPtr<AOWGBuilding> OpenStorage;
 	double NextActionTime = 0.0;
 
 private:

@@ -23,6 +23,7 @@
 #include "OWGDataSubsystem.h"
 #include "OWGGameMode.h"
 #include "OWGInventoryComponent.h"
+#include "OWGPlacement.h"
 #include "OWGPlayerController.h"
 #include "OWGTypes.h"
 #include "OWGVitalsComponent.h"
@@ -62,6 +63,22 @@ AOWGCharacter::AOWGCharacter()
 	Body->SetRelativeScale3D(FVector(0.7f, 0.7f, 1.8f));
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+	MountMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mount"));
+	MountMesh->SetupAttachment(RootComponent);
+	MountMesh->SetStaticMesh(Cube.Object);
+	MountMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	MountMesh->SetVisibility(false);
+
+	PreviewMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Preview"));
+	PreviewMesh->SetupAttachment(RootComponent);
+	PreviewMesh->SetUsingAbsoluteLocation(true);
+	PreviewMesh->SetUsingAbsoluteRotation(true);
+	PreviewMesh->SetUsingAbsoluteScale(true);
+	PreviewMesh->SetStaticMesh(Cube.Object);
+	PreviewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PreviewMesh->SetCastShadow(false);
+	PreviewMesh->SetVisibility(false);
+
 	UStaticMeshComponent* Face = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Face"));
 	Face->SetupAttachment(RootComponent);
 	Face->SetStaticMesh(Cube.Object);
@@ -70,11 +87,22 @@ AOWGCharacter::AOWGCharacter()
 	Face->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
+void AOWGCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (IsLocallyControlled())
+	{
+		UpdatePreview();
+	}
+}
+
 void AOWGCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AOWGCharacter, Epoch);
 	DOREPLIFETIME(AOWGCharacter, bFemale);
+	DOREPLIFETIME(AOWGCharacter, Mount);
+	DOREPLIFETIME(AOWGCharacter, MoveSpeed);
 }
 
 void AOWGCharacter::SetIdentity(const FOWGCharacterSummary& Summary)
@@ -82,6 +110,23 @@ void AOWGCharacter::SetIdentity(const FOWGCharacterSummary& Summary)
 	Epoch = Summary.Epoch;
 	bFemale = Summary.bFemale;
 	OnRep_Appearance();
+}
+
+void AOWGCharacter::SetMount(FName MountId)
+{
+	Mount = MountId;
+	OnRep_Appearance();
+}
+
+void AOWGCharacter::SetMoveSpeed(float Speed)
+{
+	MoveSpeed = Speed;
+	OnRep_MoveSpeed();
+}
+
+void AOWGCharacter::OnRep_MoveSpeed()
+{
+	GetCharacterMovement()->MaxWalkSpeed = MoveSpeed;
 }
 
 void AOWGCharacter::OnRep_Appearance()
@@ -99,6 +144,32 @@ void AOWGCharacter::OnRep_Appearance()
 	if (UMaterialInstanceDynamic* Material = Body->CreateAndSetMaterialInstanceDynamic(0))
 	{
 		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->Color)));
+	}
+
+	// Reittier oder Boot steht auf dem Boden, die Figur sitzt darauf.
+	FVector MountSize = FVector::ZeroVector;
+	FString MountColor;
+	if (const FOWGAnimalRow* Animal = Data.Find<FOWGAnimalRow>(Data.Animals, Mount))
+	{
+		MountSize = FVector(Animal->Size * 1.4, Animal->Size * 0.7, Animal->Size);
+		MountColor = Animal->Color;
+	}
+	else if (const FOWGBuildableRow* Boat = Data.Find<FOWGBuildableRow>(Data.Buildables, Mount))
+	{
+		MountSize = FVector(Boat->SizeX, Boat->SizeY, Boat->SizeZ);
+		MountColor = Boat->Color;
+	}
+	const bool bMounted = MountSize.Z > 0.0;
+	Body->SetRelativeLocation(FVector(0.0, 0.0, MountSize.Z * 60.0));
+	MountMesh->SetVisibility(bMounted);
+	if (bMounted)
+	{
+		MountMesh->SetRelativeScale3D(MountSize);
+		MountMesh->SetRelativeLocation(FVector(0.0, 0.0, MountSize.Z * 50.0 - 90.0));
+		if (UMaterialInstanceDynamic* Material = MountMesh->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(MountColor)));
+		}
 	}
 }
 
@@ -119,6 +190,9 @@ void AOWGCharacter::CreateInput()
 	UseAction = MakeAction(EInputActionValueType::Boolean);
 	DemolishAction = MakeAction(EInputActionValueType::Boolean);
 	MenuAction = MakeAction(EInputActionValueType::Boolean);
+	DismountAction = MakeAction(EInputActionValueType::Boolean);
+	RotateAction = MakeAction(EInputActionValueType::Boolean);
+	CancelAction = MakeAction(EInputActionValueType::Boolean);
 
 	InputMapping = NewObject<UInputMappingContext>(this);
 
@@ -149,6 +223,9 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(UseAction, EKeys::F);
 	InputMapping->MapKey(DemolishAction, EKeys::X);
 	InputMapping->MapKey(MenuAction, EKeys::Tab);
+	InputMapping->MapKey(DismountAction, EKeys::C);
+	InputMapping->MapKey(RotateAction, EKeys::R);
+	InputMapping->MapKey(CancelAction, EKeys::RightMouseButton);
 }
 
 void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -180,6 +257,9 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(UseAction, ETriggerEvent::Started, this, &AOWGCharacter::UseSelectedItem);
 	Input->BindAction(DemolishAction, ETriggerEvent::Started, this, &AOWGCharacter::Demolish);
 	Input->BindAction(MenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMenu);
+	Input->BindAction(DismountAction, ETriggerEvent::Started, this, &AOWGCharacter::Dismount);
+	Input->BindAction(RotateAction, ETriggerEvent::Started, this, &AOWGCharacter::RotatePreview);
+	Input->BindAction(CancelAction, ETriggerEvent::Started, this, &AOWGCharacter::CancelPreview);
 }
 
 void AOWGCharacter::Move(const FInputActionValue& Value)
@@ -251,7 +331,61 @@ void AOWGCharacter::ToggleMenu()
 
 void AOWGCharacter::RequestInteract()
 {
+	// Im Baumodus setzt derselbe Klick das Bauteil.
+	AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	if (Player && !Player->PendingBuildable.IsNone())
+	{
+		Player->ServerBuild(Player->PendingBuildable, Player->PendingRotation);
+		return;
+	}
 	ServerInteract(GetSelectedItem());
+}
+
+void AOWGCharacter::Dismount()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->ServerDismount();
+	}
+}
+
+void AOWGCharacter::RotatePreview()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->PendingRotation = uint8((Player->PendingRotation + 1) % 4);
+	}
+}
+
+void AOWGCharacter::CancelPreview()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->PendingBuildable = FName();
+	}
+}
+
+void AOWGCharacter::UpdatePreview()
+{
+	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGBuildableRow* Row = Player ? Data.Find<FOWGBuildableRow>(Data.Buildables, Player->PendingBuildable) : nullptr;
+	PreviewMesh->SetVisibility(Row != nullptr);
+	if (!Row)
+	{
+		return;
+	}
+
+	const FOWGPlacement Placement = FOWGPlacement::Compute(*this, *Row, Player->PendingRotation);
+	PreviewMesh->SetWorldLocationAndRotation(
+		Placement.Location + FVector(0.0, 0.0, Row->SizeZ * 50.0 + 1.0), FRotator(0.0, Placement.Yaw, 0.0));
+	PreviewMesh->SetWorldScale3D(FVector(Row->SizeX, Row->SizeY, Row->SizeZ));
+	// Gibt das vorhandene Material zurueck, wenn es schon dynamisch ist.
+	if (UMaterialInstanceDynamic* Material = PreviewMesh->CreateDynamicMaterialInstance(0))
+	{
+		Material->SetVectorParameterValue(TEXT("Color"),
+			Placement.Problem.IsEmpty() ? FLinearColor(0.1f, 0.8f, 0.2f) : FLinearColor(0.9f, 0.1f, 0.1f));
+	}
 }
 
 void AOWGCharacter::ServerInteract_Implementation(FName SelectedItem)

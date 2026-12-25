@@ -1,5 +1,7 @@
 #pragma once
 
+#include "OWGDataRows.h"
+#include "OWGDataSubsystem.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
@@ -21,5 +23,12 @@ namespace OWGSlate
 			[
 				Row
 			];
+	}
+
+	inline FString GetItemName(FName Item)
+	{
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Item);
+		return Row ? Row->DisplayName : Item.ToString();
 	}
 }

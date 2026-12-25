@@ -14,6 +14,10 @@ struct OWGCORE_API FOWGItemStack
 
 	UPROPERTY()
 	int32 Count = 0;
+
+	/** Sekunden bis zum Verderben, 0 = haelt ewig. Zaehlt nur, waehrend der Besitzer im Spiel ist. */
+	UPROPERTY()
+	int32 SpoilIn = 0;
 };
 
 /** Was der Client in der Charakterauswahl sieht. */
@@ -161,6 +165,10 @@ struct OWGCORE_API FOWGBuildingRecord
 
 	UPROPERTY()
 	bool bWatered = false;
+
+	/** Nur Lager */
+	UPROPERTY()
+	TArray<FOWGItemStack> Contents;
 };
 
 /** Ein gezaehmtes Tier. Wilde Tiere werden nicht gespeichert. */

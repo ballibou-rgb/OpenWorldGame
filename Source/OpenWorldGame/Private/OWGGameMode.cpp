@@ -153,6 +153,7 @@ void AOWGGameMode::StartWorld()
 	Timers.SetTimer(AutosaveTimer, this, &AOWGGameMode::SaveAll, ServerConfig->AutosaveSeconds, /*bLoop*/ true);
 	Timers.SetTimer(SurvivalTimer, this, &AOWGGameMode::TickSurvival, 1.f, /*bLoop*/ true);
 	Timers.SetTimer(BuildingTimer, this, &AOWGGameMode::TickBuildings, 5.f, /*bLoop*/ true);
+	Timers.SetTimer(SpoilageTimer, this, &AOWGGameMode::TickSpoilage, 60.f, /*bLoop*/ true);
 }
 
 AOWGGameState* AOWGGameMode::GetWorldState() const
@@ -162,6 +163,14 @@ AOWGGameState* AOWGGameMode::GetWorldState() const
 
 void AOWGGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (Database.IsOpen())
+	{
+		// Reittiere und Boote dort abstellen, wo ihre Reiter gerade sind
+		for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
+		{
+			Dismount(*It);
+		}
+	}
 	SaveAll();
 	Database.Close();
 	Super::EndPlay(EndPlayReason);
@@ -337,6 +346,7 @@ APawn* AOWGGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, 
 		Character->SetIdentity(Record.Summary);
 		Character->GetInventory()->SetStacks(Record.Inventory);
 		Character->GetVitals()->SetVitals(Record.Vitals);
+		UpdateMoveSpeed(Character);
 	}
 	return Character;
 }

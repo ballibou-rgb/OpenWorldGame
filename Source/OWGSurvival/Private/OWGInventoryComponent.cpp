@@ -22,22 +22,36 @@ void UOWGInventoryComponent::SetStacks(const TArray<FOWGItemStack>& NewStacks)
 
 bool UOWGInventoryComponent::AddItem(FName Item, int32 Count)
 {
+	return AddToStacks(Stacks, Item, Count, /*SpoilIn*/ -1);
+}
+
+bool UOWGInventoryComponent::AddToStacks(TArray<FOWGItemStack>& Target, FName Item, int32 Count, int32 SpoilIn)
+{
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Item);
 	if (!Row || Count <= 0)
 	{
 		return false;
 	}
+	if (SpoilIn < 0)
+	{
+		SpoilIn = Row->SpoilMinutes * 60;
+	}
 
 	// Auf einer Kopie arbeiten, damit bei Platzmangel nichts halb hinzugefuegt wird.
-	TArray<FOWGItemStack> Result = Stacks;
+	TArray<FOWGItemStack> Result = Target;
 	for (FOWGItemStack& Stack : Result)
 	{
 		if (Stack.Item == Item && Stack.Count < Row->MaxStack)
 		{
 			const int32 Added = FMath::Min(Count, Row->MaxStack - Stack.Count);
-			Stack.Count += Added;
-			Count -= Added;
+			if (Added > 0)
+			{
+				// Frisches und Altes gemischt: Haltbarkeit im Verhaeltnis der Mengen
+				Stack.SpoilIn = int32((int64(Stack.SpoilIn) * Stack.Count + int64(SpoilIn) * Added) / (Stack.Count + Added));
+				Stack.Count += Added;
+				Count -= Added;
+			}
 		}
 	}
 	while (Count > 0)
@@ -49,11 +63,63 @@ bool UOWGInventoryComponent::AddItem(FName Item, int32 Count)
 		FOWGItemStack& Stack = Result.AddDefaulted_GetRef();
 		Stack.Item = Item;
 		Stack.Count = FMath::Min(Count, Row->MaxStack);
+		Stack.SpoilIn = SpoilIn;
 		Count -= Stack.Count;
 	}
 
-	Stacks = MoveTemp(Result);
+	Target = MoveTemp(Result);
 	return true;
+}
+
+bool UOWGInventoryComponent::Move(TArray<FOWGItemStack>& From, TArray<FOWGItemStack>& To, FName Item, int32 Count)
+{
+	TArray<FOWGItemStack> NewFrom = From;
+	TArray<FOWGItemStack> NewTo = To;
+	for (int32 Index = NewFrom.Num() - 1; Index >= 0 && Count > 0; --Index)
+	{
+		if (NewFrom[Index].Item != Item)
+		{
+			continue;
+		}
+		const int32 Moved = FMath::Min(Count, NewFrom[Index].Count);
+		if (!AddToStacks(NewTo, Item, Moved, NewFrom[Index].SpoilIn))
+		{
+			return false;
+		}
+		Count -= Moved;
+		NewFrom[Index].Count -= Moved;
+		if (NewFrom[Index].Count == 0)
+		{
+			NewFrom.RemoveAt(Index);
+		}
+	}
+	if (Count > 0)
+	{
+		return false;
+	}
+	From = MoveTemp(NewFrom);
+	To = MoveTemp(NewTo);
+	return true;
+}
+
+bool UOWGInventoryComponent::Spoil(TArray<FOWGItemStack>& Target, int32 Seconds)
+{
+	bool bSpoiled = false;
+	for (FOWGItemStack& Stack : Target)
+	{
+		if (Stack.SpoilIn <= 0)
+		{
+			continue;
+		}
+		Stack.SpoilIn -= Seconds;
+		if (Stack.SpoilIn <= 0)
+		{
+			Stack.Item = TEXT("Compost");
+			Stack.SpoilIn = 0;
+			bSpoiled = true;
+		}
+	}
+	return bSpoiled;
 }
 
 int32 UOWGInventoryComponent::CountItem(FName Item) const
