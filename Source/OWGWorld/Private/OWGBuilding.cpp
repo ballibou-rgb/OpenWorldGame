@@ -3,11 +3,11 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/DateTime.h"
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGSurface.h"
 #include "UObject/ConstructorHelpers.h"
 
 TFunction<bool(const AOWGBuilding&, const AActor*)> AOWGBuilding::CanSeeTrap;
@@ -169,10 +169,7 @@ void AOWGBuilding::OnRep_Type()
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		if (UMaterialInstanceDynamic* Material = Mesh->CreateAndSetMaterialInstanceDynamic(0))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->Color)));
-		}
+		OWGSurface::SetColor(*Mesh, Row->Color);
 	}
 }
 
@@ -196,10 +193,6 @@ void AOWGBuilding::OnRep_State()
 	CropMesh->SetRelativeLocation(FVector(0.f, 0.f, bRipe ? 60.f : 25.f));
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		if (UMaterialInstanceDynamic* Material = CropMesh->CreateAndSetMaterialInstanceDynamic(0))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"),
-				bRipe ? FLinearColor(0.7f, 0.5f, 0.05f) : FLinearColor(0.1f, 0.35f, 0.05f));
-		}
+		OWGSurface::SetColor(*CropMesh, bRipe ? FLinearColor(0.7f, 0.5f, 0.05f) : FLinearColor(0.1f, 0.35f, 0.05f));
 	}
 }

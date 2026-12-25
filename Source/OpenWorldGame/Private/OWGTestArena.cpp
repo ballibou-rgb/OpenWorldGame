@@ -16,6 +16,7 @@
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
+#include "OWGSurface.h"
 #include "OWGTerrainChunk.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -175,7 +176,7 @@ void AOWGTestArena::RebuildGround()
 				Patch->SetRelativeScale3D(FVector((End - First) * Size / 100.0, (EndRow - FirstRow) * Size / 100.0, 1.0));
 				Patch->SetCollisionProfileName(TEXT("BlockAll"));
 				// Dasselbe Material wie die Kachel, damit Schnee und Biomfarbe mitwechseln
-				Patch->SetMaterial(0, Tiles[Tile]->CreateDynamicMaterialInstance(0));
+				Patch->SetMaterial(0, OWGSurface::Get(*Tiles[Tile]));
 				Patch->RegisterComponent();
 				Patches.Add(Patch);
 				TileOfPatch.Add(Patch, Tile);
@@ -193,10 +194,9 @@ void AOWGTestArena::ColorTiles()
 	for (int32 Index = 0; Index < Tiles.Num(); ++Index)
 	{
 		const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeOfTile(Index));
-		UMaterialInstanceDynamic* Material = Tiles[Index]->CreateDynamicMaterialInstance(0);
-		if (Biome && Material)
+		if (Biome)
 		{
-			Material->SetVectorParameterValue(TEXT("Color"),
+			OWGSurface::SetColor(*Tiles[Index],
 				!Biome->bOpenWater && OWGWeather::GetAirTemperature(*Biome, ShownSeason, false) <= 0.f ? SnowColor : FLinearColor(FColor::FromHex(Biome->Color)));
 		}
 	}

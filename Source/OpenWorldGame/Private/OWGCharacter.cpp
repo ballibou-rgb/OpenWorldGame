@@ -18,7 +18,6 @@
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -27,6 +26,7 @@
 #include "OWGPlacement.h"
 #include "OWGPlayerController.h"
 #include "OWGPlayerSettings.h"
+#include "OWGSurface.h"
 #include "OWGTypes.h"
 #include "OWGTerrainChunk.h"
 #include "OWGVitalsComponent.h"
@@ -149,10 +149,7 @@ void AOWGCharacter::OnRep_Appearance()
 	// Platzhalter-Optik: Farbe zeigt die Epoche, Statur das Geschlecht.
 	const float Width = bFemale ? 0.55f : 0.7f;
 	Body->SetRelativeScale3D(FVector(Width, Width, 1.8f));
-	if (UMaterialInstanceDynamic* Material = Body->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->Color)));
-	}
+	OWGSurface::SetColor(*Body, Row->Color);
 
 	// Reittier oder Boot steht auf dem Boden, die Figur sitzt darauf.
 	FVector MountSize = FVector::ZeroVector;
@@ -174,10 +171,7 @@ void AOWGCharacter::OnRep_Appearance()
 	{
 		MountMesh->SetRelativeScale3D(MountSize);
 		MountMesh->SetRelativeLocation(FVector(0.0, 0.0, MountSize.Z * 50.0 - 90.0));
-		if (UMaterialInstanceDynamic* Material = MountMesh->CreateAndSetMaterialInstanceDynamic(0))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(MountColor)));
-		}
+		OWGSurface::SetColor(*MountMesh, MountColor);
 	}
 }
 
@@ -629,13 +623,9 @@ void AOWGCharacter::UpdatePreview()
 	PreviewMesh->SetWorldLocationAndRotation(
 		Placement.Location + FVector(0.0, 0.0, Row->SizeZ * 50.0 + 1.0), FRotator(0.0, Placement.Yaw, 0.0));
 	PreviewMesh->SetWorldScale3D(FVector(Row->SizeX, Row->SizeY, Row->SizeZ));
-	// Gibt das vorhandene Material zurueck, wenn es schon dynamisch ist.
-	if (UMaterialInstanceDynamic* Material = PreviewMesh->CreateDynamicMaterialInstance(0))
-	{
-		Material->SetVectorParameterValue(TEXT("Color"),
-			!Placement.Problem.IsEmpty() ? FLinearColor(0.9f, 0.1f, 0.1f)
-			: Placement.bSnapped ? FLinearColor(0.1f, 0.5f, 0.9f) : FLinearColor(0.1f, 0.8f, 0.2f));
-	}
+	OWGSurface::SetColor(*PreviewMesh,
+		!Placement.Problem.IsEmpty() ? FLinearColor(0.9f, 0.1f, 0.1f)
+		: Placement.bSnapped ? FLinearColor(0.1f, 0.5f, 0.9f) : FLinearColor(0.1f, 0.8f, 0.2f));
 }
 
 void AOWGCharacter::ServerInteract_Implementation(FName SelectedItem)

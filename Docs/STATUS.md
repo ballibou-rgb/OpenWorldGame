@@ -8,7 +8,8 @@ Neustart mit vorhandenem Spielstand und die erste Verbindung eines Clients.
 25.12.: Ein Linux-Client (Debian, GTX 1070) hat sich verbunden, den Boden und die Rohstoffe geladen und die Welt betreten.
 Am selben Abend liefen auch Wetter, Feuer, Kampf, Begleiter, Graben und die neuen Menüs durch den echten Build. Server und Client starten,
 die Menüs sind auf dem Rechner bestätigt, das Spielen selbst noch nicht.
-Der Linux-Client ist auf `datanet` ebenfalls gebaut und gepackt (alter Stand `fd137ad`). Auf dem Gentoo-Rechner startet er und zeigt das Menü, eine Verbindung zum Server kam noch nicht zustande. Auf dem Gentoo-Rechner fehlt noch die Engine.
+Tagsüber sind Himmel, Boden, Bäume, Steine, Figur und Spielanzeige zu sehen (Bild vom 26.12.). Es fehlten alle Farben, weil die Grundformen
+ein Gittermaterial ohne Farbeinstellung haben, dazu Rillen im Boden. Behoben mit `OWGSurface`, wie der Mond noch nicht gebaut.
 
 ## Phasen
 | Phase | Inhalt | Code | Im Spiel getestet |

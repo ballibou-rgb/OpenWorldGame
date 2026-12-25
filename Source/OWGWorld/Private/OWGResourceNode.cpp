@@ -2,10 +2,10 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGSurface.h"
 
 AOWGResourceNode::AOWGResourceNode()
 {
@@ -99,14 +99,11 @@ void AOWGResourceNode::OnRep_NodeType()
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		if (UMaterialInstanceDynamic* Material = Trunk->CreateAndSetMaterialInstanceDynamic(0))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->Color)));
-		}
+		OWGSurface::SetColor(*Trunk, Row->Color);
 		// Nur Baeume haben eine Krone.
-		if (UMaterialInstanceDynamic* Material = Row->bIsTree ? Crown->CreateAndSetMaterialInstanceDynamic(0) : nullptr)
+		if (Row->bIsTree)
 		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->CrownColor)));
+			OWGSurface::SetColor(*Crown, Row->CrownColor);
 		}
 	}
 }

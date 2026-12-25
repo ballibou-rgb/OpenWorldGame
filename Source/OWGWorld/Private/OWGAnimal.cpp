@@ -6,11 +6,11 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/DateTime.h"
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGSurface.h"
 #include "UObject/ConstructorHelpers.h"
 
 TFunction<void(AOWGAnimal&, AActor&)> AOWGAnimal::OnStrike;
@@ -117,10 +117,7 @@ void AOWGAnimal::OnRep_Type()
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		if (UMaterialInstanceDynamic* Material = Body->CreateDynamicMaterialInstance(0))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->Color)));
-		}
+		OWGSurface::SetColor(*Body, Row->Color);
 	}
 }
 
