@@ -69,6 +69,7 @@ private:
 	void UpdatePreview();
 	void ToggleMenu();
 	void ToggleMap();
+	void TogglePause();
 	void ToggleBuildMenu();
 	void ToggleInventory();
 	void ToggleSnapping();
@@ -152,6 +153,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> MapAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> PauseAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> BuildMenuAction;

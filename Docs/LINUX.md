@@ -41,3 +41,13 @@ Greift die Grenze nicht, startet kein Build. `Scripts/engine.sh check` zeigt den
 | OpenRC | `Deploy/owg-server.initd` |
 
 Beide lesen `/etc/owg/<name>.env`, Vorlage ist `Deploy/example.env`. Die Anleitung steht oben in der jeweiligen Datei.
+
+## Client starten
+`Scripts/build.sh client` legt `spielstart.sh` in den Ordner `Dist/LinuxClient`. Den Ordner auf den Spielrechner kopieren und dort
+einmal als normaler Benutzer ausführen:
+
+```bash
+./spielstart.sh --einrichten
+```
+
+Das legt einen Eintrag im Startmenü und, falls vorhanden, ein Symbol auf dem Desktop an. Beendet wird über `Esc` und "Spiel beenden".

@@ -198,6 +198,7 @@ void AOWGCharacter::CreateInput()
 	DismountAction = MakeAction(EInputActionValueType::Boolean);
 	SneakAction = MakeAction(EInputActionValueType::Boolean);
 	MapAction = MakeAction(EInputActionValueType::Boolean);
+	PauseAction = MakeAction(EInputActionValueType::Boolean);
 	BuildMenuAction = MakeAction(EInputActionValueType::Boolean);
 	InventoryAction = MakeAction(EInputActionValueType::Boolean);
 	SnapAction = MakeAction(EInputActionValueType::Boolean);
@@ -240,6 +241,7 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(DismountAction, EKeys::C);
 	InputMapping->MapKey(SneakAction, EKeys::LeftControl);
 	InputMapping->MapKey(MapAction, EKeys::M);
+	InputMapping->MapKey(PauseAction, EKeys::Escape);
 	InputMapping->MapKey(RotateAction, EKeys::R);
 	InputMapping->MapKey(CancelAction, EKeys::RightMouseButton);
 }
@@ -274,6 +276,7 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(DemolishAction, ETriggerEvent::Started, this, &AOWGCharacter::Demolish);
 	Input->BindAction(MenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMenu);
 	Input->BindAction(MapAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMap);
+	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AOWGCharacter::TogglePause);
 	Input->BindAction(BuildMenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleBuildMenu);
 	Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleInventory);
 	Input->BindAction(SnapAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleSnapping);
@@ -394,6 +397,14 @@ void AOWGCharacter::ToggleMap()
 	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
 	{
 		Player->OnToggleMap.Broadcast();
+	}
+}
+
+void AOWGCharacter::TogglePause()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->OnTogglePause.Broadcast();
 	}
 }
 

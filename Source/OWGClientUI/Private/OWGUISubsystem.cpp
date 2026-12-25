@@ -60,6 +60,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnToggleInventory.AddUObject(this, &UOWGUISubsystem::ShowInventory);
 	Player->OnToggleBuildMenu.AddUObject(this, &UOWGUISubsystem::ShowBuildMenu);
 	Player->OnToggleMap.AddUObject(this, &UOWGUISubsystem::ShowMap);
+	Player->OnTogglePause.AddUObject(this, &UOWGUISubsystem::ShowPause);
 	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
 	// Ohne Server gibt es nichts zu spielen, also nach einem fragen.
@@ -131,6 +132,15 @@ void UOWGUISubsystem::ShowMap()
 {
 	SetWidget(
 		SNew(SOWGMapMenu)
+		.Player(Player)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
+		true);
+}
+
+void UOWGUISubsystem::ShowPause()
+{
+	SetWidget(
+		SNew(SOWGPauseMenu)
 		.Player(Player)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
@@ -242,7 +252,7 @@ FText UOWGUISubsystem::GetInventoryText() const
 	const bool bBuilding = !Player->PendingBuildable.IsNone();
 	FString Text = bBuilding
 		? FString::Printf(TEXT("Bauen: Linksklick setzt | Mausrad oder R dreht | Alt: Einrasten %s | Rechtsklick beendet\n"), Player->bSnapping ? TEXT("an") : TEXT("aus"))
-		: FString(TEXT("Tab: Inventar | B: Bauen | J: Aufgaben und Gruppe | M: Karte | E: benutzen, angreifen | F: essen, anlegen | X: abreißen | C: absteigen | Strg: schleichen\n"));
+		: FString(TEXT("Tab: Inventar | B: Bauen | J: Aufgaben und Gruppe | M: Karte | E: benutzen, angreifen | F: essen, anlegen | X: abreißen | C: absteigen | Strg: schleichen | Esc: beenden\n"));
 	if (!bBuilding && Stacks.IsValidIndex(Player->SelectedSlot))
 	{
 		const FOWGItemStack& Stack = Stacks[Player->SelectedSlot];

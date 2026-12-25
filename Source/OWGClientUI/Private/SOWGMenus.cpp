@@ -29,6 +29,15 @@ namespace
 			];
 	}
 
+	FReply QuitGame(const TWeakObjectPtr<AOWGPlayerController>& Player)
+	{
+		if (Player.IsValid())
+		{
+			Player->ConsoleCommand(TEXT("quit"));
+		}
+		return FReply::Handled();
+	}
+
 	FString GetEpochName(FName Epoch)
 	{
 		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
@@ -61,6 +70,7 @@ void SOWGConnectMenu::Construct(const FArguments& InArgs)
 	AddRow(Box, MakeText(TEXT("Oder Adresse eingeben"), 16));
 	AddRow(Box, SAssignNew(Address, SEditableTextBox).Text(FText::FromString(OWGBuildSettings::DefaultServerAddress)));
 	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGConnectMenu::Connect)[MakeText(TEXT("Verbinden"), 16)]);
+	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGConnectMenu::Quit)[MakeText(TEXT("Spiel beenden"), 16)]);
 	ChildSlot[MakeScreen(Box)];
 
 	LoadList();
@@ -147,6 +157,35 @@ FReply SOWGConnectMenu::ConnectTo(FString Target)
 	return FReply::Handled();
 }
 
+FReply SOWGConnectMenu::Quit()
+{
+	return QuitGame(Player);
+}
+
+void SOWGPauseMenu::Construct(const FArguments& InArgs)
+{
+	Player = InArgs._Player;
+	OnClose = InArgs._OnClose;
+
+	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	AddRow(Box, MakeText(TEXT("Pause"), 24));
+	AddRow(Box, MakeText(TEXT("Die Welt läuft weiter, deine Figur ist nicht geschützt."), 14));
+	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGPauseMenu::Close)[MakeText(TEXT("Weiterspielen"), 16)]);
+	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGPauseMenu::Quit)[MakeText(TEXT("Spiel beenden"), 16)]);
+	ChildSlot[MakeScreen(Box)];
+}
+
+FReply SOWGPauseMenu::Close()
+{
+	OnClose.ExecuteIfBound();
+	return FReply::Handled();
+}
+
+FReply SOWGPauseMenu::Quit()
+{
+	return QuitGame(Player);
+}
+
 void SOWGCharacterMenu::Construct(const FArguments& InArgs)
 {
 	Player = InArgs._Player;
@@ -172,6 +211,7 @@ void SOWGCharacterMenu::Construct(const FArguments& InArgs)
 		AddRow(Box, SNew(SButton).OnClicked(this, &SOWGCharacterMenu::ToggleGender)[SNew(STextBlock).Text(this, &SOWGCharacterMenu::GetGenderText)]);
 		AddRow(Box, SNew(SButton).OnClicked(this, &SOWGCharacterMenu::Create)[MakeText(TEXT("Erstellen"), 16)]);
 	}
+	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGCharacterMenu::Quit)[MakeText(TEXT("Spiel beenden"), 16)]);
 	ChildSlot[MakeScreen(Box)];
 }
 
@@ -182,6 +222,11 @@ FReply SOWGCharacterMenu::Select(FGuid CharacterId)
 		Player->ServerSelectCharacter(CharacterId);
 	}
 	return FReply::Handled();
+}
+
+FReply SOWGCharacterMenu::Quit()
+{
+	return QuitGame(Player);
 }
 
 FReply SOWGCharacterMenu::NextEpoch()

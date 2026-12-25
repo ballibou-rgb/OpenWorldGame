@@ -5,7 +5,7 @@
 **Aktuell:** Der Linux-Server ist auf `datanet` erfolgreich mit UE 5.8.4 gebaut und gepackt. Er startet dort in unter einer
 Sekunde, lädt alle Spieldaten, legt den Spielstand an und lauscht auf UDP 7777 (`Welt bereit`). Noch offen: sauberes Beenden,
 Neustart mit vorhandenem Spielstand und die erste Verbindung eines Clients.
-Der Client ist noch nicht gebaut, seine Module kompilieren und linken aber in der Editor-Version. Auf dem Gentoo-Rechner fehlt noch die Engine.
+Der Linux-Client ist auf `datanet` ebenfalls gebaut und gepackt (alter Stand `fd137ad`), aber noch nie gestartet worden. Auf dem Gentoo-Rechner fehlt noch die Engine.
 
 ## Phasen
 | Phase | Inhalt | Code | Im Spiel getestet |

@@ -27,6 +27,7 @@ private:
 	void ShowEvents(const TArray<FString>& Lines);
 	void ShowGameMenu();
 	void ShowMap();
+	void ShowPause();
 	void ShowInventory();
 	void ShowBuildMenu();
 	void ShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);

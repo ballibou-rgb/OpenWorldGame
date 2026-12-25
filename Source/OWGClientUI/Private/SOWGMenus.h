@@ -25,6 +25,7 @@ private:
 	FReply Connect();
 	FReply ConnectTo(FString Target);
 	FReply LoadList();
+	FReply Quit();
 	void HandleListLoaded(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
 	void ShowServers(const TArray<FOWGServerInfo>& Servers);
 	/** Ersetzt die Liste durch eine einzelne Zeile. */
@@ -33,6 +34,25 @@ private:
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	TSharedPtr<SEditableTextBox> Address;
 	TSharedPtr<SVerticalBox> ServerBox;
+};
+
+/** Pausenmenue (Esc). Das Spiel auf dem Server laeuft weiter. */
+class SOWGPauseMenu : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SOWGPauseMenu) {}
+		SLATE_ARGUMENT(TWeakObjectPtr<AOWGPlayerController>, Player)
+		SLATE_EVENT(FSimpleDelegate, OnClose)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+
+private:
+	FReply Close();
+	FReply Quit();
+
+	TWeakObjectPtr<AOWGPlayerController> Player;
+	FSimpleDelegate OnClose;
 };
 
 /** Vorhandene Charaktere waehlen oder einen neuen erstellen */
@@ -53,6 +73,7 @@ private:
 	FReply NextEpoch();
 	FReply ToggleGender();
 	FReply Create();
+	FReply Quit();
 	FText GetEpochText() const;
 	FText GetGenderText() const;
 

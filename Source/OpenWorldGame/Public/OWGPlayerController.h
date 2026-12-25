@@ -163,6 +163,7 @@ public:
 	FSimpleMulticastDelegate OnEnterWorld;
 	FSimpleMulticastDelegate OnToggleMenu;
 	FSimpleMulticastDelegate OnToggleMap;
+	FSimpleMulticastDelegate OnTogglePause;
 	FSimpleMulticastDelegate OnToggleBuildMenu;
 	FSimpleMulticastDelegate OnToggleInventory;
 

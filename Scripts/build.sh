@@ -23,4 +23,7 @@ if ! run_ue "$UE_DIR/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
   "$ROOT/Scripts/build-errors.sh" "$1"
   exit 1
 fi
+if [ "$1" = client ]; then
+  install -m 755 "$ROOT/Scripts/spielstart.sh" "$ROOT/Dist/LinuxClient/spielstart.sh"
+fi
 echo "Fertig: $ROOT/Dist"
