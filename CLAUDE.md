@@ -1,0 +1,41 @@
+# OpenWorldGame
+
+Servergestütztes Open-World-Survival-Spiel in Unreal Engine 5.8.4 (C++), Stil *Valheim*, mit drei Epochen
+(Rom, Mittelalter, Wikinger). Stand und Phasen: `Docs/STATUS.md`. Entscheidungen zum Spiel: `Docs/ENTSCHEIDUNGEN.md`.
+Linux-Pakete und RAM-Grenze: `Docs/LINUX.md`.
+
+## Zwei Chats, ein Repo
+| Chat | Rechner | Zuständig für |
+|---|---|---|
+| **SERVER** | `datanet`, Debian 13, `/media/raid1/OpenWorldGame` | `OWGPersistence`, `OWGGameMode*`, `OWGServerConfig`, `Content/OWG/Data`, `Deploy`, `run-server.sh` |
+| **CLIENT** | Gentoo, `/media/hdd/OpenWorldGame` | `OWGClientUI`, Aussehen und Eingabe in `OWGCharacter`, Darstellung in `OWGWorld`, Grafiken in `Content`, `build-client.bat` |
+
+Gemeinsam: `OWGCore`, `OWGData`, `OWGSurvival`, `OWGPlayerController`, `OWGGameState`, `OWGPlayerState`, die Build-Skripte, `Docs`.
+- Vor jeder Änderung `git pull`, kleine Commits, direkt nach `main` pushen (so gewünscht, keine Feature-Branches).
+  Bei abgelehntem Push `git pull --rebase`, nie force-push.
+- Fremde Bereiche nur ändern, wenn es nötig ist, und es dem Nutzer sagen.
+- **Client und Server müssen vom selben Commit gebaut sein**, sobald sich replizierte Felder, RPCs oder Spieldaten ändern.
+  Solche Änderungen dem Nutzer ausdrücklich nennen: "beide neu bauen".
+
+## Zusammenarbeit
+- Der Nutzer spricht Deutsch und führt alle Befehle selbst aus. Claude hat keinen Zugriff auf die Rechner und keine Unreal Engine.
+- Immer nur ein Schritt mit exakten Befehlen und einem klaren Zeichen, woran Erfolg zu erkennen ist.
+- **Vor schweren Befehlen** (Build, große Kopien) sagen, was sie belasten und was schiefgehen kann. Ein ungebremster Build hat
+  `datanet` samt virtueller Maschinen lahmgelegt. Dort laufen Dienste anderer Systeme mit, 23 GB RAM, 4 Threads.
+  Builds nur über `Scripts/engine.sh` und `Scripts/build.sh`, sie setzen eine RAM-Grenze. Die Sperre nie umgehen.
+- Nichts als fertig bezeichnen, was nur geschrieben und nicht auf einem echten Rechner gelaufen ist.
+
+## Architekturregeln
+- Der Server entscheidet alles (`AOWGGameMode`). Werte vom Client sind ungeprüft.
+- Inhalte sind Daten: `Content/OWG/Data/*.json`, Structs in `OWGDataRows.h`. Epochen nie als C++-Enum.
+- SQL nur in `FOWGWorldDatabase`. Zeitabhängiges als Unix-Zeitstempel speichern.
+- `OWGClientUI` ist nie Teil des Servers. Der Server lädt keine Grafik.
+
+## Prüfen ohne Engine
+```bash
+python3 Scripts/validate-data.py
+```
+```bash
+python3 Tools/stubcheck/check.py
+```
+Letzteres prüft gegen nachgebaute Header und ersetzt keinen echten Build. Fehler eines echten Builds zeigt `Scripts/build-errors.sh`.

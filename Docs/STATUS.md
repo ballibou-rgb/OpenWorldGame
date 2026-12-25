@@ -1,7 +1,7 @@
 # Projekt-Status
 
-**Aktuell:** Der Code für den Vertical Slice und die Spielsysteme (Phase 6) ist geschrieben, aber noch nie mit der
-Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
+**Aktuell:** Der Linux-Server ist auf `datanet` erfolgreich mit UE 5.8.4 gebaut und gepackt. Der erste Start steht noch aus.
+Der Client ist noch nicht gebaut, seine Module kompilieren und linken aber in der Editor-Version. Auf dem Gentoo-Rechner fehlt noch die Engine.
 
 ## Phasen
 | Phase | Inhalt | Code | Im Spiel getestet |
@@ -54,5 +54,4 @@ Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
 - Zahlen (Schaden, Hunger, Kosten, Wachstum) sind geschätzt und noch nie ausbalanciert worden.
 - Noch nicht begonnen: Wagen, Mitfahrer auf Schiffen, Ausrüstung anlegen
   (es zählt das Beste im Inventar), Geschichte, echte Landschaft mit World Partition, Ton
-- Es gibt keinen passenden PC: Gebaut wird mit `Scripts/cloud-build.sh` auf einem Mietserver. Zum Spielen und für
-  Grafiken fehlt noch ein Rechner mit Grafikkarte. Der WebServer (3,8 GB RAM) reicht nur zum Betrieb des Prototyps.
+- Der WebServer (3,8 GB RAM) reicht nur zum Betrieb des Prototyps, nicht zum Bauen.
