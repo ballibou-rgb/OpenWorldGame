@@ -1,0 +1,20 @@
+[
+	{"Name": "Mediterranean", "DisplayName": "Mittelmeerküste", "WaterType": "None"},
+	{"Name": "TemperateForest", "DisplayName": "Gemäßigter Wald", "WaterType": "None"},
+	{"Name": "Meadow", "DisplayName": "Wiesen", "WaterType": "None"},
+	{"Name": "Taiga", "DisplayName": "Taiga", "WaterType": "None"},
+	{"Name": "Tundra", "DisplayName": "Tundra", "WaterType": "None"},
+	{"Name": "Fjord", "DisplayName": "Fjorde", "WaterType": "Salt"},
+	{"Name": "Mountain", "DisplayName": "Hochgebirge", "WaterType": "None"},
+	{"Name": "Steppe", "DisplayName": "Steppe", "WaterType": "None"},
+	{"Name": "Savanna", "DisplayName": "Savanne", "WaterType": "None"},
+	{"Name": "Desert", "DisplayName": "Wüste", "WaterType": "None"},
+	{"Name": "Oasis", "DisplayName": "Oase", "WaterType": "Fresh"},
+	{"Name": "Jungle", "DisplayName": "Dschungel", "WaterType": "None"},
+	{"Name": "Swamp", "DisplayName": "Sumpf und Moor", "WaterType": "None"},
+	{"Name": "Wasteland", "DisplayName": "Ödland", "WaterType": "None"},
+	{"Name": "Volcanic", "DisplayName": "Vulkanregion", "WaterType": "None"},
+	{"Name": "Ocean", "DisplayName": "Meer", "WaterType": "Salt"},
+	{"Name": "River", "DisplayName": "Fluss", "WaterType": "Fresh"},
+	{"Name": "Lake", "DisplayName": "See", "WaterType": "Fresh"}
+]

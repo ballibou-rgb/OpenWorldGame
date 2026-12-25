@@ -1,0 +1,5 @@
+[
+	{"Name": "Roman", "DisplayName": "Römische Antike", "Stages": ["Kolonist", "Siedler", "Baumeister", "Imperator"], "StarterItems": ["RomanDolabra", "Pickaxe"], "Color": "B03030"},
+	{"Name": "Medieval", "DisplayName": "Mittelalter", "Stages": ["Landmann", "Bauer/Handwerker", "Ritter/Gildenmeister", "Fürst/König"], "StarterItems": ["FellingAxe", "Pickaxe"], "Color": "3050A0"},
+	{"Name": "Norse", "DisplayName": "Wikinger", "Stages": ["Gestrandeter", "Seefahrer", "Jarl", "Seekönig"], "StarterItems": ["BeardedAxe", "Pickaxe"], "Color": "C08A30"}
+]

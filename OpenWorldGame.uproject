@@ -1,0 +1,20 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "Open-World-Survival mit Dedicated Server",
+	"Modules": [
+		{ "Name": "OWGCore", "Type": "Runtime", "LoadingPhase": "PreDefault" },
+		{ "Name": "OWGData", "Type": "Runtime", "LoadingPhase": "PreDefault" },
+		{ "Name": "OWGPersistence", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "OWGSurvival", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "OWGWorld", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "OpenWorldGame", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "OWGClientUI", "Type": "ClientOnly", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "EnhancedInput", "Enabled": true },
+		{ "Name": "OnlineSubsystemUtils", "Enabled": true },
+		{ "Name": "SQLiteCore", "Enabled": true }
+	]
+}

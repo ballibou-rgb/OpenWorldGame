@@ -1,0 +1,48 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataTable.h"
+#include "Subsystems/EngineSubsystem.h"
+#include "OWGDataSubsystem.generated.h"
+
+/** Laedt beim Start alle Spieldaten aus Content/OWG/Data, auf Server und Client identisch. */
+UCLASS()
+class OWGDATA_API UOWGDataSubsystem : public UEngineSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	static const UOWGDataSubsystem& Get();
+
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
+	/** false, wenn eine Datei fehlt oder fehlerhaft ist. Der Grund steht im Log. */
+	bool IsDataValid() const { return bDataValid; }
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> Biomes;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> Items;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> Animals;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> Epochs;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> ResourceNodes;
+
+	/** nullptr, wenn es die ID nicht gibt */
+	template <typename RowType>
+	static const RowType* Find(const UDataTable* Table, FName Id)
+	{
+		return Table->FindRow<RowType>(Id, TEXT("OWGData"), /*bWarnIfRowMissing*/ false);
+	}
+
+private:
+	UDataTable* LoadTable(const TCHAR* FileName, UScriptStruct* RowStruct);
+
+	bool bDataValid = true;
+};

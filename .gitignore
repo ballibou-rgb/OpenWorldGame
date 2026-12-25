@@ -1,0 +1,14 @@
+Binaries/
+Build/
+DerivedDataCache/
+Dist/
+Intermediate/
+Saved/
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.code-workspace
+Makefile
+ServerData/
