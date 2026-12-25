@@ -1,5 +1,6 @@
 #include "OWGTestArena.h"
 
+#include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -23,6 +24,17 @@ AOWGTestArena::AOWGTestArena()
 	Floor->SetRelativeLocation(FVector(0.f, 0.f, -50.f));
 	Floor->SetRelativeScale3D(FVector(200.f, 200.f, 1.f));
 	Floor->SetCollisionProfileName(TEXT("BlockAll"));
+
+	// Unsichtbare Waende, damit niemand vom Rand faellt
+	const FVector WallCenters[] = { {10000.0, 0.0, 0.0}, {-10000.0, 0.0, 0.0}, {0.0, 10000.0, 0.0}, {0.0, -10000.0, 0.0} };
+	for (int32 Index = 0; Index < int32(UE_ARRAY_COUNT(WallCenters)); ++Index)
+	{
+		UBoxComponent* Wall = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("Wall%d"), Index));
+		Wall->SetupAttachment(RootComponent);
+		Wall->SetRelativeLocation(WallCenters[Index]);
+		Wall->SetBoxExtent(Index < 2 ? FVector(50.0, 10000.0, 2000.0) : FVector(10000.0, 50.0, 2000.0));
+		Wall->SetCollisionProfileName(TEXT("BlockAll"));
+	}
 
 	// Orientierungspunkt in der Mitte
 	UStaticMeshComponent* Landmark = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Landmark"));

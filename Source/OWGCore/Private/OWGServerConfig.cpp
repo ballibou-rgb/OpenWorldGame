@@ -1,9 +1,8 @@
 #include "OWGServerConfig.h"
 
-#include "GameplayTagContainer.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
-#include "OWGGameplayTags.h"
+#include "Misc/Paths.h"
 
 bool UOWGServerConfig::ApplyCommandLine(FString& OutError)
 {
@@ -34,23 +33,35 @@ bool UOWGServerConfig::ApplyCommandLine(FString& OutError)
 	}
 
 	FParse::Value(CommandLine, TEXT("OWGMaxPlayers="), MaxPlayers);
+	FParse::Value(CommandLine, TEXT("OWGResourceMultiplier="), ResourceMultiplier);
+	FParse::Value(CommandLine, TEXT("OWGWorld="), WorldName);
+	FParse::Value(CommandLine, TEXT("OWGSaveDir="), SaveDir);
 
 	if (MaxPlayers < 1)
 	{
 		OutError = FString::Printf(TEXT("MaxPlayers muss mindestens 1 sein, ist aber %d"), MaxPlayers);
 		return false;
 	}
-
-	if (EpochMode == EOWGEpochMode::Fixed)
+	if (ResourceMultiplier <= 0.f || AutosaveSeconds <= 0.f)
 	{
-		const FGameplayTag RootTag = OWGTags::Epoch;
-		const FGameplayTag EpochTag = FGameplayTag::RequestGameplayTag(FixedEpoch, /*ErrorIfNotFound*/ false);
-		if (!EpochTag.IsValid() || EpochTag == RootTag || !EpochTag.MatchesTag(RootTag))
-		{
-			OutError = FString::Printf(TEXT("Epoche '%s' ist unbekannt"), *FixedEpoch.ToString());
-			return false;
-		}
+		OutError = TEXT("ResourceMultiplier und AutosaveSeconds muessen groesser als 0 sein");
+		return false;
 	}
-
+	if (WorldName.IsEmpty() || FPaths::MakeValidFileName(WorldName) != WorldName)
+	{
+		OutError = FString::Printf(TEXT("WorldName '%s' ist kein gueltiger Dateiname"), *WorldName);
+		return false;
+	}
 	return true;
+}
+
+bool UOWGServerConfig::IsEpochAllowed(FName Epoch) const
+{
+	return EpochMode == EOWGEpochMode::Mixed || Epoch == FixedEpoch;
+}
+
+FString UOWGServerConfig::GetDatabasePath() const
+{
+	const FString Directory = SaveDir.IsEmpty() ? FPaths::ProjectSavedDir() / TEXT("Worlds") : SaveDir;
+	return FPaths::ConvertRelativePathToFull(Directory / WorldName + TEXT(".db"));
 }

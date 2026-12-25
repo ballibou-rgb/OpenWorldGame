@@ -7,6 +7,6 @@ public class OpenWorldGameServerTarget : TargetRules
 		Type = TargetType.Server;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.AddRange(new[] { "OWGCore", "OpenWorldGame" });
+		ExtraModuleNames.AddRange(new[] { "OpenWorldGame" });
 	}
 }

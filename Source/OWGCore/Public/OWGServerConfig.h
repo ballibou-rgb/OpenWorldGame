@@ -21,13 +21,31 @@ public:
 	UPROPERTY(Config)
 	EOWGEpochMode EpochMode = EOWGEpochMode::Mixed;
 
-	/** Nur im Modus Fixed von Bedeutung. */
+	/** ID aus Epochs.json. Nur im Modus Fixed von Bedeutung. */
 	UPROPERTY(Config)
-	FName FixedEpoch = TEXT("Epoch.Roman");
+	FName FixedEpoch = TEXT("Roman");
 
 	UPROPERTY(Config)
 	int32 MaxPlayers = 16;
 
+	/** Ertrag beim Abbauen, 1 = normal. */
+	UPROPERTY(Config)
+	float ResourceMultiplier = 1.f;
+
+	UPROPERTY(Config)
+	float AutosaveSeconds = 60.f;
+
+	/** Jede Instanz braucht eine eigene Welt, sonst schreiben zwei Server in dieselbe Datei. */
+	UPROPERTY(Config)
+	FString WorldName = TEXT("World");
+
+	/** Leer = Saved/Worlds */
+	UPROPERTY(Config)
+	FString SaveDir;
+
 	/** Uebernimmt die Startparameter und prueft alle Werte. Bei false steht der Grund in OutError. */
 	bool ApplyCommandLine(FString& OutError);
+
+	bool IsEpochAllowed(FName Epoch) const;
+	FString GetDatabasePath() const;
 };

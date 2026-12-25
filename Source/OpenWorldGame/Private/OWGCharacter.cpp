@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -15,11 +16,20 @@
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Net/UnrealNetwork.h"
+#include "OWGDataRows.h"
+#include "OWGDataSubsystem.h"
+#include "OWGGameMode.h"
+#include "OWGInventoryComponent.h"
+#include "OWGTypes.h"
 #include "UObject/ConstructorHelpers.h"
 
 AOWGCharacter::AOWGCharacter()
 {
+	SpawnCollisionHandlingMethod = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	GetCapsuleComponent()->InitCapsuleSize(40.f, 90.f);
+	Inventory = CreateDefaultSubobject<UOWGInventoryComponent>(TEXT("Inventory"));
 
 	// Die Figur dreht sich in Laufrichtung, die Kamera folgt der Maus.
 	bUseControllerRotationYaw = false;
@@ -42,7 +52,7 @@ AOWGCharacter::AOWGCharacter()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 
-	UStaticMeshComponent* Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetupAttachment(RootComponent);
 	Body->SetStaticMesh(Cylinder.Object);
 	Body->SetRelativeScale3D(FVector(0.7f, 0.7f, 1.8f));
@@ -56,6 +66,38 @@ AOWGCharacter::AOWGCharacter()
 	Face->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
+void AOWGCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AOWGCharacter, Epoch);
+	DOREPLIFETIME(AOWGCharacter, bFemale);
+}
+
+void AOWGCharacter::SetIdentity(const FOWGCharacterSummary& Summary)
+{
+	Epoch = Summary.Epoch;
+	bFemale = Summary.bFemale;
+	OnRep_Appearance();
+}
+
+void AOWGCharacter::OnRep_Appearance()
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGEpochRow* Row = Data.Find<FOWGEpochRow>(Data.Epochs, Epoch);
+	if (!Row || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	// Platzhalter-Optik: Farbe zeigt die Epoche, Statur das Geschlecht.
+	const float Width = bFemale ? 0.55f : 0.7f;
+	Body->SetRelativeScale3D(FVector(Width, Width, 1.8f));
+	if (UMaterialInstanceDynamic* Material = Body->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->Color)));
+	}
+}
+
 void AOWGCharacter::CreateInput()
 {
 	MoveAction = NewObject<UInputAction>(this);
@@ -64,6 +106,8 @@ void AOWGCharacter::CreateInput()
 	LookAction->ValueType = EInputActionValueType::Axis2D;
 	JumpAction = NewObject<UInputAction>(this);
 	JumpAction->ValueType = EInputActionValueType::Boolean;
+	InteractAction = NewObject<UInputAction>(this);
+	InteractAction->ValueType = EInputActionValueType::Boolean;
 
 	InputMapping = NewObject<UInputMappingContext>(this);
 
@@ -87,6 +131,8 @@ void AOWGCharacter::CreateInput()
 
 	InputMapping->MapKey(LookAction, EKeys::Mouse2D);
 	InputMapping->MapKey(JumpAction, EKeys::SpaceBar);
+	InputMapping->MapKey(InteractAction, EKeys::E);
+	InputMapping->MapKey(InteractAction, EKeys::LeftMouseButton);
 }
 
 void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -112,6 +158,7 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AOWGCharacter::Look);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
 	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AOWGCharacter::RequestInteract);
 }
 
 void AOWGCharacter::Move(const FInputActionValue& Value)
@@ -128,4 +175,14 @@ void AOWGCharacter::Look(const FInputActionValue& Value)
 	const FVector2D Delta = Value.Get<FVector2D>();
 	AddControllerYawInput(Delta.X);
 	AddControllerPitchInput(-Delta.Y);
+}
+
+void AOWGCharacter::RequestInteract()
+{
+	ServerInteract();
+}
+
+void AOWGCharacter::ServerInteract_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Interact(this);
 }

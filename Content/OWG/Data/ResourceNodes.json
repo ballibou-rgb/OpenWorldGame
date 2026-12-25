@@ -1,0 +1,6 @@
+[
+	{"Name": "Pine", "DisplayName": "Kiefer", "Health": 100, "RequiredTool": "Axe", "DropItem": "Softwood", "DropCount": 8, "RespawnSeconds": 1800, "Mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "Color": "5A3A20", "Width": 0.5, "Height": 5.0, "bIsTree": true, "ArenaCount": 20},
+	{"Name": "Oak", "DisplayName": "Eiche", "Health": 160, "RequiredTool": "Axe", "DropItem": "Hardwood", "DropCount": 10, "RespawnSeconds": 3600, "Mesh": "/Engine/BasicShapes/Cylinder.Cylinder", "Color": "4A3018", "Width": 0.8, "Height": 5.0, "bIsTree": true, "ArenaCount": 12},
+	{"Name": "GraniteRock", "DisplayName": "Granitfelsen", "Health": 140, "RequiredTool": "Pickaxe", "DropItem": "Granite", "DropCount": 6, "RespawnSeconds": 3600, "Mesh": "/Engine/BasicShapes/Sphere.Sphere", "Color": "707070", "Width": 1.8, "Height": 1.4, "bIsTree": false, "ArenaCount": 10},
+	{"Name": "FlintPebbles", "DisplayName": "Flintsteine", "Health": 1, "RequiredTool": "None", "DropItem": "Flint", "DropCount": 2, "RespawnSeconds": 600, "Mesh": "/Engine/BasicShapes/Sphere.Sphere", "Color": "303038", "Width": 0.5, "Height": 0.3, "bIsTree": false, "ArenaCount": 12}
+]

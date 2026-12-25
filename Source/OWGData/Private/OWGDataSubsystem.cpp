@@ -1,0 +1,45 @@
+#include "OWGDataSubsystem.h"
+
+#include "Engine/Engine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "OWGDataRows.h"
+#include "OWGLog.h"
+
+const UOWGDataSubsystem& UOWGDataSubsystem::Get()
+{
+	return *GEngine->GetEngineSubsystem<UOWGDataSubsystem>();
+}
+
+void UOWGDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+
+	Biomes = LoadTable(TEXT("Biomes"), FOWGBiomeRow::StaticStruct());
+	Items = LoadTable(TEXT("Items"), FOWGItemRow::StaticStruct());
+	Animals = LoadTable(TEXT("Animals"), FOWGAnimalRow::StaticStruct());
+	Epochs = LoadTable(TEXT("Epochs"), FOWGEpochRow::StaticStruct());
+	ResourceNodes = LoadTable(TEXT("ResourceNodes"), FOWGResourceNodeRow::StaticStruct());
+}
+
+UDataTable* UOWGDataSubsystem::LoadTable(const TCHAR* FileName, UScriptStruct* RowStruct)
+{
+	UDataTable* Table = NewObject<UDataTable>(this);
+	Table->RowStruct = RowStruct;
+
+	const FString Path = FPaths::ProjectContentDir() / TEXT("OWG/Data") / FileName + TEXT(".json");
+	FString Json;
+	if (!FFileHelper::LoadFileToString(Json, *Path))
+	{
+		UE_LOG(LogOWG, Error, TEXT("Datendatei fehlt: %s"), *Path);
+		bDataValid = false;
+		return Table;
+	}
+
+	for (const FString& Problem : Table->CreateTableFromJSONString(Json))
+	{
+		UE_LOG(LogOWG, Error, TEXT("%s.json: %s"), FileName, *Problem);
+		bDataValid = false;
+	}
+	return Table;
+}

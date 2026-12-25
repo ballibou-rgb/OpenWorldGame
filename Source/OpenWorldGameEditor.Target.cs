@@ -7,6 +7,6 @@ public class OpenWorldGameEditorTarget : TargetRules
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.AddRange(new[] { "OWGCore", "OpenWorldGame" });
+		ExtraModuleNames.AddRange(new[] { "OpenWorldGame", "OWGClientUI" });
 	}
 }

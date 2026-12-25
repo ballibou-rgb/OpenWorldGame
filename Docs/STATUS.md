@@ -1,25 +1,42 @@
 # Projekt-Status
 
-**Aktuell:** Code für Phase 1 und 2 ist geschrieben, aber noch nie kompiliert oder gestartet.
+**Aktuell:** Der Code für den Vertical Slice (Phase 1 bis 5) ist geschrieben, aber noch nie mit der
+Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
 
 ## Phasen
-1. **Fundament:** Engine, Projekt, Server-Target; Server startet headless
-2. **Verbindung:** zwei Clients sehen sich und bewegen sich synchron
-3. **Charakterwahl:** Epoche, Geschlecht, verstreute Spawns
-4. **Interaktion:** Baum fällen, repliziertes Inventar
-5. **Persistenz:** SQLite, Neustart ohne Datenverlust, mehrere Instanzen
+| Phase | Inhalt | Code | Im Spiel getestet |
+|---|---|---|---|
+| 1. Fundament | Projekt, Targets, Server-Konfiguration | ja | nein |
+| 2. Verbindung | Figur, Kamera, synchrone Bewegung, Testwelt | ja | nein |
+| 3. Charakterwahl | Schlüssel, mehrere Charaktere, Epoche, Geschlecht | ja | nein |
+| 4. Interaktion | Rohstoffe abbauen, Werkzeuge, Inventar | ja | nein |
+| 5. Persistenz | SQLite, Autosave, Nachwachsen, mehrere Instanzen | ja | nein |
 
-## Bausteine
-- [x] Projekt mit Game-, Client-, Server- und Editor-Target (Code)
-- [x] Server-Konfiguration: Epochen-Modus, Spielerzahl, Port (Code)
-- [x] Figur, Kamera, synchrone Bewegung, Testboden (Code)
-- [ ] Erster Build und Test mit Server und zwei Clients
-- [ ] Phase 3: Epochen- und Geschlechtswahl
+## Module
+`OWGCore` ← `OWGData` ← `OWGSurvival`, `OWGWorld`, dazu `OWGPersistence` ← `OpenWorldGame` ← `OWGClientUI` (nicht im Server)
+
+- Alle Spielregeln entscheidet `AOWGGameMode`, der nur auf dem Server existiert.
+- SQL steht nur in `FOWGWorldDatabase`.
+- Spieldaten stehen in `Content/OWG/Data/*.json` und werden als `UDataTable` geladen.
+  Nach Änderungen `Scripts/validate-data.py` ausführen.
+
+## Abnahme des ersten Builds
+1. `Scripts/build.sh server`, dann `Scripts/run-server.sh`: Im Log steht `Welt bereit`.
+2. `Scripts/build.sh client`, zwei Clients starten. Auf demselben Rechner den zweiten mit `-OWGKey=testspieler2`.
+3. Beide erstellen einen Charakter, sehen sich und bewegen sich synchron.
+4. Einer fällt einen Baum (E oder linke Maustaste): Beide sehen ihn fallen, das Holz landet im Inventar.
+5. Server mit Strg+C beenden und neu starten: Position, Inventar und der gefällte Baum sind unverändert.
 
 ## Entscheidungen
-- Engine: UE 5.8, Tag `5.8.4-release`, eingefroren bis zum Ende des Vertical Slice
+- Engine: UE 5.8.4, eingefroren bis zum Ende des Vertical Slice
 - Modul- und Klassenpräfix: `OWG`
+- Epochen sind Tabellenzeilen, keine C++-Enums. Neue Epochen brauchen nur einen Eintrag in `Epochs.json`.
+- Daten als JSON statt `.uasset`: lesbar im Diff, ohne Editor änderbar
 
-## Offen
-- Rechner zum Bauen: Der WebServer (3,8 GB RAM) reicht dafür nicht, nur zum Betrieb des Prototyps
-- PvP-Regeln, Ressourcen-Multiplikator, Tag/Nacht und Jahreszeiten kommen in die Server-Konfiguration, sobald es die Systeme gibt
+## Bekannte Lücken
+- **Key-System:** Jeder wohlgeformte Schlüssel gilt als Account, und er geht unverschlüsselt über die Leitung.
+  Vor einem öffentlichen Server braucht es den zentralen Key-Dienst und Verschlüsselung.
+- Figuren, Bäume und Felsen sind Grundformen als Platzhalter.
+- Biome, Tiere und Stufen existieren nur als Daten, noch ohne Spielmechanik.
+- Noch nicht begonnen: Hunger/Durst/Temperatur, Kampf, Bauen, Ackerbau, Tag/Nacht, Diplomatie, Quests, große Karte
+- Rechner zum Bauen: Der WebServer (3,8 GB RAM) reicht nur zum Betrieb des Prototyps
