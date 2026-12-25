@@ -10,7 +10,7 @@
 - Windows-Client: `Scripts/build-client.bat` ist noch nie gelaufen, braucht einen Windows-Rechner mit Engine (Client)
 - Steam: Entwicklerkonto und App anlegen, Linux- und Windows-Client per SteamPipe hochladen, Anmeldung über Steam prüfen
 - Echte Landschaft mit Bergen, Tälern und Stränden, sichtbares Wasser
-- Echte Key-Prüfung über einen zentralen Dienst und Verschlüsselung, vor jedem öffentlichen Server
+- Zugang mit Key und Konto, Sperren, Verschlüsselung und Verkauf, vor jedem öffentlichen Server: Entwurf in `KEYS.md`
 - Serverliste mit Online-Status und Spielerzahl
 - Bauteile reparieren, Schlösser knacken, Rechte innerhalb einer Gruppe
 - Handkarren und Wagen, Mitfahrer auf Schiffen
