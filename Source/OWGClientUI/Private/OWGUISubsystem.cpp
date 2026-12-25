@@ -21,6 +21,7 @@
 #include "SOWGEventMenu.h"
 #include "SOWGGameMenu.h"
 #include "SOWGHud.h"
+#include "SOWGInfoMenu.h"
 #include "SOWGInventoryMenu.h"
 #include "SOWGMapMenu.h"
 #include "SOWGMenus.h"
@@ -51,6 +52,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 
 	Player = Cast<AOWGPlayerController>(NewPlayerController);
 	bInWorld = false;
+	ShownServerMessage.Reset();
 	SetWidget(nullptr, false);
 	if (!Player.IsValid())
 	{
@@ -92,6 +94,7 @@ void UOWGUISubsystem::ShowConnect()
 		SNew(SOWGConnectMenu)
 		.Player(Player)
 		.Message(LastError)
+		.OnInfo(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowInfo))
 		.OnSettings(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowSettings)),
 		true);
 	LastError.Reset();
@@ -171,6 +174,7 @@ void UOWGUISubsystem::ShowPause()
 	SetWidget(
 		SNew(SOWGPauseMenu)
 		.Player(Player)
+		.OnInfo(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowInfo))
 		.OnSettings(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowSettings))
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
@@ -181,11 +185,26 @@ void UOWGUISubsystem::ShowSettings()
 	SetWidget(
 		SNew(SOWGSettingsMenu)
 		.OnChanged(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ApplyPlayerSettings))
-		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::CloseSettings)),
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu)),
 		true);
 }
 
-void UOWGUISubsystem::CloseSettings()
+void UOWGUISubsystem::ShowInfo()
+{
+	const TWeakObjectPtr<UOWGUISubsystem> Self(this);
+	TFunction<FText()> Message;
+	if (bInWorld)
+	{
+		Message = [Self] { return Self.IsValid() ? Self->GetServerMessage() : FText::GetEmpty(); };
+	}
+	SetWidget(
+		SNew(SOWGInfoMenu)
+		.ServerMessage(Message)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu)),
+		true);
+}
+
+void UOWGUISubsystem::ShowPreviousMenu()
 {
 	if (bInWorld)
 	{
@@ -243,6 +262,7 @@ void UOWGUISubsystem::ShowHud()
 		.World(Bind(&UOWGUISubsystem::GetWorldText))
 		.Body(Bind(&UOWGUISubsystem::GetBodyText))
 		.Hand(Bind(&UOWGUISubsystem::GetInventoryText))
+		.ServerMessage(Bind(&UOWGUISubsystem::GetNewServerMessage))
 		.Notice(Bind(&UOWGUISubsystem::GetNoticeText)),
 		false);
 }
@@ -313,6 +333,25 @@ FText UOWGUISubsystem::GetNoticeText() const
 {
 	constexpr double VisibleSeconds = 3.0;
 	return FPlatformTime::Seconds() - NoticeTime < VisibleSeconds ? FText::FromString(Notice) : FText::GetEmpty();
+}
+
+FText UOWGUISubsystem::GetServerMessage() const
+{
+	const AOWGGameState* State = Player.IsValid() ? Player->GetWorld()->GetGameState<AOWGGameState>() : nullptr;
+	return State ? FText::FromString(State->ServerMessage) : FText::GetEmpty();
+}
+
+FText UOWGUISubsystem::GetNewServerMessage() const
+{
+	constexpr double VisibleSeconds = 20.0;
+	const FText Message = GetServerMessage();
+	const FString Text = Message.ToString();
+	if (Text != ShownServerMessage)
+	{
+		ShownServerMessage = Text;
+		ServerMessageTime = FPlatformTime::Seconds();
+	}
+	return FPlatformTime::Seconds() - ServerMessageTime < VisibleSeconds ? Message : FText::GetEmpty();
 }
 
 FText UOWGUISubsystem::GetInventoryText() const

@@ -98,3 +98,8 @@ FString UOWGServerConfig::GetDatabasePath() const
 	const FString Directory = SaveDir.IsEmpty() ? FPaths::ProjectSavedDir() / TEXT("Worlds") : SaveDir;
 	return FPaths::ConvertRelativePathToFull(Directory / WorldName + TEXT(".db"));
 }
+
+FString UOWGServerConfig::GetMessagePath() const
+{
+	return FPaths::GetPath(GetDatabasePath()) / WorldName + TEXT("-Nachricht.txt");
+}

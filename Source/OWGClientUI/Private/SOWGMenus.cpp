@@ -9,6 +9,7 @@
 #include "OWGPlayerController.h"
 #include "OWGServerList.h"
 #include "OWGSlateHelpers.h"
+#include "OWGSystemInfo.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/SOverlay.h"
@@ -90,6 +91,7 @@ void SOWGConnectMenu::Construct(const FArguments& InArgs)
 {
 	Player = InArgs._Player;
 	OnSettings = InArgs._OnSettings;
+	OnInfo = InArgs._OnInfo;
 
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	if (!InArgs._Message.IsEmpty())
@@ -113,6 +115,7 @@ void SOWGConnectMenu::Construct(const FArguments& InArgs)
 		]);
 
 	const TSharedRef<SVerticalBox> Corner = SNew(SVerticalBox);
+	AddRow(Corner, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGConnectMenu::OpenInfo)[MakeText(OWGSystemInfo::GetDriverHint().IsEmpty() ? TEXT("Infos") : TEXT("Infos (1 Hinweis)"), 16)]);
 	AddRow(Corner, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGConnectMenu::OpenSettings)[MakeText(TEXT("Einstellungen"), 16)]);
 	AddRow(Corner, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGConnectMenu::Quit)[MakeText(TEXT("Spiel beenden"), 16)]);
 
@@ -222,6 +225,12 @@ FReply SOWGConnectMenu::ConnectTo(FString Target)
 	return FReply::Handled();
 }
 
+FReply SOWGConnectMenu::OpenInfo()
+{
+	OnInfo.ExecuteIfBound();
+	return FReply::Handled();
+}
+
 FReply SOWGConnectMenu::OpenSettings()
 {
 	OnSettings.ExecuteIfBound();
@@ -237,12 +246,14 @@ void SOWGPauseMenu::Construct(const FArguments& InArgs)
 {
 	Player = InArgs._Player;
 	OnSettings = InArgs._OnSettings;
+	OnInfo = InArgs._OnInfo;
 	OnClose = InArgs._OnClose;
 
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	AddRow(Box, MakeText(TEXT("Pause"), 30));
 	AddRow(Box, MakeText(TEXT("Die Welt läuft weiter, deine Figur ist nicht geschützt."), 14));
 	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::Close)[MakeText(TEXT("Weiterspielen"), 18)]);
+	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::OpenInfo)[MakeText(TEXT("Infos"), 18)]);
 	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::OpenSettings)[MakeText(TEXT("Einstellungen"), 18)]);
 	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::Quit)[MakeText(TEXT("Spiel beenden"), 18)]);
 	AddRow(Box, MakePicture(TEXT("Divider"), 520.f, 26.f));
@@ -257,6 +268,12 @@ void SOWGPauseMenu::Construct(const FArguments& InArgs)
 FReply SOWGPauseMenu::Close()
 {
 	OnClose.ExecuteIfBound();
+	return FReply::Handled();
+}
+
+FReply SOWGPauseMenu::OpenInfo()
+{
+	OnInfo.ExecuteIfBound();
 	return FReply::Handled();
 }
 

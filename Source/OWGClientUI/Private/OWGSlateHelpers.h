@@ -42,6 +42,19 @@ namespace OWGSlate
 			.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.9f));
 	}
 
+	/** Mehrzeiliger Text mit fester Breite */
+	inline TSharedRef<SWidget> MakeWrappedText(TFunction<FText()> GetText, int32 Size, float Width)
+	{
+		return SNew(SBox).WidthOverride(Width)
+			[
+				SNew(STextBlock)
+				.Text_Lambda([GetText] { return GetText ? GetText() : FText::GetEmpty(); })
+				.Font(OWGArt::GetFont(Size))
+				.ColorAndOpacity(OWGArt::Cream)
+				.AutoWrapText(true)
+			];
+	}
+
 	inline TSharedRef<SWidget> MakePicture(const FString& Name, float Width, float Height)
 	{
 		return SNew(SBox).WidthOverride(Width).HeightOverride(Height)[SNew(SImage).Image(OWGArt::GetBrush(Name))];

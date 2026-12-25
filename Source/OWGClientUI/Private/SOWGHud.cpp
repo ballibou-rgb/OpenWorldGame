@@ -41,6 +41,7 @@ int32 SOWGBar::OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlat
 void SOWGHud::Construct(const FArguments& InArgs)
 {
 	const TFunction<float(int32)> Vital = InArgs._Vital;
+	const TFunction<FText()> ServerMessage = InArgs._ServerMessage;
 	const TSharedRef<SVerticalBox> Bars = SNew(SVerticalBox);
 	AddRow(Bars, MakeLiveText(InArgs._Body, 14), 3.f);
 	const TCHAR* const Names[] = { TEXT("Leben"), TEXT("Essen"), TEXT("Wasser"), TEXT("Ausdauer") };
@@ -74,6 +75,19 @@ void SOWGHud::Construct(const FArguments& InArgs)
 			.Padding(FMargin(20.f, 12.f))
 			[
 				MakeLiveText(InArgs._World, 14)
+			]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(20.f)
+		[
+			SNew(SBorder)
+			.Visibility_Lambda([ServerMessage]
+			{
+				return ServerMessage && !ServerMessage().IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			})
+			.BorderImage(OWGArt::GetBrush(TEXT("Tooltip"), 16.f / 256.f, 16.f / 128.f))
+			.Padding(FMargin(24.f, 14.f))
+			[
+				MakeWrappedText(ServerMessage, 16, 560.f)
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(110.f)

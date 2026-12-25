@@ -36,6 +36,8 @@ public:
 		SLATE_ARGUMENT(TFunction<FText()>, Body)
 		SLATE_ARGUMENT(TFunction<FText()>, Hand)
 		SLATE_ARGUMENT(TFunction<FText()>, Notice)
+		/** Nachricht des Betreibers, oben in der Mitte. Leer = keine Tafel. */
+		SLATE_ARGUMENT(TFunction<FText()>, ServerMessage)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);

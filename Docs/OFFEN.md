@@ -19,7 +19,7 @@
 - Aquädukt, Mühle, Räucherei und Therme mit eigener Funktion (bisher nur Bauteil), dazu Holzrinne, Wasserrad, Schöpfrad, Damm
 - Fließendes Wasser, Regen in Löchern, überflutete Keller, sichtbarer Regen, Schnee und Flammen, siehe `ENTSCHEIDUNGEN.md`
 - Geschichte, Ton, Musik
-- Admin-Befehle, automatische Sicherungen
+- Admin-Befehle im Spiel und Admin-Rechte (eine Nachricht an alle geht schon mit `Scripts/nachricht.sh`), automatische Sicherungen
 
 ## Muss besprochen werden
 **Zuerst, weil vieles davon abhängt**

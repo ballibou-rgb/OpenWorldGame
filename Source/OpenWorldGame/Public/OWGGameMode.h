@@ -127,6 +127,8 @@ private:
 	void TickBuildings();
 	/** Laesst Essen in Inventaren und Lagern altern. */
 	void TickSpoilage();
+	/** Uebernimmt die Nachricht des Betreibers aus ihrer Datei. */
+	void ReadServerMessage();
 	float GetFeltTemperature(const AOWGCharacter* Character) const;
 	bool IsUnderRoof(const AOWGCharacter* Character) const;
 	bool IsBuildingNear(const FVector& Location, double Distance, TFunctionRef<bool(const AOWGBuilding&)> Filter) const;
@@ -278,6 +280,7 @@ private:
 	FTimerHandle SurvivalTimer;
 	FTimerHandle BuildingTimer;
 	FTimerHandle SpoilageTimer;
+	FTimerHandle MessageTimer;
 
 	UPROPERTY()
 	TArray<TObjectPtr<AOWGBuilding>> Buildings;

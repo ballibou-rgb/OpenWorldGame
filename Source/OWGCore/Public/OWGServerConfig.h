@@ -74,4 +74,6 @@ public:
 
 	bool IsEpochAllowed(FName Epoch) const;
 	FString GetDatabasePath() const;
+	/** Textdatei neben dem Spielstand. Ihr Inhalt erscheint bei allen Spielern, siehe Scripts/nachricht.sh. */
+	FString GetMessagePath() const;
 };

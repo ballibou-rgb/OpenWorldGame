@@ -31,9 +31,10 @@ private:
 	void ShowGameMenu();
 	void ShowMap();
 	void ShowPause();
-	/** Zurueck geht es dorthin, wo die Einstellungen geoeffnet wurden. */
+	/** Beide fuehren dorthin zurueck, wo sie geoeffnet wurden: Pause oder Verbindungsmenue. */
 	void ShowSettings();
-	void CloseSettings();
+	void ShowInfo();
+	void ShowPreviousMenu();
 	/** Uebernimmt Lautstaerke und Sichtfeld. */
 	void ApplyPlayerSettings();
 	void ShowTrade(const FOWGTradeView& View);
@@ -55,6 +56,10 @@ private:
 	float GetVital(int32 Index) const;
 	const UOWGVitalsComponent* FindVitals() const;
 	FText GetNoticeText() const;
+	/** Nachricht des Betreibers, leer ohne Server */
+	FText GetServerMessage() const;
+	/** Dieselbe Nachricht, aber nur kurz nach dem Betreten der Welt oder einer Aenderung */
+	FText GetNewServerMessage() const;
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	TSharedPtr<SWidget> Widget;
@@ -66,4 +71,7 @@ private:
 	bool bInWorld = false;
 	FString Notice;
 	double NoticeTime = 0.0;
+	/** Merken sich beim Zeichnen, seit wann die Nachricht zu sehen ist. */
+	mutable FString ShownServerMessage;
+	mutable double ServerMessageTime = 0.0;
 };

@@ -13,6 +13,7 @@ void AOWGGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AOWGGameState, Groups);
 	DOREPLIFETIME(AOWGGameState, Relations);
 	DOREPLIFETIME(AOWGGameState, WorldCode);
+	DOREPLIFETIME(AOWGGameState, ServerMessage);
 }
 
 double AOWGGameState::GetWorldTime() const

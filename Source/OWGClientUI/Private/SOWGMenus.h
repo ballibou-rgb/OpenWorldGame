@@ -18,6 +18,7 @@ public:
 		SLATE_ARGUMENT(TWeakObjectPtr<AOWGPlayerController>, Player)
 		SLATE_ARGUMENT(FString, Message)
 		SLATE_EVENT(FSimpleDelegate, OnSettings)
+		SLATE_EVENT(FSimpleDelegate, OnInfo)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -27,6 +28,7 @@ private:
 	FReply ConnectTo(FString Target);
 	FReply LoadList();
 	FReply OpenSettings();
+	FReply OpenInfo();
 	FReply Quit();
 	void HandleListLoaded(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
 	void ShowServers(const TArray<FOWGServerInfo>& Servers);
@@ -35,6 +37,7 @@ private:
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	FSimpleDelegate OnSettings;
+	FSimpleDelegate OnInfo;
 	TSharedPtr<SEditableTextBox> Address;
 	TSharedPtr<SVerticalBox> ServerBox;
 	FString Status;
@@ -48,6 +51,7 @@ public:
 	SLATE_BEGIN_ARGS(SOWGPauseMenu) {}
 		SLATE_ARGUMENT(TWeakObjectPtr<AOWGPlayerController>, Player)
 		SLATE_EVENT(FSimpleDelegate, OnSettings)
+		SLATE_EVENT(FSimpleDelegate, OnInfo)
 		SLATE_EVENT(FSimpleDelegate, OnClose)
 	SLATE_END_ARGS()
 
@@ -56,10 +60,12 @@ public:
 private:
 	FReply Close();
 	FReply OpenSettings();
+	FReply OpenInfo();
 	FReply Quit();
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	FSimpleDelegate OnSettings;
+	FSimpleDelegate OnInfo;
 	FSimpleDelegate OnClose;
 };
 

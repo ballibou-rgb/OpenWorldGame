@@ -66,6 +66,10 @@ public:
 	UPROPERTY(Replicated)
 	TArray<FOWGRelationEntry> Relations;
 
+	/** Nachricht des Betreibers an alle Spieler, leer = keine */
+	UPROPERTY(Replicated)
+	FString ServerMessage;
+
 private:
 	UFUNCTION()
 	void OnRep_WorldCode();

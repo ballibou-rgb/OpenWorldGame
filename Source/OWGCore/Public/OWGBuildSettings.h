@@ -29,6 +29,9 @@ namespace OWGBuildSettings
 	/** Steht im Feld "Oder Adresse eingeben" schon drin. */
 	inline constexpr const TCHAR* DefaultServerAddress = TEXT("127.0.0.1:7777");
 
+	/** Aeltere NVIDIA-Treiber bekommen unter "Infos" einen Hinweis. 580 ist der letzte fuer Karten bis zur GTX 10xx. */
+	inline constexpr int32 OldestNvidiaDriver = 580;
+
 	// ---------------------------------------------------------------- Server
 
 	/** So viele Charaktere darf ein Schluessel auf einem Server haben. */

@@ -152,3 +152,5 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 ## Menüs
 - Einheitlicher Stil: dunkle Eiche, abgenutztes Leder, gehämmerte Bronze (Vorschlag von Claude, noch nicht bestätigt). Bilder siehe `COMFYUI.md`.
 - Einstellungen im Hauptmenü und im Pausenmenü (Esc): Grafik, Ton, Steuerung und Sicht (Code da).
+- Vor dem Start erscheint kein Fenster zum Grafiktreiber mehr. Hinweise zum Rechner und Nachrichten des Betreibers stehen im Spiel unter
+  "Infos" (Code da). Neue Nachrichten sieht jeder Spieler 20 Sekunden lang oben in der Mitte.

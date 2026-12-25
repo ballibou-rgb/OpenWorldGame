@@ -3,8 +3,10 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameSession.h"
+#include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/DateTime.h"
+#include "Misc/FileHelper.h"
 #include "Misc/SecureHash.h"
 #include "OWGAnimal.h"
 #include "OWGBuilding.h"
@@ -208,6 +210,26 @@ void AOWGGameMode::StartWorld()
 	AOWGProjectile::OnImpact = [this](AOWGProjectile& Projectile, const FHitResult& Impact) { HandleImpact(Projectile, Impact); };
 	AOWGBuilding::CanSeeTrap = [this](const AOWGBuilding& Trap, const AActor* Viewer) { return CanSeeTrap(Trap, Viewer); };
 	Timers.SetTimer(SpoilageTimer, this, &AOWGGameMode::TickSpoilage, 60.f, /*bLoop*/ true);
+	ReadServerMessage();
+	Timers.SetTimer(MessageTimer, this, &AOWGGameMode::ReadServerMessage, 5.f, /*bLoop*/ true);
+}
+
+void AOWGGameMode::ReadServerMessage()
+{
+	constexpr int32 MaxLength = 1000;
+	const FString Path = GetDefault<UOWGServerConfig>()->GetMessagePath();
+	FString Text;
+	if (IFileManager::Get().FileExists(*Path) && !FFileHelper::LoadFileToString(Text, *Path))
+	{
+		return;
+	}
+	Text = Text.TrimStartAndEnd().Left(MaxLength);
+	FString& Shown = GetWorldState()->ServerMessage;
+	if (Shown != Text)
+	{
+		Shown = Text;
+		UE_LOG(LogOWG, Display, TEXT("Nachricht an alle: %s"), Text.IsEmpty() ? TEXT("(entfernt)") : *Text);
+	}
 }
 
 AOWGGameState* AOWGGameMode::GetWorldState() const
