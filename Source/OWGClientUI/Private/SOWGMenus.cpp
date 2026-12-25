@@ -1,5 +1,6 @@
 #include "SOWGMenus.h"
 
+#include "HAL/PlatformTime.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpResponse.h"
 #include "OWGBuildSettings.h"
@@ -58,6 +59,7 @@ namespace
 void SOWGConnectMenu::Construct(const FArguments& InArgs)
 {
 	Player = InArgs._Player;
+	OnSettings = InArgs._OnSettings;
 
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	AddRow(Box, MakeText(TEXT("Server wählen"), 24));
@@ -70,6 +72,11 @@ void SOWGConnectMenu::Construct(const FArguments& InArgs)
 	AddRow(Box, MakeText(TEXT("Oder Adresse eingeben"), 16));
 	AddRow(Box, SAssignNew(Address, SEditableTextBox).Text(FText::FromString(OWGBuildSettings::DefaultServerAddress)));
 	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGConnectMenu::Connect)[MakeText(TEXT("Verbinden"), 16)]);
+	AddRow(Box,
+		SNew(STextBlock)
+		.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+		.Text_Lambda([this] { return FText::FromString(Status); }));
+	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGConnectMenu::OpenSettings)[MakeText(TEXT("Einstellungen"), 16)]);
 	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGConnectMenu::Quit)[MakeText(TEXT("Spiel beenden"), 16)]);
 	ChildSlot[MakeScreen(Box)];
 
@@ -150,10 +157,21 @@ FReply SOWGConnectMenu::Connect()
 
 FReply SOWGConnectMenu::ConnectTo(FString Target)
 {
-	if (Player.IsValid() && !Target.IsEmpty())
+	// Jeder weitere Klick wuerde den laufenden Versuch abbrechen und von vorn beginnen.
+	constexpr double RetrySeconds = 5.0;
+	const double Now = FPlatformTime::Seconds();
+	if (Player.IsValid() && !Target.IsEmpty() && Now >= NextConnectTime)
 	{
+		NextConnectTime = Now + RetrySeconds;
+		Status = FString::Printf(TEXT("Verbinde mit %s ... Ohne Antwort meldet sich das Spiel nach etwa einer Minute."), *Target);
 		Player->ClientTravel(Target, TRAVEL_Absolute);
 	}
+	return FReply::Handled();
+}
+
+FReply SOWGConnectMenu::OpenSettings()
+{
+	OnSettings.ExecuteIfBound();
 	return FReply::Handled();
 }
 
@@ -165,12 +183,14 @@ FReply SOWGConnectMenu::Quit()
 void SOWGPauseMenu::Construct(const FArguments& InArgs)
 {
 	Player = InArgs._Player;
+	OnSettings = InArgs._OnSettings;
 	OnClose = InArgs._OnClose;
 
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	AddRow(Box, MakeText(TEXT("Pause"), 24));
 	AddRow(Box, MakeText(TEXT("Die Welt läuft weiter, deine Figur ist nicht geschützt."), 14));
 	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGPauseMenu::Close)[MakeText(TEXT("Weiterspielen"), 16)]);
+	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGPauseMenu::OpenSettings)[MakeText(TEXT("Einstellungen"), 16)]);
 	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGPauseMenu::Quit)[MakeText(TEXT("Spiel beenden"), 16)]);
 	ChildSlot[MakeScreen(Box)];
 }
@@ -178,6 +198,12 @@ void SOWGPauseMenu::Construct(const FArguments& InArgs)
 FReply SOWGPauseMenu::Close()
 {
 	OnClose.ExecuteIfBound();
+	return FReply::Handled();
+}
+
+FReply SOWGPauseMenu::OpenSettings()
+{
+	OnSettings.ExecuteIfBound();
 	return FReply::Handled();
 }
 

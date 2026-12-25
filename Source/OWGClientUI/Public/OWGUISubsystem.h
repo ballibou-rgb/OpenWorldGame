@@ -28,6 +28,11 @@ private:
 	void ShowGameMenu();
 	void ShowMap();
 	void ShowPause();
+	/** Zurueck geht es dorthin, wo die Einstellungen geoeffnet wurden. */
+	void ShowSettings();
+	void CloseSettings();
+	/** Uebernimmt Lautstaerke und Sichtfeld. */
+	void ApplyPlayerSettings();
 	void ShowInventory();
 	void ShowBuildMenu();
 	void ShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);

@@ -25,6 +25,7 @@
 #include "OWGInventoryComponent.h"
 #include "OWGPlacement.h"
 #include "OWGPlayerController.h"
+#include "OWGPlayerSettings.h"
 #include "OWGTypes.h"
 #include "OWGVitalsComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -298,9 +299,10 @@ void AOWGCharacter::Move(const FInputActionValue& Value)
 void AOWGCharacter::Look(const FInputActionValue& Value)
 {
 	// Pitch umkehren: Maus nach oben = Blick nach oben.
-	const FVector2D Delta = Value.Get<FVector2D>();
+	const UOWGPlayerSettings& Settings = UOWGPlayerSettings::Get();
+	const FVector2D Delta = Value.Get<FVector2D>() * Settings.MouseSensitivity;
 	AddControllerYawInput(Delta.X);
-	AddControllerPitchInput(-Delta.Y);
+	AddControllerPitchInput(Settings.bInvertMouseY ? Delta.Y : -Delta.Y);
 }
 
 FName AOWGCharacter::GetSelectedItem() const

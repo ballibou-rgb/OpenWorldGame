@@ -4,6 +4,9 @@
 - Kampf wie in Valheim, siehe `ENTSCHEIDUNGEN.md`
 - Echte Grafik statt Platzhalter, automatisch nach Ordnernamen gefunden (Client)
 - Bilder aus ComfyUI (`COMFYUI.md`) importieren und in Inventar, Baumenü und auf Böden und Wänden anzeigen (Client)
+- Einstellungen: Tasten umbelegen, Sprache, getrennte Lautstärken an echten Ton anschließen (Client)
+- Windows-Client: `Scripts/build-client.bat` ist noch nie gelaufen, braucht einen Windows-Rechner mit Engine (Client)
+- Steam: Entwicklerkonto und App anlegen, Linux- und Windows-Client per SteamPipe hochladen, Anmeldung über Steam prüfen
 - Echte Landschaft mit Bergen, Tälern und Stränden, sichtbares Wasser
 - Echte Key-Prüfung über einen zentralen Dienst und Verschlüsselung, vor jedem öffentlichen Server
 - Serverliste mit Online-Status und Spielerzahl

@@ -1,17 +1,20 @@
 #include "OWGUISubsystem.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/App.h"
 #include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
 #include "OWGInventoryComponent.h"
 #include "OWGPlayerController.h"
+#include "OWGPlayerSettings.h"
 #include "OWGVitalsComponent.h"
 #include "SOWGBuildMenu.h"
 #include "SOWGEventMenu.h"
@@ -19,6 +22,7 @@
 #include "SOWGInventoryMenu.h"
 #include "SOWGMapMenu.h"
 #include "SOWGMenus.h"
+#include "SOWGSettingsMenu.h"
 #include "SOWGStorageMenu.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SBoxPanel.h"
@@ -63,6 +67,8 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnTogglePause.AddUObject(this, &UOWGUISubsystem::ShowPause);
 	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
+	ApplyPlayerSettings();
+
 	// Ohne Server gibt es nichts zu spielen, also nach einem fragen.
 	if (Player->GetNetMode() == NM_Standalone)
 	{
@@ -77,7 +83,12 @@ void UOWGUISubsystem::HandleNetworkFailure(UWorld*, UNetDriver*, ENetworkFailure
 
 void UOWGUISubsystem::ShowConnect()
 {
-	SetWidget(SNew(SOWGConnectMenu).Player(Player).Message(LastError), true);
+	SetWidget(
+		SNew(SOWGConnectMenu)
+		.Player(Player)
+		.Message(LastError)
+		.OnSettings(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowSettings)),
+		true);
 	LastError.Reset();
 }
 
@@ -142,8 +153,40 @@ void UOWGUISubsystem::ShowPause()
 	SetWidget(
 		SNew(SOWGPauseMenu)
 		.Player(Player)
+		.OnSettings(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowSettings))
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+}
+
+void UOWGUISubsystem::ShowSettings()
+{
+	SetWidget(
+		SNew(SOWGSettingsMenu)
+		.OnChanged(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ApplyPlayerSettings))
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::CloseSettings)),
+		true);
+}
+
+void UOWGUISubsystem::CloseSettings()
+{
+	if (bInWorld)
+	{
+		ShowPause();
+	}
+	else
+	{
+		ShowConnect();
+	}
+}
+
+void UOWGUISubsystem::ApplyPlayerSettings()
+{
+	const UOWGPlayerSettings& Settings = UOWGPlayerSettings::Get();
+	FApp::SetVolumeMultiplier(FMath::Clamp(Settings.MasterVolume, 0.f, 1.f));
+	if (Player.IsValid() && Player->PlayerCameraManager)
+	{
+		Player->PlayerCameraManager->SetFOV(FMath::Clamp(Settings.FieldOfView, 60.f, 120.f));
+	}
 }
 
 void UOWGUISubsystem::ShowEvents(const TArray<FString>& Lines)

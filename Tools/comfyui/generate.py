@@ -6,13 +6,15 @@ generate.py Items --limit 5                  die ersten 5 fehlenden Symbole
 generate.py                                  alles, was noch fehlt
 generate.py Items --only Gladius --variants 4   4 weitere Versuche fuer ein Symbol
 Texturen kacheln nahtlos und bekommen eine Normal-Map dazu (Name_N.png).
+UI_Parts sind Rahmen, Knoepfe und Leisten. Sie entstehen ohne KI aus den fertigen UI_Materials.
 Vorhandene Bilder werden nie ueberschrieben. Nach einem Abbruch einfach noch einmal starten.
 """
-import argparse, html, json, re, sys, time, urllib.error, urllib.parse, urllib.request, zlib
+import argparse, html, json, re, sys, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent.parent / "Content/OWG/Data"
+PART_DEFAULTS = {"brightness": 1.0, "tint": "FFFFFF", "tint_strength": 0.0, "glow": "", "pressed": False, "rivets": False}
 
 
 def check(prompts):
@@ -31,7 +33,22 @@ def check(prompts):
 
 def call(url, payload=None):
     body = None if payload is None else json.dumps(payload).encode()
-    request = urllib.request.Request(url, body, {"Content-Type": "application/json"})
+    return send(urllib.request.Request(url, body, {"Content-Type": "application/json"}), url)
+
+
+def upload(path, args):
+    """Legt ein Bild im Eingangsordner von ComfyUI ab und liefert den Namen fuer LoadImage."""
+    mark = uuid.uuid4().hex
+    fields = "".join(f'--{mark}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'
+                     for key, value in (("overwrite", "true"), ("subfolder", "owg")))
+    head = f'--{mark}\r\nContent-Disposition: form-data; name="image"; filename="{path.name}"\r\nContent-Type: image/png\r\n\r\n'
+    body = (fields + head).encode() + path.read_bytes() + f"\r\n--{mark}--\r\n".encode()
+    url = f"{args.url}/upload/image"
+    answer = json.loads(send(urllib.request.Request(url, body, {"Content-Type": f"multipart/form-data; boundary={mark}"}), url))
+    return f"{answer['subfolder']}/{answer['name']}"
+
+
+def send(request, url):
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             return response.read()
@@ -41,10 +58,27 @@ def call(url, payload=None):
         sys.exit(f"[FEHLER] ComfyUI ist unter {url} nicht erreichbar: {error}")
 
 
+def part_workflow(section, part, args):
+    """Setzt einen Rahmen oder Knopf aus den fertigen Materialien zusammen."""
+    options = dict(part)
+    materials = {"rim": section["rim"], "fill": options.pop("fill")}
+    graph = {"6": {"class_type": "OWGPart", "inputs": {**PART_DEFAULTS, **options}},
+             "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "owg/teil"}}}
+    for node, (key, material) in enumerate(materials.items(), 1):
+        if not material:
+            continue
+        path = args.out / "UI_Materials" / f"{material}.png"
+        if not path.exists():
+            sys.exit(f"[FEHLER] {path} fehlt. Zuerst: Tools/comfyui/generate.py UI_Materials")
+        graph[str(node)] = {"class_type": "LoadImage", "inputs": {"image": upload(path, args)}}
+        graph["6"]["inputs"][key] = [str(node), 0]
+    return graph
+
+
 def workflow(section, text, seed, args):
     graph = {
         "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": args.model}},
-        "2": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": section["style"].replace("{}", text)}},
+        "2": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": section["style"].replace("{look}", args.look).replace("{}", text)}},
         "3": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 1], "text": section["negative"]}},
         "4": {"class_type": "EmptyLatentImage", "inputs": {"width": section["width"], "height": section["height"], "batch_size": 1}},
         "5": {"class_type": "KSampler", "inputs": {
@@ -56,10 +90,14 @@ def workflow(section, text, seed, args):
     if section.get("seamless"):
         graph["8"] = {"class_type": "OWGSeamlessModel", "inputs": {"model": ["1", 0]}}
         graph["9"] = {"class_type": "SeamlessTilingVAE", "inputs": {"vae": ["1", 2], "tile_x": True, "tile_y": True}}
-        graph["10"] = {"class_type": "OWGNormalMap", "inputs": {"image": ["6", 0], "strength": args.normal_strength}}
-        graph["11"] = {"class_type": "SaveImage", "inputs": {"images": ["10", 0], "filename_prefix": "owg/normal"}}
         graph["5"]["inputs"]["model"] = ["8", 0]
         graph["6"]["inputs"]["vae"] = ["9", 0]
+    if section.get("normal"):
+        graph["10"] = {"class_type": "OWGNormalMap", "inputs": {"image": ["6", 0], "strength": args.normal_strength}}
+        graph["11"] = {"class_type": "SaveImage", "inputs": {"images": ["10", 0], "filename_prefix": "owg/normal"}}
+    if section.get("cutout"):
+        graph["12"] = {"class_type": "OWGCutout", "inputs": {"image": ["6", 0], "size": section["cutout"], "tolerance": 0.12}}
+        graph["7"]["inputs"]["images"] = ["12", 0]
     return graph
 
 
@@ -121,7 +159,8 @@ def write_overview(out, prompts):
 
 
 def main():
-    prompts = json.loads((HERE / "prompts.json").read_text(encoding="utf-8"))
+    settings = json.loads((HERE / "prompts.json").read_text(encoding="utf-8"))
+    prompts = settings["sections"]
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("sections", nargs="*", metavar="Bereich", help=f"{', '.join(prompts)} (Standard: alle)")
     parser.add_argument("--check", action="store_true", help="nur die Prompts pruefen")
@@ -135,6 +174,7 @@ def main():
     parser.add_argument("--steps", type=int, default=30)
     parser.add_argument("--cfg", type=float, default=6.0, help="wie streng der Prompt gilt")
     args = parser.parse_args()
+    args.look = settings["look"]
     if args.check:
         sys.exit(not check(prompts))
 
@@ -152,7 +192,8 @@ def main():
             if args.only and name not in args.only:
                 continue
             last = max(variants(args.out / section, name), default=0)
-            if args.variants:
+            # Rahmen und Knoepfe werden berechnet, weitere Versuche saehen gleich aus.
+            if args.variants and prompts[section].get("kind") != "parts":
                 numbers = range(last + 1, last + 1 + args.variants)
             else:
                 numbers = [] if last else [1]
@@ -164,7 +205,11 @@ def main():
     for index, (section, name, text, number) in enumerate(jobs, 1):
         # Fester Startwert je Name und Versuch, damit sich ein Bild spaeter wiederholen laesst
         seed = zlib.crc32(f"{section}/{name}/{number}".encode())
-        image, normal = render(workflow(prompts[section], text, seed, args), args)
+        if prompts[section].get("kind") == "parts":
+            graph = part_workflow(prompts[section], text, args)
+        else:
+            graph = workflow(prompts[section], text, seed, args)
+        image, normal = render(graph, args)
         target = args.out / section / (f"{name}.png" if number == 1 else f"{name}_{number}.png")
         if normal:
             save(target.with_name(f"{target.stem}_N.png"), normal)

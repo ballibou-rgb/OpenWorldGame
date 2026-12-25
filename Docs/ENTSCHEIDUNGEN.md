@@ -75,3 +75,12 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Fab-Inhalte mit "Allows usage with AI: No" nicht an Claude geben, Dateinamen und Maße reichen.
 - Reihenfolge: Spielfigur, ein Startgebiet komplett, Grundbauteile, weitere Epochen, Rest.
 - `datanet` hat eine RTX 2060 (12 GB) und eine GTX 1060 (6 GB), aber keinen Bildschirm. Idee: Pixel Streaming.
+
+## Plattformen
+- Der Client erscheint für Linux und Windows, beide auch über Steam. Der Server läuft unter Linux.
+- Steam ist kein eigener Build, sondern ein Verteilweg für die Linux- und Windows-Fassung.
+- Jede Plattform wird vom selben Commit gebaut. Windows lässt sich mit Unreal nur auf einem Windows-Rechner bauen.
+
+## Menüs
+- Einheitlicher Stil: dunkle Eiche, abgenutztes Leder, gehämmerte Bronze (Vorschlag von Claude, noch nicht bestätigt). Bilder siehe `COMFYUI.md`.
+- Einstellungen im Hauptmenü und im Pausenmenü (Esc): Grafik, Ton, Steuerung und Sicht (Code da).

@@ -17,6 +17,7 @@ public:
 	SLATE_BEGIN_ARGS(SOWGConnectMenu) {}
 		SLATE_ARGUMENT(TWeakObjectPtr<AOWGPlayerController>, Player)
 		SLATE_ARGUMENT(FString, Message)
+		SLATE_EVENT(FSimpleDelegate, OnSettings)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -25,6 +26,7 @@ private:
 	FReply Connect();
 	FReply ConnectTo(FString Target);
 	FReply LoadList();
+	FReply OpenSettings();
 	FReply Quit();
 	void HandleListLoaded(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
 	void ShowServers(const TArray<FOWGServerInfo>& Servers);
@@ -32,8 +34,11 @@ private:
 	void ShowListMessage(const FString& Text);
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
+	FSimpleDelegate OnSettings;
 	TSharedPtr<SEditableTextBox> Address;
 	TSharedPtr<SVerticalBox> ServerBox;
+	FString Status;
+	double NextConnectTime = 0.0;
 };
 
 /** Pausenmenue (Esc). Das Spiel auf dem Server laeuft weiter. */
@@ -42,6 +47,7 @@ class SOWGPauseMenu : public SCompoundWidget
 public:
 	SLATE_BEGIN_ARGS(SOWGPauseMenu) {}
 		SLATE_ARGUMENT(TWeakObjectPtr<AOWGPlayerController>, Player)
+		SLATE_EVENT(FSimpleDelegate, OnSettings)
 		SLATE_EVENT(FSimpleDelegate, OnClose)
 	SLATE_END_ARGS()
 
@@ -49,9 +55,11 @@ public:
 
 private:
 	FReply Close();
+	FReply OpenSettings();
 	FReply Quit();
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
+	FSimpleDelegate OnSettings;
 	FSimpleDelegate OnClose;
 };
 

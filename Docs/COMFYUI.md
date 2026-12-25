@@ -9,6 +9,10 @@ das Skript `Tools/comfyui/generate.py` arbeitet sie nacheinander ab.
 | `Buildables` | 56 | Symbole fürs Baumenü, 1024 x 1024 |
 | `Textures` | 48 | nahtlose Böden, Wände, Dächer, Rinden und Stoffe mit Normal-Map, 1024 x 1024 |
 | `Scenes` | 22 | Titelbild, Epochen und Biome, 1344 x 768 |
+| `UI_Materials` | 6 | Holz, Bronze, Eisen, Leder, Pergament und Schiefer für die Menüs |
+| `UI_Parts` | 27 | Rahmen, Knöpfe, Felder, Leisten und Regler, durchsichtig freigestellt |
+| `UI_Icons` | 60 | Zeichen für Menü, Einstellungen, Zustand, Jahreszeit und Karte, 256 x 256, freigestellt |
+| `UI_Backgrounds` | 7 | Hintergründe für Hauptmenü, Einstellungen, Laden und mehr |
 
 **Stand:** Prompts, Skript und Zusatzmodul sind gegen ein echtes ComfyUI ohne Grafikkarte geprüft. Ein Bild wurde damit noch nicht erzeugt.
 Unreal zeigt die Bilder auch noch nicht an, dafür fehlt der Einbau im Client.
@@ -82,6 +86,9 @@ ComfyUI hat keinen Passwortschutz und ist deshalb nur auf dem Rechner selbst err
 cd ~/OpenWorldGame
 Tools/comfyui/generate.py Items --limit 5
 Tools/comfyui/generate.py Textures --only Ground_Grass Wall_Planks Wall_CastleStone
+Tools/comfyui/generate.py UI_Materials
+Tools/comfyui/generate.py UI_Parts
+Tools/comfyui/generate.py UI_Icons --limit 5
 ```
 
 Erst `~/owg-bilder/uebersicht.html` ansehen. Texturen erscheinen dort viermal nebeneinander, damit eine Naht auffällt. Passt der Stil:
@@ -97,6 +104,20 @@ cd ~/OpenWorldGame && Tools/comfyui/generate.py
 ```
 
 Das Skript zeigt die Restzeit an. Nach einem Abbruch einfach noch einmal starten, fertige Bilder bleiben erhalten.
+
+## Einheitlicher Stil der Menüs
+- Der Stil steht nur an einer Stelle: `look` ganz oben in `prompts.json`. Er gilt für alle vier `UI_`-Bereiche.
+- Rahmen und Knöpfe malt nicht die KI. Das Zusatzmodul baut sie aus den `UI_Materials`, dadurch passen Ecken, Dicke und Licht immer
+  zusammen, und Unreal kann sie auf jede Größe dehnen. Maße und Farben stehen unter `UI_Parts` in `prompts.json`.
+- Reihenfolge: Erst die Materialien erzeugen und aussuchen, dann den Rest.
+
+```bash
+Tools/comfyui/generate.py UI_Materials
+Tools/comfyui/generate.py UI_Parts
+Tools/comfyui/generate.py UI_Icons --limit 5
+```
+
+Nach einem Wechsel von Material oder Stil den Ordner `UI_Parts` umbenennen und `generate.py UI_Parts` neu starten, das dauert nur Sekunden.
 
 ## Nachbessern
 | Problem | Lösung |
