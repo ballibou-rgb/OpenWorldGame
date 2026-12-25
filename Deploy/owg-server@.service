@@ -14,6 +14,8 @@ ExecStart=/opt/owg/Scripts/run-server.sh
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=60
+# So meldet sich der Server nach einem normalen Stopp ab.
+SuccessExitStatus=130 143
 
 [Install]
 WantedBy=multi-user.target

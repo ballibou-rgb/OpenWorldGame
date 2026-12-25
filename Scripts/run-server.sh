@@ -12,6 +12,8 @@ PORT="${PORT:-7777}"
 # Spielstaende liegen ausserhalb von Dist, damit ein neuer Build sie nicht loescht.
 ARGS=(-log -port="$PORT" -LOG="Server-$PORT.log"
   -OWGWorld="${WORLD:-World-$PORT}" -OWGSaveDir="${DATA_DIR:-$ROOT/ServerData}")
+# Hat der Rechner mehrere Netze, antwortet er sonst womoeglich von einer anderen Adresse, und der Client verwirft die Antwort.
+[ -z "${BIND_IP:-}" ]         || ARGS+=(-multihome="$BIND_IP")
 [ -z "${EPOCH_MODE:-}" ]  || ARGS+=(-OWGEpochMode="$EPOCH_MODE")
 [ -z "${EPOCH:-}" ]       || ARGS+=(-OWGEpoch="$EPOCH")
 [ -z "${MAX_PLAYERS:-}" ] || ARGS+=(-OWGMaxPlayers="$MAX_PLAYERS")
