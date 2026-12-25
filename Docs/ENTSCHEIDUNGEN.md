@@ -60,7 +60,12 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - **Wasser umleiten:** Fluss- und Meerwasser läuft in gegrabene Kanäle.
 - Technische Folge: Die normale Unreal-Landschaft kann keine Höhlen und Tunnel. Nötig ist ein Gelände aus Volumen (Voxel). Das muss
   feststehen, **bevor** die echte Landschaft gebaut wird. Erst ein kleiner Versuch: ein Hügel, ein Tunnel, zwei Spieler, Speichern.
-- Vorschlag von Claude, offen: Grabtiefe rund 40 m, Tunnel brauchen Stützen, Erze liegen unterirdisch, Untergraben von Mauern.
+- **Entschieden: Graben geht überall in der Welt**, "wie im echten Leben". Tiefe zunächst rund 40 m, darunter fester Fels.
+- **Wasser transportieren:** Holzrinnen, Aquädukte und Wasserräder. Gegrabene Becken lassen sich füllen, Überschwemmungen gibt es auch.
+- Vorschlag von Claude zum Wasser: zwei Teile. (1) Offenes Wasser in groben Zellen mit Wasserstand, fließt bergab, füllt Gräben und
+  Becken. (2) Leitungen (Rinne, Aquädukt, Rohr) als Netz mit Durchfluss und Gefälle. Bergauf nur mit Schöpfrad. Wasserräder treiben
+  Mühle, Säge und Hammerwerk an. Hochwasser durch Starkregen und Schneeschmelze, Dämme und Deiche schützen.
+- Vorschlag von Claude, offen: Tunnel brauchen Stützen, Erze liegen unterirdisch, Untergraben von Mauern.
 
 ## Fortschritt
 - Weiter kommt man, wenn bestimmte Dinge erfüllt sind, nicht nach Zeit. Eine Stufe darf Tage oder Wochen dauern.

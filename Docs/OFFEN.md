@@ -14,13 +14,14 @@
 - Handkarren und Wagen, Mitfahrer auf Schiffen
 - Stufenweises Licht: Talg-/Wachskerzen, Laternen, Feuerschalen (bisher Fackel, Tranlampe, Feuer)
 - Ratten verderben Vorräte, Katzen schützen davor
-- Aquädukt, Mühle, Räucherei und Therme mit eigener Funktion (bisher nur Bauteil)
+- Aquädukt, Mühle, Räucherei und Therme mit eigener Funktion (bisher nur Bauteil), dazu Holzrinne, Wasserrad, Schöpfrad, Damm
+- Wetter, Blitze, Feuer, Graben, fließendes Wasser, siehe `ENTSCHEIDUNGEN.md`
 - Geschichte, Ton, Musik
 - Admin-Befehle, automatische Sicherungen
 
 ## Muss besprochen werden
 **Zuerst, weil vieles davon abhängt**
-1. Graben: überall und wie tief? Eigenes Voxel-System oder fertiges Plugin?
+1. Graben: eigenes Voxel-System oder fertiges Plugin? Erst ein Versuch, sobald Server und Client zusammen laufen.
 2. Fertigkeiten: Wird man wie in Valheim durch Benutzen besser, etwa bei Schwert, Bogen, Holzfällen? Verliert man beim Tod etwas davon?
 
 **Danach**
