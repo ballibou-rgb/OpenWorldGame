@@ -163,6 +163,13 @@ private:
 	/** Leer, wenn nichts im Weg steht */
 	FString FindDigObstacle(const FGuid& Self, const FOWGDig& Dig) const;
 	void SettleAfterDig(const FOWGDig& Dig);
+	bool IsSolidAt(const FVector& Location) const;
+	bool IsTunnelSafe(const FVector& Location) const;
+	/** Merkt sich die Stelle, falls dort die Decke nicht haelt, und warnt. */
+	void WatchTunnel(const FVector& Location);
+	/** Laesst einstuerzen, was nach der Warnung immer noch nicht abgestuetzt ist. */
+	void TickTunnels();
+	void CollapseTunnel(const FVector& Location);
 
 	// --- Angriff und Schutz
 	/** Aendert ein Bauteil und speichert es. */
@@ -252,6 +259,13 @@ private:
 	int64 LastWarCheck = 0;
 	UPROPERTY()
 	TMap<int32, TObjectPtr<AOWGTerrainChunk>> Chunks;
+
+	struct FWeakTunnel
+	{
+		FVector Location;
+		double CollapseTime = 0.0;
+	};
+	TArray<FWeakTunnel> WeakTunnels;
 	FTimerHandle TrapTimer;
 
 	/** Charakter -> Gruppe, auch fuer Spieler, die offline sind */

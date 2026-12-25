@@ -30,6 +30,14 @@ Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spie
 - **Feste Plätze:** Kopf, Körper, Beine, Füße, Umhang, Haupthand, Nebenhand. Nur Angelegtes schützt und wärmt.
   Das passende Werkzeug und im Kampf die beste Waffe nimmt die Figur von selbst in die Hand.
 
+## Aussehen der Menüs (Wunsch des Nutzers, Code da)
+- Stil wie *Valheim* und *World of Warcraft*: bewegte, gemalte Hintergründe je Epoche, Holztafeln mit Bronzerahmen, Zierschrift.
+  Keine nackten Felder und Standardknöpfe.
+- Bilder und Schriften liegen in `Content/OWG/UI` und werden direkt geladen, ohne Import im Editor. `Tools/ui/paint.py` malt sie.
+- Ein eigenes Bild ersetzt das gemalte, wenn es dort unter diesem Namen liegt: `Epoch_Roman.png`, `Epoch_Medieval.png`, `Epoch_Norse.png`
+  (ganzer Hintergrund), `Button_Normal.png` und die übrigen Rahmen, `Figure_Roman_Male.png` (Figur in der Charakterwahl, 480 x 720, freigestellt).
+- Offen: echte 3D-Figur in der Charakterwahl, Musik, Geräusche, Symbole im Inventar, Charakter löschen.
+
 ## Kampf (Code da, noch nicht mit echter Engine gebaut)
 Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Blocken mit Schild oder Waffe, im richtigen Moment abgewehrt gerät der Gegner ins Taumeln. Ausweichrolle. Beides kostet Ausdauer.
@@ -76,7 +84,10 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   Unter der Erde ist man vor Regen und Blitz geschützt.
 - **Eigenes System, kein Plugin** (`OWGTerrain`, `AOWGTerrainChunk`): Der Boden bleibt flach, bis jemand gräbt. Dann ersetzt ein
   Würfel von 8 m die Stelle. Gespeichert und übertragen werden nur die Spatenstiche. Reicht auch für schwache Rechner.
-- Noch nicht drin: Stützen für Tunnel, Licht und Luft unter der Erde, Graben unter Wasser, Hügel als Ausgangsgelände.
+- **Tunnel (vom Nutzer entschieden):** hält 6 m ab dem Eingang oder der letzten Stütze, danach bröckelt die Decke. 30 Sekunden später
+  stürzt sie ein und der Tunnel ist zu. Als Stütze zählt jedes tragende Bauteil ab 1,5 m Höhe, etwa Pfosten. Verschüttete werden verletzt und
+  kommen oben heraus. Werte: `TunnelMeters`, `TunnelWarnSeconds`, `TunnelDamage`.
+- Noch nicht drin: Licht und Luft unter der Erde, Graben unter Wasser, Hügel als Ausgangsgelände.
 - **Graben wie in echt, ausdrücklich mehr als in Valheim:** Löcher, Gräben, Tunnel, Räume unter der Erde, darin bauen.
 - **Wasser umleiten:** Fluss- und Meerwasser läuft in gegrabene Kanäle.
 - Technische Folge: Die normale Unreal-Landschaft kann keine Höhlen und Tunnel. Nötig ist ein Gelände aus Volumen (Voxel). Das muss

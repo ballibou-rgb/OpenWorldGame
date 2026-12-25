@@ -20,6 +20,9 @@ namespace OWGBuildSettings
 {
 	// ---------------------------------------------------------------- Client
 
+	/** Steht gross ueber den Startmenues. */
+	inline constexpr const TCHAR* GameTitle = TEXT("OpenWorldGame");
+
 	/** Adresse der Serverliste, siehe Docs/SERVERLISTE.md. Leer = keine Liste. */
 	inline constexpr const TCHAR* ServerListUrl = TEXT("https://serverliste.uiengine.eu/servers.json");
 

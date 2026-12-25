@@ -351,6 +351,7 @@ void AOWGGameMode::TickBuildings()
 	}
 	TickLoot();
 	TickWars();
+	TickTunnels();
 	TickRain();
 	TickFire();
 }
@@ -1198,8 +1199,14 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const 
 
 void AOWGGameMode::RemoveBuilding(AOWGBuilding* Building)
 {
+	const FVector Location = Building->GetActorLocation();
+	const bool bUnderground = Location.Z < -100.0;
 	Buildings.Remove(Building);
 	Building->Destroy();
+	if (bUnderground)
+	{
+		WatchTunnel(Location + FVector(0.0, 0.0, 100.0)); // Das war vielleicht die Stuetze.
+	}
 }
 
 void AOWGGameMode::Demolish(AOWGPlayerController* Player)

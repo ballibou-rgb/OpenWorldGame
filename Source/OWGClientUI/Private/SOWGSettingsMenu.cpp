@@ -101,33 +101,26 @@ void SOWGSettingsMenu::Construct(const FArguments& InArgs)
 	const TSharedRef<SHorizontalBox> Tabs = SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth().Padding(3.f)
 		[
-			SNew(SButton).OnClicked(this, &SOWGSettingsMenu::ShowGraphics)[MakeText(TEXT("Grafik"), 16)]
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGSettingsMenu::ShowGraphics)[MakeText(TEXT("Grafik"), 16)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(3.f)
 		[
-			SNew(SButton).OnClicked(this, &SOWGSettingsMenu::ShowSound)[MakeText(TEXT("Ton"), 16)]
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGSettingsMenu::ShowSound)[MakeText(TEXT("Ton"), 16)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(3.f)
 		[
-			SNew(SButton).OnClicked(this, &SOWGSettingsMenu::ShowControls)[MakeText(TEXT("Steuerung und Sicht"), 16)]
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGSettingsMenu::ShowControls)[MakeText(TEXT("Steuerung und Sicht"), 16)]
 		];
 
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	AddRow(Box, MakeText(TEXT("Einstellungen"), 24));
 	AddRow(Box, Tabs);
 	AddRow(Box, SAssignNew(Content, SBox).WidthOverride(760.f).HeightOverride(560.f));
-	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGSettingsMenu::Close)[MakeText(TEXT("Zurück"), 16)]);
+	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGSettingsMenu::Close)[MakeText(TEXT("Zurück"), 16)]);
 
 	ChildSlot
 	[
-		SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.03f))
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		[
-			Box
-		]
+		MakeWindow(Box)
 	];
 	ShowGraphics();
 }
@@ -219,11 +212,11 @@ FReply SOWGSettingsMenu::ShowGraphics()
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(3.f)
 			[
-				SNew(SButton).OnClicked(this, &SOWGSettingsMenu::ApplyGraphics)[MakeText(TEXT("Übernehmen"), 16)]
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGSettingsMenu::ApplyGraphics)[MakeText(TEXT("Übernehmen"), 16)]
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(3.f)
 			[
-				SNew(SButton).OnClicked(this, &SOWGSettingsMenu::DetectGraphics)[MakeText(TEXT("Passend zum Rechner einstellen"), 16)]
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGSettingsMenu::DetectGraphics)[MakeText(TEXT("Passend zum Rechner einstellen"), 16)]
 			]
 		];
 	Content->SetContent(Page);
@@ -286,8 +279,8 @@ FReply SOWGSettingsMenu::ApplyGraphics()
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	AddRow(Box, MakeText(TEXT("Neue Anzeige behalten?"), 20));
 	AddRow(Box, MakeText(FString::Printf(TEXT("Ohne Antwort kommt nach %d Sekunden die alte zurück."), int32(RevertSeconds)), 14));
-	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGSettingsMenu::KeepDisplay)[MakeText(TEXT("Behalten"), 16)]);
-	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGSettingsMenu::RevertDisplay)[MakeText(TEXT("Zurück zur alten Anzeige"), 16)]);
+	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGSettingsMenu::KeepDisplay)[MakeText(TEXT("Behalten"), 16)]);
+	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGSettingsMenu::RevertDisplay)[MakeText(TEXT("Zurück zur alten Anzeige"), 16)]);
 	Content->SetContent(Box);
 	bConfirming = true;
 	RevertTime = FPlatformTime::Seconds() + RevertSeconds - 0.5;
@@ -348,20 +341,20 @@ void SOWGSettingsMenu::AddChoice(
 		]
 		+ SHorizontalBox::Slot().AutoWidth()
 		[
-			SNew(SButton).OnClicked_Lambda([Step] { Step(-1); return FReply::Handled(); })[MakeText(TEXT("<"), 14)]
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked_Lambda([Step] { Step(-1); return FReply::Handled(); })[MakeText(TEXT("<"), 14)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 		[
 			SNew(SBox).WidthOverride(ValueWidth).HAlign(HAlign_Center)
 			[
 				SNew(STextBlock)
-				.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+				.Font(GetTextFont(14))
 				.Text_Lambda([GetText] { return FText::FromString(GetText()); })
 			]
 		]
 		+ SHorizontalBox::Slot().AutoWidth()
 		[
-			SNew(SButton).OnClicked_Lambda([Step] { Step(1); return FReply::Handled(); })[MakeText(TEXT(">"), 14)]
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked_Lambda([Step] { Step(1); return FReply::Handled(); })[MakeText(TEXT(">"), 14)]
 		],
 		3.f);
 }
@@ -387,7 +380,7 @@ void SOWGSettingsMenu::AddSlider(const TSharedRef<SVerticalBox>& Box, const FStr
 		+ SHorizontalBox::Slot().AutoWidth().Padding(12.f).VAlign(VAlign_Center)
 		[
 			SNew(STextBlock)
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+			.Font(GetTextFont(14))
 			.Text_Lambda([GetValue, Unit] { return FText::FromString(FString::Printf(TEXT("%d%s"), FMath::RoundToInt32(GetValue()), *Unit)); })
 		],
 		3.f);

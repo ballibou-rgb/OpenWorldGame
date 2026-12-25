@@ -66,21 +66,22 @@ void SOWGGameMenu::Construct(const FArguments& InArgs)
 	ChildSlot
 	[
 		SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.03f, 0.85f))
+		.BorderImage(OWGArt::GetBrush(TEXT("Panel_Dark"), 32.f / 512.f, 32.f / 512.f))
+		.BorderBackgroundColor(FLinearColor(1.f, 1.f, 1.f, 0.96f))
+		.Padding(FMargin(36.f, 28.f))
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot()
 			.AutoHeight()
 			.Padding(10.f)
 			[
-				SNew(SButton).OnClicked(this, &SOWGGameMenu::Close)[MakeText(TEXT("Zurück zum Spiel"), 16)]
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::Close)[MakeText(TEXT("Zurück zum Spiel"), 16)]
 			]
 			+ SVerticalBox::Slot()
 			.AutoHeight()
 			.Padding(10.f)
 			[
-				SNew(STextBlock).Text(InArgs._Notice).Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+				SNew(STextBlock).Text(InArgs._Notice).Font(GetTextFont(14))
 			]
 			+ SVerticalBox::Slot()
 			.FillHeight(1.f)
@@ -122,15 +123,15 @@ void SOWGGameMenu::AddPlayers(const TSharedRef<SVerticalBox>& Box)
 		AddRow(Box, SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SButton).OnClicked(this, &SOWGGameMenu::Give, Target)[MakeText(TEXT("Gegenstand geben"), 11)]
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::Give, Target)[MakeText(TEXT("Gegenstand geben"), 11)]
 			]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SButton).OnClicked(this, &SOWGGameMenu::Teach, Target)[MakeText(TEXT("Wissen lehren"), 11)]
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::Teach, Target)[MakeText(TEXT("Wissen lehren"), 11)]
 			]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
-				SNew(SButton).OnClicked(this, &SOWGGameMenu::Invite, Target)[MakeText(TEXT("In Gruppe einladen"), 11)]
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::Invite, Target)[MakeText(TEXT("In Gruppe einladen"), 11)]
 			], 2.f);
 	}
 }
@@ -143,13 +144,13 @@ void SOWGGameMenu::AddGroups(const TSharedRef<SVerticalBox>& Box)
 	AddRow(Box, MakeText(Own ? FString::Printf(TEXT("Gruppe: %s"), *Own->Name) : FString(TEXT("Gruppe")), 18));
 	if (!Own)
 	{
-		AddRow(Box, SAssignNew(GroupName, SEditableTextBox).HintText(FText::FromString(TEXT("Name der neuen Gruppe"))), 2.f);
-		AddRow(Box, SNew(SButton).OnClicked(this, &SOWGGameMenu::CreateGroup)[MakeText(TEXT("Gruppe gründen"), 11)], 2.f);
-		AddRow(Box, SNew(SButton).OnClicked(this, &SOWGGameMenu::AcceptInvite)[MakeText(TEXT("Einladung annehmen"), 11)], 2.f);
+		AddRow(Box, SAssignNew(GroupName, SEditableTextBox).Style(&OWGArt::GetTextBoxStyle()).Font(OWGArt::GetFont(15)).HintText(FText::FromString(TEXT("Name der neuen Gruppe"))), 2.f);
+		AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::CreateGroup)[MakeText(TEXT("Gruppe gründen"), 11)], 2.f);
+		AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::AcceptInvite)[MakeText(TEXT("Einladung annehmen"), 11)], 2.f);
 		return;
 	}
 
-	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGGameMenu::LeaveGroup)[MakeText(TEXT("Gruppe verlassen"), 11)], 2.f);
+	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::LeaveGroup)[MakeText(TEXT("Gruppe verlassen"), 11)], 2.f);
 }
 
 void SOWGGameMenu::AddDiplomacy(const TSharedRef<SVerticalBox>& Box)
@@ -206,7 +207,7 @@ void SOWGGameMenu::AddDiplomacy(const TSharedRef<SVerticalBox>& Box)
 			Buttons->AddSlot()
 				.AutoWidth()
 				[
-					SNew(SButton).OnClicked(this, &SOWGGameMenu::Propose, Party.Key, Relation)[MakeText(GetRelationName(Relation), 11)]
+					SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::Propose, Party.Key, Relation)[MakeText(GetRelationName(Relation), 11)]
 				];
 		}
 		AddRow(Box, Buttons, 2.f);

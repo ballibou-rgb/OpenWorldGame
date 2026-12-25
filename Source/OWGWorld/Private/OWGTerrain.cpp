@@ -37,6 +37,65 @@ TArray<FIntVector> OWGTerrain::GetTouched(const FOWGDig& Dig)
 	return Touched;
 }
 
+bool OWGTerrain::IsRoofSafe(const FVector& Start, double MaxDistance, const TArray<FVector>& Supports, TFunctionRef<bool(const FVector&)> IsSolid)
+{
+	constexpr double SupportReach = 100.0;
+	const int32 Range = FMath::FloorToInt32(MaxDistance / Voxel);
+	const int32 Side = Range * 2 + 1;
+	auto ToLocation = [&](int32 X, int32 Y, int32 Z) { return Start + FVector((X - Range) * Voxel, (Y - Range) * Voxel, (Z - Range) * Voxel); };
+	auto IsOpen = [&](const FVector& Location)
+	{
+		for (double Z = Location.Z + Voxel; Z < Voxel; Z += Voxel)
+		{
+			if (IsSolid(FVector(Location.X, Location.Y, Z)))
+			{
+				return false;
+			}
+		}
+		return true;
+	};
+
+	// Von Start aus durch die Luft ausbreiten, naechste Felder zuerst
+	TArray<uint8> Seen;
+	Seen.SetNumZeroed(Side * Side * Side);
+	TArray<FIntVector> Queue;
+	Queue.Add(FIntVector(Range, Range, Range));
+	Seen[(Range * Side + Range) * Side + Range] = 1;
+	for (int32 Next = 0; Next < Queue.Num(); ++Next)
+	{
+		const FIntVector Cell = Queue[Next];
+		const FVector Location = ToLocation(Cell.X, Cell.Y, Cell.Z);
+		if (IsOpen(Location))
+		{
+			return true;
+		}
+		for (const FVector& Support : Supports)
+		{
+			if (FVector::Dist(Support, Location) < SupportReach)
+			{
+				return true;
+			}
+		}
+		for (int32 Direction = 0; Direction < 6; ++Direction)
+		{
+			const int32 Sign = Direction & 1 ? 1 : -1;
+			const FIntVector Near(Cell.X + (Direction / 2 == 0 ? Sign : 0), Cell.Y + (Direction / 2 == 1 ? Sign : 0), Cell.Z + (Direction / 2 == 2 ? Sign : 0));
+			if (Near.X < 0 || Near.Y < 0 || Near.Z < 0 || Near.X >= Side || Near.Y >= Side || Near.Z >= Side)
+			{
+				continue;
+			}
+			uint8& Mark = Seen[(Near.Z * Side + Near.Y) * Side + Near.X];
+			const FVector There = ToLocation(Near.X, Near.Y, Near.Z);
+			if (!Mark && FVector::Dist(There, Start) <= MaxDistance && !IsSolid(There))
+			{
+				Mark = 1;
+				Queue.Add(Near);
+			}
+		}
+	}
+	return false;
+}
+
 OWGTerrain::FField::FField(const FIntVector& Chunk)
 	: Origin(GetOrigin(Chunk))
 {

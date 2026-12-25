@@ -139,6 +139,8 @@ Seltene Dinge wie Dolabra, Scutum oder Skorpion trifft SDXL oft nicht genau, dor
 | Comfy Tatami (Dezember 2026) | Farbe, Normal, Höhe, Rauheit, AO | nutzt sehr große Modelle, für 12 GB vermutlich zu knapp, Lizenz ungeprüft |
 
 ## Für Unreal
+- **Menüs:** Die Bilder aus `Scenes` (`Epoch_Roman`, `Epoch_Medieval`, `Epoch_Norse`) und `UI_Parts` nach `Content/OWG/UI` kopieren und den
+  Client neu packen. Ein Import ist dafür nicht nötig.
 - ComfyUI liefert PNG. Die Unreal-Dateien (`.uasset`) entstehen erst beim Import im Editor.
 - Die Dateinamen entsprechen den Namen in den Spieldaten, nicht umbenennen. `Name.png` ist die Farbe, `Name_N.png` die Normal-Map
   im DirectX-Format, das Unreal erwartet. Sie ist aus der Helligkeit geschätzt, also eine Näherung.

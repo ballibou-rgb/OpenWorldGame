@@ -345,6 +345,10 @@ struct OWGDATA_API FOWGEpochRow : public FTableRowBase
 	UPROPERTY()
 	FString DisplayName;
 
+	/** Text beim Erschaffen eines Charakters */
+	UPROPERTY()
+	FString Description;
+
 	UPROPERTY()
 	TArray<FString> Stages;
 

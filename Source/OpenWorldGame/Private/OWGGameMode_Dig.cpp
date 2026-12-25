@@ -255,6 +255,124 @@ void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFil
 	}
 	SaveWith(Player, [&] { return Database.AddDig(Dig); });
 	SettleAfterDig(Dig);
+	if (!bFill)
+	{
+		WatchTunnel(Dig.GetCenter());
+	}
+}
+
+// ---------------------------------------------------------------- Tunnel
+
+bool AOWGGameMode::IsSolidAt(const FVector& Location) const
+{
+	const AOWGTerrainChunk* Chunk = Chunks.FindRef(OWGTerrain::GetId(OWGTerrain::GetChunkAt(Location)));
+	return Chunk ? Chunk->GetField().IsSolid(Location) : Location.Z < 0.0;
+}
+
+bool AOWGGameMode::IsTunnelSafe(const FVector& Location) const
+{
+	constexpr double MinPostHeight = 1.5;
+	const double MaxDistance = OWGSettings::Get(TEXT("TunnelMeters")) * 100.0;
+	TArray<FVector> Supports;
+	for (const AOWGBuilding* Building : Buildings)
+	{
+		const FOWGBuildableRow* Row = Building->GetRow();
+		if (Row->SizeZ >= MinPostHeight && AOWGBuilding::NeedsSupport(*Row) && Building->GetPart().bCarries
+			&& FVector::Dist(Building->GetActorLocation(), Location) < MaxDistance + 300.0)
+		{
+			Supports.Add(Building->GetActorLocation() + FVector(0.0, 0.0, Row->SizeZ * 50.0));
+		}
+	}
+	return OWGTerrain::IsRoofSafe(Location, MaxDistance, Supports, [this](const FVector& Point) { return IsSolidAt(Point); });
+}
+
+void AOWGGameMode::WatchTunnel(const FVector& Location)
+{
+	constexpr double SameSpot = 150.0;
+	constexpr double HearRange = 1500.0;
+	if (IsSolidAt(Location) || IsTunnelSafe(Location)
+		|| WeakTunnels.ContainsByPredicate([&](const FWeakTunnel& Weak) { return FVector::Dist(Weak.Location, Location) < SameSpot; }))
+	{
+		return;
+	}
+	FWeakTunnel& Weak = WeakTunnels.AddDefaulted_GetRef();
+	Weak.Location = Location;
+	Weak.CollapseTime = GetWorld()->GetTimeSeconds() + OWGSettings::Get(TEXT("TunnelWarnSeconds"));
+	for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
+	{
+		const APawn* Pawn = It->GetPawn();
+		if (Pawn && FVector::Dist(Pawn->GetActorLocation(), Location) < HearRange)
+		{
+			It->ClientNotify(TEXT("Die Decke bröckelt! Stütze den Tunnel mit Pfosten ab, sonst stürzt er ein."));
+		}
+	}
+}
+
+void AOWGGameMode::TickTunnels()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (int32 Index = WeakTunnels.Num() - 1; Index >= 0; --Index)
+	{
+		const FWeakTunnel Weak = WeakTunnels[Index];
+		if (Now < Weak.CollapseTime)
+		{
+			continue;
+		}
+		WeakTunnels.RemoveAt(Index);
+		if (!IsSolidAt(Weak.Location) && !IsTunnelSafe(Weak.Location))
+		{
+			CollapseTunnel(Weak.Location);
+		}
+	}
+}
+
+void AOWGGameMode::CollapseTunnel(const FVector& Location)
+{
+	FOWGDig Rubble;
+	Rubble.X = int16(FMath::RoundToInt32(Location.X / FOWGDig::Step));
+	Rubble.Y = int16(FMath::RoundToInt32(Location.Y / FOWGDig::Step));
+	Rubble.Z = int16(FMath::RoundToInt32(Location.Z / FOWGDig::Step));
+	Rubble.Radius = uint8(FMath::Clamp(FMath::RoundToInt32(OWGSettings::Get(TEXT("DigRadius")) * 1.6 / FOWGDig::Step), 3, 200));
+	Rubble.bFill = true;
+	for (const FIntVector& Position : OWGTerrain::GetTouched(Rubble))
+	{
+		const AOWGTerrainChunk* Chunk = Chunks.FindRef(OWGTerrain::GetId(Position));
+		if (Chunk && Chunk->IsFull())
+		{
+			return;
+		}
+	}
+
+	// Wer darunter steht, wird verletzt und kommt oben wieder heraus. Im Fels stecken zu bleiben waere kein Spiel mehr.
+	TArray<AOWGCharacter*> Buried;
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		if (FVector::Dist(It->GetActorLocation(), Rubble.GetCenter()) < Rubble.GetRadius() + 60.0)
+		{
+			It->TeleportTo(FVector(Location.X, Location.Y, 150.0), It->GetActorRotation());
+			if (AOWGCharacter* Character = Cast<AOWGCharacter>(*It))
+			{
+				Buried.Add(Character);
+			}
+		}
+	}
+	for (AOWGTerrainChunk* Chunk : ApplyDig(Rubble))
+	{
+		Chunk->Rebuild();
+	}
+	if (AOWGTestArena* Ground = FindGround(GetWorld()))
+	{
+		Ground->RebuildGround();
+	}
+	Database.AddDig(Rubble);
+	for (AOWGCharacter* Character : Buried)
+	{
+		if (AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>())
+		{
+			Player->ClientNotify(TEXT("Der Tunnel ist eingestürzt! Du hast dich mit letzter Kraft befreit."));
+			DamagePlayer(Character, OWGSettings::Get(TEXT("TunnelDamage")));
+		}
+	}
 }
 
 FString AOWGGameMode::FindDigObstacle(const FGuid& Self, const FOWGDig& Dig) const

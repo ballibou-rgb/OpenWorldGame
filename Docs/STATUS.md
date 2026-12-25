@@ -26,7 +26,8 @@ Der Linux-Client ist auf `datanet` ebenfalls gebaut und gepackt (alter Stand `fd
 - **Ackerbau:** Acker anlegen, düngen, säen (nur im passenden Biom), bewässern, ernten
 - **Tiere:** 40 Arten und 4 Bosse, Flucht, Jagd, Zähmen durch Füttern, kämpfende Begleiter, regelmäßige Erträge, Heranwachsen mit eigener Beute für Jungtiere
 - **Kampf:** leichte und schwere Schläge, Blocken, Parade, Ausweichrolle, Rückstoß, Schadensarten, Bogen, Armbrust, Wurfwaffen, Abnutzung und Reparatur
-- **Graben:** Löcher, Tunnel, Aufschütten, Erde, Gestein und Erzadern, Einsturz untergrabener Häuser (kein Wasser)
+- **Menüs:** bewegte Hintergründe je Epoche, Charakterwahl mit Wappen, Leisten für Leben, Essen, Wasser und Ausdauer
+- **Graben:** Löcher, Tunnel mit Stützen, Aufschütten, Erde, Gestein und Erzadern, Einsturz untergrabener Häuser (kein Wasser)
 - **Krieg und Schutz:** Kriegserklärung mit Vorlaufzeit, Türen und Tore, 9 Fallen (nur schleichend zu entdecken), Belagerungsgeräte,
   Skorpion, Wachhund, plünderbare Beute, Nachrichten beim Einloggen
 - **Serverliste:** Der Client lädt sie als JSON von einer fest eingebauten Adresse (`OWGBuildSettings.h`), siehe `Docs/SERVERLISTE.md`

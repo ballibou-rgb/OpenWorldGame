@@ -7,7 +7,9 @@
 #include "OWGUISubsystem.generated.h"
 
 class AOWGPlayerController;
+class SOWGBackdrop;
 class SWidget;
+class UOWGVitalsComponent;
 
 /** Zeigt je nach Lage Verbindungsmenue, Charakterwahl oder Spielanzeige. Fehlt im Server-Build. */
 UCLASS()
@@ -39,13 +41,22 @@ private:
 	void Notify(const FString& Message);
 	void HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type Type, const FString& Error);
 
+	/** Gemalter Hintergrund, solange man noch nicht in der Welt ist */
+	void ShowBackdrop(bool bShow);
+	/** None = alle Epochen im Wechsel */
+	void ShowEpoch(FName Epoch);
 	void SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu);
 	FText GetInventoryText() const;
-	FText GetStatusText() const;
+	FText GetWorldText() const;
+	FText GetBodyText() const;
+	/** Leben, Essen, Wasser, Ausdauer von 0 bis 1 */
+	float GetVital(int32 Index) const;
+	const UOWGVitalsComponent* FindVitals() const;
 	FText GetNoticeText() const;
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	TSharedPtr<SWidget> Widget;
+	TSharedPtr<SOWGBackdrop> Backdrop;
 	/** Bleibt ueber den Kartenwechsel erhalten und erscheint dann im Verbindungsmenue. */
 	FString LastError;
 	/** Ereignisse koennen vor der eigenen Figur ankommen, dann warten sie hier auf die Spielanzeige. */

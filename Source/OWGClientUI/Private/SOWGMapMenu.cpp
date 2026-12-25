@@ -90,18 +90,11 @@ void SOWGMapMenu::Construct(const FArguments& InArgs)
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	AddRow(Box, MakeText(TEXT("Karte   (weiß: du, blau: hier wachst du auf, rot: dein Grab, schwarz: unentdeckt)"), 14));
 	AddRow(Box, SNew(SOWGMap).Player(InArgs._Player));
-	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGMapMenu::Close)[MakeText(TEXT("Schließen"), 16)]);
+	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGMapMenu::Close)[MakeText(TEXT("Schließen"), 16)]);
 
 	ChildSlot
 	[
-		SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.03f, 0.9f))
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		[
-			Box
-		]
+		MakeWindow(Box)
 	];
 }
 

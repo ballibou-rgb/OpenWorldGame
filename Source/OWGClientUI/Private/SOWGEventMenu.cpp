@@ -16,18 +16,11 @@ void SOWGEventMenu::Construct(const FArguments& InArgs)
 	{
 		AddRow(Box, MakeText(Line, 13), 2.f);
 	}
-	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGEventMenu::Close)[MakeText(TEXT("Weiter"), 16)]);
+	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGEventMenu::Close)[MakeText(TEXT("Weiter"), 16)]);
 
 	ChildSlot
 	[
-		SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.03f, 0.85f))
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		[
-			Box
-		]
+		MakeWindow(Box)
 	];
 }
 

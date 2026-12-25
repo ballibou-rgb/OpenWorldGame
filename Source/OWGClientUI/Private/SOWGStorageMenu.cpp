@@ -15,7 +15,7 @@ void SOWGStorageMenu::Construct(const FArguments& InArgs)
 	const TSharedRef<SVerticalBox> StorageList = MakeList(InArgs._Title, InArgs._Contents, /*bStore*/ false);
 	const TSharedRef<SVerticalBox> OwnList = MakeList(TEXT("Dein Inventar"), InArgs._Own, /*bStore*/ true);
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
-	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGStorageMenu::Close)[MakeText(TEXT("Schließen"), 16)]);
+	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGStorageMenu::Close)[MakeText(TEXT("Schließen"), 16)]);
 	AddRow(Box, SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth().Padding(20.f)
 		[
@@ -28,14 +28,7 @@ void SOWGStorageMenu::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.03f, 0.85f))
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		[
-			Box
-		]
+		MakeWindow(Box)
 	];
 }
 
@@ -46,7 +39,7 @@ TSharedRef<SVerticalBox> SOWGStorageMenu::MakeList(const FString& Title, const T
 	for (const FOWGItemStack& Stack : Stacks)
 	{
 		const FString Label = FString::Printf(TEXT("%d x %s"), Stack.Count, *GetItemName(Stack.Item));
-		AddRow(List, SNew(SButton).OnClicked(this, &SOWGStorageMenu::Move, Stack.Item, bStore)[MakeText(Label, 12)], 2.f);
+		AddRow(List, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGStorageMenu::Move, Stack.Item, bStore)[MakeText(Label, 12)], 2.f);
 	}
 	return List;
 }

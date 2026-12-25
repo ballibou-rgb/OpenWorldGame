@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "OWGTypes.h"
+#include "Templates/Function.h"
 
 /**
  * Grabbares Gelaende. Die Welt besteht aus Wuerfeln zu 8 m. Einen Wuerfel gibt es erst, wenn dort jemand graebt,
@@ -23,6 +24,12 @@ namespace OWGTerrain
 	OWGWORLD_API int32 GetId(const FIntVector& Chunk);
 	/** Alle Wuerfel, die eine Grabung veraendert */
 	OWGWORLD_API TArray<FIntVector> GetTouched(const FOWGDig& Dig);
+
+	/**
+	 * Haelt die Decke ueber Start? Ja unter freiem Himmel und wenn durch die Luft im Tunnel hoechstens MaxDistance
+	 * bis zum Freien oder bis zu einer Stuetze liegen. IsSolid muss auch ausserhalb umgegrabener Wuerfel antworten.
+	 */
+	OWGWORLD_API bool IsRoofSafe(const FVector& Start, double MaxDistance, const TArray<FVector>& Supports, TFunctionRef<bool(const FVector&)> IsSolid);
 
 	enum class ELayer : uint8
 	{

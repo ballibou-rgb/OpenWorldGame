@@ -16,17 +16,16 @@
 #include "OWGPlayerController.h"
 #include "OWGPlayerSettings.h"
 #include "OWGVitalsComponent.h"
+#include "SOWGBackdrop.h"
 #include "SOWGBuildMenu.h"
 #include "SOWGEventMenu.h"
 #include "SOWGGameMenu.h"
+#include "SOWGHud.h"
 #include "SOWGInventoryMenu.h"
 #include "SOWGMapMenu.h"
 #include "SOWGMenus.h"
 #include "SOWGSettingsMenu.h"
 #include "SOWGStorageMenu.h"
-#include "Styling/CoreStyle.h"
-#include "Widgets/SBoxPanel.h"
-#include "Widgets/Text/STextBlock.h"
 
 void UOWGUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -41,6 +40,7 @@ void UOWGUISubsystem::Deinitialize()
 		GEngine->OnNetworkFailure().RemoveAll(this);
 	}
 	SetWidget(nullptr, false);
+	ShowBackdrop(false);
 	Super::Deinitialize();
 }
 
@@ -83,6 +83,8 @@ void UOWGUISubsystem::HandleNetworkFailure(UWorld*, UNetDriver*, ENetworkFailure
 
 void UOWGUISubsystem::ShowConnect()
 {
+	ShowBackdrop(true);
+	ShowEpoch(FName());
 	SetWidget(
 		SNew(SOWGConnectMenu)
 		.Player(Player)
@@ -95,7 +97,15 @@ void UOWGUISubsystem::ShowConnect()
 void UOWGUISubsystem::ShowCharacters(
 	const TArray<FOWGCharacterSummary>& Characters, const TArray<FName>& Epochs, const FString& Message)
 {
-	SetWidget(SNew(SOWGCharacterMenu).Player(Player).Characters(Characters).Epochs(Epochs).Message(Message), true);
+	ShowBackdrop(true);
+	SetWidget(
+		SNew(SOWGCharacterMenu)
+		.Player(Player)
+		.Characters(Characters)
+		.Epochs(Epochs)
+		.Message(Message)
+		.OnEpochShown(FOWGOnEpochShown::CreateUObject(this, &UOWGUISubsystem::ShowEpoch)),
+		true);
 }
 
 void UOWGUISubsystem::ShowGameMenu()
@@ -206,6 +216,7 @@ void UOWGUISubsystem::ShowEvents(const TArray<FString>& Lines)
 void UOWGUISubsystem::ShowHud()
 {
 	bInWorld = true;
+	ShowBackdrop(false);
 	if (!PendingEvents.IsEmpty())
 	{
 		const TArray<FString> Lines = MoveTemp(PendingEvents);
@@ -213,31 +224,47 @@ void UOWGUISubsystem::ShowHud()
 		ShowEvents(Lines);
 		return;
 	}
-	const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 14);
+	const TWeakObjectPtr<UOWGUISubsystem> Self(this);
+	auto Bind = [Self](FText (UOWGUISubsystem::*Get)() const)
+	{
+		return TFunction<FText()>([Self, Get] { return Self.IsValid() ? (Self.Get()->*Get)() : FText::GetEmpty(); });
+	};
 	SetWidget(
-		SNew(SVerticalBox)
-		.Visibility(EVisibility::HitTestInvisible)
-		+ SVerticalBox::Slot()
-		.AutoHeight()
-		.Padding(20.f)
-		[
-			SNew(STextBlock).Font(Font).Text_UObject(this, &UOWGUISubsystem::GetStatusText)
-		]
-		+ SVerticalBox::Slot()
-		.AutoHeight()
-		.Padding(20.f)
-		[
-			SNew(STextBlock).Font(Font).Text_UObject(this, &UOWGUISubsystem::GetInventoryText)
-		]
-		+ SVerticalBox::Slot()
-		.FillHeight(1.f)
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Bottom)
-		.Padding(60.f)
-		[
-			SNew(STextBlock).Font(Font).Text_UObject(this, &UOWGUISubsystem::GetNoticeText)
-		],
+		SNew(SOWGHud)
+		.Vital(TFunction<float(int32)>([Self](int32 Index) { return Self.IsValid() ? Self->GetVital(Index) : 0.f; }))
+		.World(Bind(&UOWGUISubsystem::GetWorldText))
+		.Body(Bind(&UOWGUISubsystem::GetBodyText))
+		.Hand(Bind(&UOWGUISubsystem::GetInventoryText))
+		.Notice(Bind(&UOWGUISubsystem::GetNoticeText)),
 		false);
+}
+
+void UOWGUISubsystem::ShowBackdrop(bool bShow)
+{
+	constexpr int32 BehindMenus = -10;
+	UGameViewportClient* Viewport = GetLocalPlayer()->ViewportClient;
+	if (!Viewport || bShow == Backdrop.IsValid())
+	{
+		return;
+	}
+	if (bShow)
+	{
+		Backdrop = SNew(SOWGBackdrop);
+		Viewport->AddViewportWidgetContent(Backdrop.ToSharedRef(), BehindMenus);
+	}
+	else
+	{
+		Viewport->RemoveViewportWidgetContent(Backdrop.ToSharedRef());
+		Backdrop.Reset();
+	}
+}
+
+void UOWGUISubsystem::ShowEpoch(FName Epoch)
+{
+	if (Backdrop.IsValid())
+	{
+		Backdrop->SetEpoch(Epoch);
+	}
 }
 
 void UOWGUISubsystem::SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu)
@@ -294,38 +321,56 @@ FText UOWGUISubsystem::GetInventoryText() const
 	// Im Spiel nur das Noetigste: gewaehlter Gegenstand und Tasten. Alles andere zeigt das Inventar.
 	const bool bBuilding = !Player->PendingBuildable.IsNone();
 	FString Text = bBuilding
-		? FString::Printf(TEXT("Bauen: Linksklick setzt | Mausrad oder R dreht | Alt: Einrasten %s | Rechtsklick beendet\n"), Player->bSnapping ? TEXT("an") : TEXT("aus"))
-		: FString(TEXT("Tab: Inventar | B: Bauen | J: Aufgaben und Gruppe | M: Karte | E: benutzen, füttern | Links: schlagen, spannen, graben | Mitte: schwerer Schlag | Rechts: blocken, aufschütten | Rechts + Leertaste: ausweichen | G: Begleiter | F: essen, anlegen | X: abreißen | C: absteigen | Strg: schleichen | Esc: beenden\n"));
+		? FString::Printf(TEXT("Linksklick setzt, Mausrad dreht\nAlt: Einrasten %s, Rechtsklick beendet\n"), Player->bSnapping ? TEXT("an") : TEXT("aus"))
+		: FString();
 	if (!bBuilding && Stacks.IsValidIndex(Player->SelectedSlot))
 	{
 		const FOWGItemStack& Stack = Stacks[Player->SelectedSlot];
 		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stack.Item);
-		Text += FString::Printf(TEXT("Gewählt (Mausrad): %d x %s\n"), Stack.Count, Row ? *Row->DisplayName : *Stack.Item.ToString());
+		Text += FString::Printf(TEXT("%d x %s\n"), Stack.Count, Row ? *Row->DisplayName : *Stack.Item.ToString());
 	}
-	Text += FString::Printf(TEXT("Gewicht: %.0f von %.0f kg%s\n"), Inventory->GetWeight(), Inventory->GetCarryLimit(),
+	Text += FString::Printf(TEXT("%.0f von %.0f kg%s\nEsc: Menü und Tasten"), Inventory->GetWeight(), Inventory->GetCarryLimit(),
 		Inventory->GetWeight() > Inventory->GetCarryLimit() ? TEXT("  ÜBERLADEN") : TEXT(""));
 	return FText::FromString(Text);
 }
 
-FText UOWGUISubsystem::GetStatusText() const
+const UOWGVitalsComponent* UOWGUISubsystem::FindVitals() const
 {
 	const APawn* Pawn = Player.IsValid() ? Player->GetPawn() : nullptr;
-	const UOWGVitalsComponent* Component = Pawn ? Pawn->FindComponentByClass<UOWGVitalsComponent>() : nullptr;
+	return Pawn ? Pawn->FindComponentByClass<UOWGVitalsComponent>() : nullptr;
+}
+
+float UOWGUISubsystem::GetVital(int32 Index) const
+{
+	const UOWGVitalsComponent* Component = FindVitals();
+	if (!Component)
+	{
+		return 0.f;
+	}
+	const FOWGVitals& Vitals = Component->GetVitals();
+	const float Values[] = { Vitals.Health, Vitals.Food, Vitals.Water, Vitals.Stamina };
+	return Values[Index] / 100.f;
+}
+
+FText UOWGUISubsystem::GetBodyText() const
+{
+	const UOWGVitalsComponent* Component = FindVitals();
+	return Component ? FText::FromString(FString::Printf(TEXT("%d °C%s"), FMath::RoundToInt32(Component->GetTemperature()),
+		Component->IsInSmoke() ? TEXT("   RAUCH!") : TEXT(""))) : FText::GetEmpty();
+}
+
+FText UOWGUISubsystem::GetWorldText() const
+{
+	const APawn* Pawn = Player.IsValid() ? Player->GetPawn() : nullptr;
 	const AOWGGameState* State = Pawn ? Pawn->GetWorld()->GetGameState<AOWGGameState>() : nullptr;
-	if (!Component || !State)
+	if (!State)
 	{
 		return FText::GetEmpty();
 	}
-
 	static const TCHAR* SeasonNames[] = { TEXT("Frühling"), TEXT("Sommer"), TEXT("Herbst"), TEXT("Winter") };
-	const FOWGVitals& Vitals = Component->GetVitals();
 	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Pawn->GetActorLocation()));
 	const float Hour = State->GetHour();
-	return FText::FromString(FString::Printf(
-		TEXT("Leben %d   Essen %d   Wasser %d   Ausdauer %d   %d °C%s\n%s, Tag %d, %s, %02d:%02d Uhr, %s"),
-		FMath::CeilToInt32(Vitals.Health), FMath::CeilToInt32(Vitals.Food), FMath::CeilToInt32(Vitals.Water),
-		FMath::CeilToInt32(Vitals.Stamina), FMath::RoundToInt32(Component->GetTemperature()),
-		Component->IsInSmoke() ? TEXT("   RAUCH!") : TEXT(""),
+	return FText::FromString(FString::Printf(TEXT("%s\nTag %d, %s, %02d:%02d Uhr\n%s"),
 		Biome ? *Biome->DisplayName : TEXT("?"), State->GetDay(), SeasonNames[uint8(State->GetSeason())],
 		int32(Hour), int32(Hour * 60.f) % 60, State->GetWeather(Pawn->GetActorLocation()).GetName()));
 }

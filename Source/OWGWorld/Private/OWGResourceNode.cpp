@@ -103,7 +103,8 @@ void AOWGResourceNode::OnRep_NodeType()
 		{
 			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->Color)));
 		}
-		if (UMaterialInstanceDynamic* Material = Crown->CreateAndSetMaterialInstanceDynamic(0))
+		// Nur Baeume haben eine Krone.
+		if (UMaterialInstanceDynamic* Material = Row->bIsTree ? Crown->CreateAndSetMaterialInstanceDynamic(0) : nullptr)
 		{
 			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->CrownColor)));
 		}

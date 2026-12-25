@@ -63,6 +63,8 @@ private:
 	FSimpleDelegate OnClose;
 };
 
+DECLARE_DELEGATE_OneParam(FOWGOnEpochShown, FName);
+
 /** Vorhandene Charaktere waehlen oder einen neuen erstellen */
 class SOWGCharacterMenu : public SCompoundWidget
 {
@@ -72,21 +74,35 @@ public:
 		SLATE_ARGUMENT(TArray<FOWGCharacterSummary>, Characters)
 		SLATE_ARGUMENT(TArray<FName>, Epochs)
 		SLATE_ARGUMENT(FString, Message)
+		/** Der Hintergrund richtet sich nach der gezeigten Epoche. */
+		SLATE_EVENT(FOWGOnEpochShown, OnEpochShown)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
 
 private:
-	FReply Select(FGuid CharacterId);
-	FReply NextEpoch();
-	FReply ToggleGender();
+	FReply ShowSelection();
+	FReply ShowCreation();
+	/** Gemeinsamer Aufbau: Figur in der Mitte, Tafel rechts, Hauptknopf unten */
+	void Show(const FString& Title, const TSharedRef<SWidget>& Side, const TSharedRef<SWidget>& Middle, const TSharedRef<SWidget>& Bottom);
+	TSharedRef<SWidget> MakeFigure(FName Epoch, bool bWoman) const;
+
+	FReply Pick(int32 Index);
+	FReply PickEpoch(int32 Index);
+	FReply PickGender(bool bInFemale);
+	FReply Enter();
 	FReply Create();
 	FReply Quit();
-	FText GetEpochText() const;
-	FText GetGenderText() const;
+	FSlateColor GetCharacterColor(int32 Index) const;
+	FSlateColor GetEpochColor(int32 Index) const;
+	FSlateColor GetGenderColor(bool bWoman) const;
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
+	TArray<FOWGCharacterSummary> Characters;
 	TArray<FName> Epochs;
+	FString Message;
+	FOWGOnEpochShown OnEpochShown;
+	int32 Selected = 0;
 	int32 EpochIndex = 0;
 	bool bFemale = false;
 	TSharedPtr<SEditableTextBox> Name;

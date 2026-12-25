@@ -28,26 +28,26 @@ void SOWGInventoryMenu::Construct(const FArguments& InArgs)
 	const TSharedRef<SVerticalBox> Left = SNew(SVerticalBox);
 	AddRow(Left, MakeText(TEXT("Inventar"), 20));
 	AddRow(Left, MakeSlots());
-	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSummaryText).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)));
-	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSelectedText).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)));
+	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSummaryText).Font(GetTextFont(13)));
+	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSelectedText).Font(GetTextFont(13)));
 	AddRow(Left, SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
 		[
-			SNew(SButton).OnClicked(this, &SOWGInventoryMenu::UseSelected)[MakeText(TEXT("Benutzen oder anlegen"), 13)]
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGInventoryMenu::UseSelected)[MakeText(TEXT("Benutzen oder anlegen"), 13)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
 		[
-			SNew(SButton).OnClicked(this, &SOWGInventoryMenu::RepairAll)[MakeText(TEXT("Alles reparieren"), 13)]
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGInventoryMenu::RepairAll)[MakeText(TEXT("Alles reparieren"), 13)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
 		[
-			SNew(SButton).OnClicked(this, &SOWGInventoryMenu::DropSelected)[MakeText(TEXT("Fallen lassen"), 13)]
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGInventoryMenu::DropSelected)[MakeText(TEXT("Fallen lassen"), 13)]
 		]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
 		[
-			SNew(SButton).OnClicked(this, &SOWGInventoryMenu::Close)[MakeText(TEXT("Schließen"), 13)]
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGInventoryMenu::Close)[MakeText(TEXT("Schließen"), 13)]
 		]);
-	AddRow(Left, SNew(STextBlock).Text(InArgs._Notice).Font(FCoreStyle::GetDefaultFontStyle("Regular", 14)));
+	AddRow(Left, SNew(STextBlock).Text(InArgs._Notice).Font(GetTextFont(14)));
 
 	const TSharedRef<SVerticalBox> Middle = SNew(SVerticalBox);
 	AddRow(Middle, MakeText(TEXT("Ausrüstung"), 20));
@@ -59,12 +59,7 @@ void SOWGInventoryMenu::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SBorder)
-		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-		.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.03f, 0.88f))
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
-		[
+		MakeWindow(
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(20.f)
 			[
@@ -77,8 +72,7 @@ void SOWGInventoryMenu::Construct(const FArguments& InArgs)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(20.f)
 			[
 				Right
-			]
-		]
+			])
 	];
 }
 
@@ -98,13 +92,13 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeSlots()
 					.WidthOverride(SlotSize)
 					.HeightOverride(SlotSize)
 					[
-						SNew(SButton)
+						SNew(SButton).ButtonStyle(&OWGArt::GetSlotStyle())
 						.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetSlotColor, Slot)
 						.OnClicked(this, &SOWGInventoryMenu::ClickSlot, Slot)
 						[
 							SNew(STextBlock)
 							.Text(this, &SOWGInventoryMenu::GetSlotText, Slot)
-							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 9))
+							.Font(GetTextFont(9))
 							.AutoWrapText(true)
 						]
 					]
@@ -124,12 +118,12 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeEquipment()
 		AddRow(List,
 			SNew(SBox).WidthOverride(260.f)
 			[
-				SNew(SButton)
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center)
 				.OnClicked(this, &SOWGInventoryMenu::Unequip, Slot)
 				[
 					SNew(STextBlock)
 					.Text(this, &SOWGInventoryMenu::GetEquipmentText, Slot)
-					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+					.Font(GetTextFont(12))
 				]
 			], 3.f);
 	}
@@ -152,7 +146,7 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeRecipes()
 		const FString Label = FString::Printf(TEXT("%d x %s%s%s\n%s"), Row->Count, *GetItemName(Row->Output),
 			Station ? TEXT("   an: ") : TEXT(""), Station ? *Station->DisplayName : TEXT(""), *DescribeCost(Row->Ingredients));
 		AddRow(List,
-			SNew(SButton)
+			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center)
 			.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetRecipeColor, Id)
 			.OnClicked(this, &SOWGInventoryMenu::Craft, Id)
 			[
@@ -195,12 +189,12 @@ FSlateColor SOWGInventoryMenu::GetSlotColor(int32 Slot) const
 {
 	if (Slot == Selected && GetStack(Slot))
 	{
-		return FLinearColor(1.f, 0.8f, 0.2f);
+		return FLinearColor(1.f, 0.85f, 0.4f);
 	}
 	const FOWGItemStack* Stack = GetStack(Slot);
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGItemRow* Row = Stack ? Data.Find<FOWGItemRow>(Data.Items, Stack->Item) : nullptr;
-	return Row ? GetCategoryColor(Row->Category) : FLinearColor(0.12f, 0.12f, 0.14f);
+	return Row ? FMath::Lerp(FLinearColor::White, GetCategoryColor(Row->Category), 0.6f) : FLinearColor(0.6f, 0.6f, 0.6f);
 }
 
 FText SOWGInventoryMenu::GetEquipmentText(EOWGEquipSlot Slot) const

@@ -21,7 +21,7 @@
 
 ## Muss besprochen werden
 **Zuerst, weil vieles davon abhängt**
-1. Graben: Brauchen Tunnel Stützen, sonst stürzen sie ein? Ab welcher Breite?
+1. Wasser: Wie schnell füllt Regen ein Loch, wie wird man es wieder los (Eimer, Abfluss, Pumpe)?
 2. Fertigkeiten: Wird man wie in Valheim durch Benutzen besser, etwa bei Schwert, Bogen, Holzfällen? Verliert man beim Tod etwas davon?
 
 **Danach**

@@ -29,6 +29,7 @@ Gemeinsam: `OWGCore`, `OWGData`, `OWGSurvival`, `OWGPlayerController`, `OWGGameS
 - Der Server entscheidet alles (`AOWGGameMode`). Werte vom Client sind ungeprüft.
 - Inhalte sind Daten: `Content/OWG/Data/*.json`, Structs in `OWGDataRows.h`. Epochen nie als C++-Enum.
 - SQL nur in `FOWGWorldDatabase`. Zeitabhängiges als Unix-Zeitstempel speichern.
+- Menüs nutzen nur `OWGArt` und `OWGSlateHelpers.h` (`MakeWindow`, `MakePanel`, `MakeText`), nie nackte Slate-Knöpfe oder Farbflächen.
 - `OWGClientUI` ist nie Teil des Servers. Der Server lädt keine Grafik.
 
 - **Keine Spielzahlen im Code.** Allgemeine Werte stehen in `Settings.json` (Zugriff `OWGSettings::Get(TEXT("Name"))`), Werte je Eintrag in

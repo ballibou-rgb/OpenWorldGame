@@ -102,5 +102,8 @@
 	{"Name": "DigDepthMeters", "Value": 40.0, "Info": "Graben: So tief geht es, darunter ist fester Fels"},
 	{"Name": "EarthDepthMeters", "Value": 3.0, "Info": "Graben: So dick ist die Erdschicht über dem Gestein"},
 	{"Name": "OreRichness", "Value": 14.0, "Info": "Graben: So viel Prozent des Gesteins enthalten Erz"},
-	{"Name": "ItemsPerCubicMeter", "Value": 3.0, "Info": "Graben: So viel Erde, Stein oder Erz steckt in einem Kubikmeter"}
+	{"Name": "ItemsPerCubicMeter", "Value": 3.0, "Info": "Graben: So viel Erde, Stein oder Erz steckt in einem Kubikmeter"},
+	{"Name": "TunnelMeters", "Value": 6.0, "Info": "Graben: So viele Meter hält ein Tunnel ab dem Eingang oder der letzten Stütze"},
+	{"Name": "TunnelWarnSeconds", "Value": 30.0, "Info": "Graben: So viele Sekunden zwischen Warnung und Einsturz"},
+	{"Name": "TunnelDamage", "Value": 45.0, "Info": "Graben: Schaden, wenn man verschüttet wird"}
 ]

@@ -5,6 +5,7 @@ Findet Tippfehler und falsche Aufrufe im eigenen Code. Ersetzt keinen echten Bui
 ist nur unsere Annahme ueber die Engine. Fehlt dort etwas, UE.h nach dem echten Engine-Header ergaenzen.
 """
 import re,os,sys,subprocess,glob,tempfile
+from concurrent.futures import ThreadPoolExecutor
 HERE=os.path.dirname(os.path.abspath(__file__))
 root=os.path.join(HERE,'..','..','Source')
 S=tempfile.mkdtemp(prefix='owg-stubcheck-')
@@ -25,10 +26,13 @@ for f in glob.glob(root+'/**/*.h',recursive=True)+glob.glob(root+'/**/*.cpp',rec
             l=l+' '+re.sub(r'(\w+)\(',r'\1_Implementation(',l.strip(),count=1); rpc=False
         out.append(l)
     open(S+'/src/'+os.path.basename(f),'w').write('\n'.join(out))
+def check(f):
+    return f,subprocess.run(['clang++','-std=c++20','-fsyntax-only',*FLAGS,'-I',HERE,f],capture_output=True,text=True)
+FLAGS=['-Wall', '-Woverloaded-virtual', '-Werror=overloaded-virtual', '-Wextra', '-Wshadow', '-Wno-unused-parameter', '-Wno-undefined-internal', '-Wno-undefined-inline', '-Wno-unused-value', '-Wno-reorder-ctor', '-Wno-mismatched-tags', '-Wno-undefined-var-template', '-Wno-null-dereference']
 bad=0
-for f in sorted(glob.glob(S+'/src/*.cpp')):
-    r=subprocess.run(['clang++','-std=c++20','-fsyntax-only','-Wall','-Woverloaded-virtual','-Werror=overloaded-virtual','-Wextra','-Wshadow','-Wno-unused-parameter','-Wno-undefined-internal','-Wno-undefined-inline','-Wno-unused-value','-Wno-reorder-ctor','-Wno-mismatched-tags','-Wno-undefined-var-template','-Wno-null-dereference','-I',HERE,f],capture_output=True,text=True)
-    if r.returncode or r.stderr:
-        bad+=bool(r.returncode); print(os.path.basename(f),'FEHLER' if r.returncode else 'Warnung'); print(r.stderr[:3500])
+with ThreadPoolExecutor(os.cpu_count()) as pool:
+    for f,r in pool.map(check,sorted(glob.glob(S+'/src/*.cpp'))):
+        if r.returncode or r.stderr:
+            bad+=bool(r.returncode); print(os.path.basename(f),'FEHLER' if r.returncode else 'Warnung'); print(r.stderr[:3500])
 print('Alles in Ordnung' if not bad else f'{bad} Dateien mit Fehlern')
 sys.exit(bool(bad))
