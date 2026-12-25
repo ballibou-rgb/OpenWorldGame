@@ -2,12 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
+#include "Engine/TimerHandle.h"
 #include "OWGTypes.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "OWGUISubsystem.generated.h"
 
 class AOWGPlayerController;
 class SOWGBackdrop;
+class SOWGStaffMenu;
 class SWidget;
 struct FOWGTradeView;
 class UOWGVitalsComponent;
@@ -34,6 +36,11 @@ private:
 	/** Beide fuehren dorthin zurueck, wo sie geoeffnet wurden: Pause oder Verbindungsmenue. */
 	void ShowSettings();
 	void ShowInfo();
+	void ShowStaff(const FOWGStaffView& View);
+	void RequestStaff();
+	void HandleDisconnected(const FString& Reason);
+	/** Unreal startet unter Linux manchmal im Fenster, obwohl Vollbild eingestellt ist. */
+	void ApplyWindowMode();
 	void ShowPreviousMenu();
 	/** Uebernimmt Lautstaerke und Sichtfeld. */
 	void ApplyPlayerSettings();
@@ -76,6 +83,10 @@ private:
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	TSharedPtr<SWidget> Widget;
 	TSharedPtr<SOWGBackdrop> Backdrop;
+	/** Gesetzt, solange die Moderation offen ist */
+	TSharedPtr<SOWGStaffMenu> StaffMenu;
+	FTimerHandle WindowTimer;
+	bool bWindowChecked = false;
 	/** Bleibt ueber den Kartenwechsel erhalten und erscheint dann im Verbindungsmenue. */
 	FString LastError;
 	/** Ereignisse koennen vor der eigenen Figur ankommen, dann warten sie hier auf die Spielanzeige. */

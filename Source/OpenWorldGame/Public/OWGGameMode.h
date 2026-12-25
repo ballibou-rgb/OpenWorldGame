@@ -34,6 +34,7 @@ struct FOWGHit
  * OWGGameMode.cpp: Start, Anmeldung, Speichern. OWGGameMode_World.cpp: Umwelt, Abbau, Bauen, Tiere.
  * OWGGameMode_Combat.cpp: Angriff auf Bauteile, Tueren, Fallen, Belagerung, Beute.
  * OWGGameMode_Fight.cpp: Kampf, Zaehmen, Begleiter. OWGGameMode_Weather.cpp: Blitze, Feuer, Regen. OWGGameMode_Dig.cpp: Graben.
+ * OWGGameMode_Chat.cpp: Chat, Spielerliste. OWGGameMode_Staff.cpp: Rollen, Strafen, Zugang.
  * OWGGameMode_Society.cpp: Aufgaben, Wissen, Handel, Gruppen, Diplomatie.
  */
 UCLASS()
@@ -83,6 +84,12 @@ public:
 	void ProposeRelation(AOWGPlayerController* Player, const FGuid& OtherParty, EOWGRelation Relation);
 	void SendChat(AOWGPlayerController* Player, EOWGChatChannel Channel, const FString& Text);
 	void SendPlayerList(AOWGPlayerController* Player);
+	/** Minutes 0 = dauerhaft, nur bei Mute und Ban von Bedeutung */
+	void Punish(AOWGPlayerController* Player, const FString& Name, EOWGPenalty Kind, int32 Minutes, const FString& Reason);
+	void LiftPenalty(AOWGPlayerController* Player, const FString& Name, EOWGPenalty Kind);
+	void SetStaffRole(AOWGPlayerController* Player, const FString& Name, EOWGStaffRole Role);
+	void SetServerMessage(AOWGPlayerController* Player, const FString& Text);
+	void SendStaffView(AOWGPlayerController* Player);
 
 	void Attack(AOWGCharacter* Character, bool bHeavy);
 	void Shoot(AOWGCharacter* Character, const FVector& Direction);
@@ -132,6 +139,22 @@ private:
 	/** Uebernimmt die Nachricht des Betreibers aus ihrer Datei. */
 	void ReadServerMessage();
 	void MeasureTicks();
+
+	// --- Zugang und Moderation
+	/** Prueft Sperre und freie Plaetze und meldet das Konto an. false = abgewiesen und getrennt */
+	bool AdmitPlayer(AOWGPlayerController* Player, const FString& Account);
+	/** Speichert die Figur, nennt dem Spieler den Grund und trennt ihn. */
+	void Disconnect(AOWGPlayerController* Player, const FString& Reason);
+	/** Trennt, wer sich nach dem Verbinden nicht anmeldet und nur einen Platz belegt. */
+	void CheckLogin(TWeakObjectPtr<AOWGPlayerController> Player);
+	void ReadStaffFiles();
+	EOWGStaffRole GetStaffRole(const FString& Account) const;
+	/** Sagt es dem Spieler auch. */
+	bool IsMuted(AOWGPlayerController* Player) const;
+	bool CanStaffAct(AOWGPlayerController* Player) const;
+	void LogStaff(const AOWGPlayerController* Player, const FString& Message);
+	/** Steuerzeichen und Zeilenumbrueche raus, damit niemand fremde Zeilen vortaeuschen kann */
+	static FString CleanText(const FString& Text, int32 MaxLength);
 	float GetFeltTemperature(const AOWGCharacter* Character) const;
 	bool IsUnderRoof(const AOWGCharacter* Character) const;
 	bool IsBuildingNear(const FVector& Location, double Distance, TFunctionRef<bool(const AOWGBuilding&)> Filter) const;
@@ -307,4 +330,10 @@ private:
 
 	/** Charakter -> Gruppe, auch fuer Spieler, die offline sind */
 	TMap<FGuid, FGuid> Memberships;
+
+	/** Kontonummern (Anfang des Kontos) aus Betreiber.txt und der Mieter-Datei */
+	TSet<FString> Operators;
+	TSet<FString> Owners;
+	/** Konto -> EOWGStaffRole, im Spiel vergeben */
+	TMap<FString, int32> StaffRoles;
 };

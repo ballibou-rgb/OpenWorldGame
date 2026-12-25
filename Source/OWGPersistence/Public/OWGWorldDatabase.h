@@ -6,6 +6,24 @@
 #include "SQLitePreparedStatement.h"
 #include "Templates/Function.h"
 
+/** Ein Charakter und das Konto, zu dem er gehoert */
+struct FOWGAccountEntry
+{
+	FString Account;
+	FString Name;
+	FGuid CharacterId;
+};
+
+struct FOWGPenaltyRecord
+{
+	FString Account;
+	EOWGPenalty Kind = EOWGPenalty::Warning;
+	FString Reason;
+	int64 CreatedAt = 0;
+	/** 0 = dauerhaft. Bei Verwarnung und Rauswurf ohne Bedeutung. */
+	int64 EndsAt = 0;
+};
+
 /**
  * Spielstand einer Server-Instanz, eine SQLite-Datei pro Welt.
  * Nur diese Klasse kennt SQL. Wer die Datenbank wechseln will, ersetzt nur sie.
@@ -57,6 +75,22 @@ public:
 	/** Liefert alle gemerkten Nachrichten der Reihe nach und loescht sie. */
 	bool TakeEvents(const FGuid& CharacterId, TArray<TPair<int64, FString>>& Out);
 
+	bool SaveStaffRole(const FString& Account, int32 Role);
+	bool LoadStaffRoles(TMap<FString, int32>& Out);
+	/** Findet ein Konto ueber den Namen eines seiner Charaktere. */
+	bool FindAccount(const FString& CharacterName, FOWGAccountEntry& Out);
+	bool LoadAccounts(TArray<FOWGAccountEntry>& Out);
+	bool AddPenalty(const FOWGPenaltyRecord& Record);
+	/** Beendet alle laufenden Strafen dieser Art. */
+	bool LiftPenalties(const FString& Account, EOWGPenalty Kind, int64 Now);
+	/** Die laufende Strafe, die am laengsten dauert. false = keine */
+	bool FindPenalty(const FString& Account, EOWGPenalty Kind, int64 Now, FOWGPenaltyRecord& Out);
+	/** Alle Verwarnungen und alles, was noch laeuft */
+	bool LoadCurrentPenalties(int64 Now, TArray<FOWGPenaltyRecord>& Out);
+	bool AddStaffLog(int64 HappenedAt, const FString& Message);
+	/** Neueste zuerst */
+	bool LoadStaffLog(int32 Limit, TArray<TPair<int64, FString>>& Out);
+
 	bool AddDig(const FOWGDig& Dig);
 	/** In der Reihenfolge, in der gegraben wurde. Nur so entsteht wieder dasselbe Gelaende. */
 	bool LoadDigs(TArray<FOWGDig>& Out);
@@ -84,6 +118,7 @@ private:
 	bool UpgradeToVersion6();
 	bool UpgradeToVersion7();
 	bool UpgradeToVersion8();
+	bool UpgradeToVersion9();
 	/** Erwartet die Spalten id, name, epoch, female, stage. */
 	bool ReadSummaries(FSQLitePreparedStatement& Statement, TArray<FOWGCharacterSummary>& Out);
 	/** Inventar, gelernte Rezepte und Aufgaben */

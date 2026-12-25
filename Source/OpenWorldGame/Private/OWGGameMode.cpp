@@ -103,7 +103,8 @@ void AOWGGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 		ShutdownWithError(ConfigError);
 		return;
 	}
-	GameSession->MaxPlayers = ServerConfig->MaxPlayers;
+	// Die Grenze fuer normale Spieler prueft AdmitPlayer, sobald das Konto bekannt ist.
+	GameSession->MaxPlayers = ServerConfig->MaxPlayers + OWGBuildSettings::StaffSlots;
 }
 
 void AOWGGameMode::StartPlay()
@@ -188,6 +189,7 @@ void AOWGGameMode::StartWorld()
 	Database.LoadGroups(State->Groups);
 	Database.LoadRelations(State->Relations);
 	Database.LoadMemberships(Memberships);
+	Database.LoadStaffRoles(StaffRoles);
 
 	GetWorld()->SpawnActor<AOWGTestArena>();
 	LoadTerrain();
@@ -229,6 +231,7 @@ void AOWGGameMode::MeasureTicks()
 
 void AOWGGameMode::ReadServerMessage()
 {
+	ReadStaffFiles();
 	constexpr int32 MaxLength = 1000;
 	const FString Path = GetDefault<UOWGServerConfig>()->GetMessagePath();
 	FString Text;
@@ -278,7 +281,12 @@ void AOWGGameMode::PostLogin(APlayerController* NewPlayer)
 	if (IsHostingWorld())
 	{
 		UE_LOG(LogOWG, Display, TEXT("Spieler verbunden: %s (%d online)"), *GetNameSafe(NewPlayer), GetNumPlayers());
-		CastChecked<AOWGPlayerController>(NewPlayer)->ClientRequestKey();
+		AOWGPlayerController* Player = CastChecked<AOWGPlayerController>(NewPlayer);
+		Player->ClientRequestKey();
+		constexpr float LoginSeconds = 30.f;
+		FTimerHandle Timer;
+		GetWorldTimerManager().SetTimer(Timer,
+			FTimerDelegate::CreateUObject(this, &AOWGGameMode::CheckLogin, TWeakObjectPtr<AOWGPlayerController>(Player)), LoginSeconds, /*bLoop*/ false);
 	}
 }
 
@@ -301,7 +309,7 @@ bool AOWGGameMode::PlayerCanRestart_Implementation(APlayerController* Player)
 
 void AOWGGameMode::Authenticate(AOWGPlayerController* Player, const FString& Key)
 {
-	if (!Database.IsOpen() || !Player->Account.IsEmpty())
+	if (!Database.IsOpen() || !Player->Account.IsEmpty() || Player->bRejected)
 	{
 		return;
 	}
@@ -312,17 +320,10 @@ void AOWGGameMode::Authenticate(AOWGPlayerController* Player, const FString& Key
 		return;
 	}
 
-	const FString Account = HashKey(Key);
-	for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
+	if (AdmitPlayer(Player, HashKey(Key)))
 	{
-		if (It->Account == Account)
-		{
-			SendCharacters(Player, TEXT("Dieser Schlüssel ist bereits angemeldet."));
-			return;
-		}
+		SendCharacters(Player);
 	}
-	Player->Account = Account;
-	SendCharacters(Player);
 }
 
 void AOWGGameMode::SendCharacters(AOWGPlayerController* Player, const FString& Message)

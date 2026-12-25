@@ -37,6 +37,8 @@ void AOWGPlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(AOWGPlayerController, Progress, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AOWGPlayerController, StaffRole, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(AOWGPlayerController, AccountNumber, COND_OwnerOnly);
 }
 
 void AOWGPlayerController::SyncProgress()
@@ -251,6 +253,42 @@ void AOWGPlayerController::ClientChat_Implementation(EOWGChatChannel Channel, co
 void AOWGPlayerController::ClientShowPlayers_Implementation(const TArray<FOWGPlayerListEntry>& Entries, int32 Total)
 {
 	OnShowPlayers.Broadcast(Entries, Total);
+}
+
+void AOWGPlayerController::ClientDisconnect_Implementation(const FString& Reason)
+{
+	OnDisconnected.Broadcast(Reason);
+	ConsoleCommand(TEXT("disconnect"));
+}
+
+void AOWGPlayerController::ClientShowStaff_Implementation(const FOWGStaffView& View)
+{
+	OnShowStaff.Broadcast(View);
+}
+
+void AOWGPlayerController::ServerRequestStaff_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->SendStaffView(this);
+}
+
+void AOWGPlayerController::ServerPunish_Implementation(const FString& Name, EOWGPenalty Kind, int32 Minutes, const FString& Reason)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Punish(this, Name, Kind, Minutes, Reason);
+}
+
+void AOWGPlayerController::ServerLiftPenalty_Implementation(const FString& Name, EOWGPenalty Kind)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->LiftPenalty(this, Name, Kind);
+}
+
+void AOWGPlayerController::ServerSetStaffRole_Implementation(const FString& Name, EOWGStaffRole NewRole)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->SetStaffRole(this, Name, NewRole);
+}
+
+void AOWGPlayerController::ServerSetMessage_Implementation(const FString& Text)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->SetServerMessage(this, Text);
 }
 
 void AOWGPlayerController::AcknowledgePossession(APawn* P)

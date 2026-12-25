@@ -76,4 +76,8 @@ public:
 	FString GetDatabasePath() const;
 	/** Textdatei neben dem Spielstand. Ihr Inhalt erscheint bei allen Spielern, siehe Scripts/nachricht.sh. */
 	FString GetMessagePath() const;
+	/** Kontonummern der Betreiber, gilt fuer alle Welten im selben Ordner, siehe Scripts/betreiber.sh */
+	FString GetOperatorsPath() const;
+	/** Kontonummern der Inhaber, nur fuer diese Welt */
+	FString GetOwnersPath() const;
 };

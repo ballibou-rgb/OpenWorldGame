@@ -51,6 +51,10 @@ Ein Konto kann nur einmal gleichzeitig spielen. Meldet es sich woanders an, wird
 Jede Sperre hat Grund, Zeitpunkt, Ende und wer sie verhängt hat.
 
 ## Rollen und Mietserver
+**Code da, noch nicht gebaut:** Rollen, Strafen, Protokoll, Nachricht an alle und das Menü "Moderation" (Esc). Es fehlen Neustart, Sicherung und
+Regeln aus dem Spiel heraus. Betreiber und Inhaber trägt `Scripts/betreiber.sh` ein, die Kontonummer steht im Spiel unter "Infos".
+Der Betreiber kommt immer auf jeden Server, auch wenn er voll oder er dort gesperrt ist.
+
 Vom Nutzer gewünscht (26.12.): Wir vermieten Server, der Mieter hat Rechte nur auf seinem eigenen. Die Verteilung der Rechte ist ein Vorschlag.
 
 | Recht | Wir (Betreiber) | Mieter | Admin | Mod |

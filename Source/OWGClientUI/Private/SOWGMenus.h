@@ -52,6 +52,8 @@ public:
 		SLATE_ARGUMENT(TWeakObjectPtr<AOWGPlayerController>, Player)
 		SLATE_EVENT(FSimpleDelegate, OnSettings)
 		SLATE_EVENT(FSimpleDelegate, OnInfo)
+		/** Nur gesetzt, wenn der Spieler Rechte hat */
+		SLATE_EVENT(FSimpleDelegate, OnStaff)
 		SLATE_EVENT(FSimpleDelegate, OnClose)
 	SLATE_END_ARGS()
 
@@ -61,11 +63,13 @@ private:
 	FReply Close();
 	FReply OpenSettings();
 	FReply OpenInfo();
+	FReply OpenStaff();
 	FReply Quit();
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	FSimpleDelegate OnSettings;
 	FSimpleDelegate OnInfo;
+	FSimpleDelegate OnStaff;
 	FSimpleDelegate OnClose;
 };
 

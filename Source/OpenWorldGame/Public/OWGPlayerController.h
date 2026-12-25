@@ -128,6 +128,13 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientShowPlayers(const TArray<FOWGPlayerListEntry>& Entries, int32 Total);
 
+	/** Nennt den Grund, danach trennt der Client. Tut er es nicht, trennt der Server kurz darauf selbst. */
+	UFUNCTION(Client, Reliable)
+	void ClientDisconnect(const FString& Reason);
+
+	UFUNCTION(Client, Reliable)
+	void ClientShowStaff(const FOWGStaffView& View);
+
 	// --- Client -> Server
 	UFUNCTION(Server, Reliable)
 	void ServerAuthenticate(const FString& Key);
@@ -217,6 +224,22 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerRequestPlayers();
 
+	// Nur fuer Mods und hoeher, der Server prueft die Rechte.
+	UFUNCTION(Server, Reliable)
+	void ServerRequestStaff();
+
+	UFUNCTION(Server, Reliable)
+	void ServerPunish(const FString& Name, EOWGPenalty Kind, int32 Minutes, const FString& Reason);
+
+	UFUNCTION(Server, Reliable)
+	void ServerLiftPenalty(const FString& Name, EOWGPenalty Kind);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetStaffRole(const FString& Name, EOWGStaffRole NewRole);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetMessage(const FString& Text);
+
 	// --- Events fuer die Oberflaeche, nur auf dem Client
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnShowCharacters, const TArray<FOWGCharacterSummary>&, const TArray<FName>&, const FString&);
 	FOnShowCharacters OnShowCharacters;
@@ -237,6 +260,17 @@ public:
 	FOnOpenChat OnOpenChat;
 	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnShowPlayers, const TArray<FOWGPlayerListEntry>&, int32);
 	FOnShowPlayers OnShowPlayers;
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnShowStaff, const FOWGStaffView&);
+	FOnShowStaff OnShowStaff;
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnDisconnected, const FString&);
+	FOnDisconnected OnDisconnected;
+
+	/** Setzt nur der Server, sieht nur der Spieler selbst. */
+	UPROPERTY(Replicated)
+	EOWGStaffRole StaffRole = EOWGStaffRole::None;
+	/** Zur Anzeige unter "Infos" */
+	UPROPERTY(Replicated)
+	FString AccountNumber;
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnNotify, const FString&);
 	FOnNotify OnNotify;
@@ -280,6 +314,11 @@ public:
 	double NextActionTime = 0.0;
 	double NextChatTime = 0.0;
 	double NextListTime = 0.0;
+	double NextStaffTime = 0.0;
+	/** Unix-Zeit, bis zu der Schreiben verboten ist */
+	int64 MutedUntil = 0;
+	/** Abgewiesen oder rausgeworfen, die Verbindung endet gleich */
+	bool bRejected = false;
 
 private:
 	UPROPERTY(Replicated)

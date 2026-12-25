@@ -36,4 +36,7 @@ namespace OWGBuildSettings
 
 	/** So viele Charaktere darf ein Schluessel auf einem Server haben. */
 	inline constexpr int32 MaxCharactersPerAccount = 8;
+
+	/** Zusaetzliche Verbindungen, damit Betreiber, Inhaber, Admins und Mods auch auf einen vollen Server kommen. */
+	inline constexpr int32 StaffSlots = 4;
 }

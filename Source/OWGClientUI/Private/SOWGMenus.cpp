@@ -247,12 +247,17 @@ void SOWGPauseMenu::Construct(const FArguments& InArgs)
 	Player = InArgs._Player;
 	OnSettings = InArgs._OnSettings;
 	OnInfo = InArgs._OnInfo;
+	OnStaff = InArgs._OnStaff;
 	OnClose = InArgs._OnClose;
 
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	AddRow(Box, MakeText(TEXT("Pause"), 30));
 	AddRow(Box, MakeText(TEXT("Die Welt läuft weiter, deine Figur ist nicht geschützt."), 14));
 	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::Close)[MakeText(TEXT("Weiterspielen"), 18)]);
+	if (OnStaff.IsBound())
+	{
+		AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::OpenStaff)[MakeText(TEXT("Moderation"), 18)]);
+	}
 	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::OpenInfo)[MakeText(TEXT("Infos"), 18)]);
 	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::OpenSettings)[MakeText(TEXT("Einstellungen"), 18)]);
 	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::Quit)[MakeText(TEXT("Spiel beenden"), 18)]);
@@ -269,6 +274,12 @@ void SOWGPauseMenu::Construct(const FArguments& InArgs)
 FReply SOWGPauseMenu::Close()
 {
 	OnClose.ExecuteIfBound();
+	return FReply::Handled();
+}
+
+FReply SOWGPauseMenu::OpenStaff()
+{
+	OnStaff.ExecuteIfBound();
 	return FReply::Handled();
 }
 

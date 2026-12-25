@@ -5,10 +5,13 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerState.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -29,8 +32,11 @@
 #include "SOWGMenus.h"
 #include "SOWGPlayersMenu.h"
 #include "SOWGSettingsMenu.h"
+#include "SOWGStaffMenu.h"
 #include "SOWGStorageMenu.h"
 #include "SOWGTradeMenu.h"
+#include "TimerManager.h"
+#include "UnrealEngine.h"
 #include "Widgets/SOverlay.h"
 
 void UOWGUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -78,6 +84,8 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnChat.AddUObject(this, &UOWGUISubsystem::AddChatLine);
 	Player->OnOpenChat.AddUObject(this, &UOWGUISubsystem::ShowChat);
 	Player->OnShowPlayers.AddUObject(this, &UOWGUISubsystem::ShowPlayers);
+	Player->OnShowStaff.AddUObject(this, &UOWGUISubsystem::ShowStaff);
+	Player->OnDisconnected.AddUObject(this, &UOWGUISubsystem::HandleDisconnected);
 	Player->OnToggleStats.AddUObject(this, &UOWGUISubsystem::ToggleStats);
 	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
@@ -87,12 +95,40 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	if (Player->GetNetMode() == NM_Standalone)
 	{
 		ShowConnect();
+		if (!bWindowChecked)
+		{
+			// Kurz warten, bis das Fenster wirklich steht
+			bWindowChecked = true;
+			Player->GetWorldTimerManager().SetTimer(WindowTimer, this, &UOWGUISubsystem::ApplyWindowMode, 0.5f, /*bLoop*/ false);
+		}
 	}
 }
 
 void UOWGUISubsystem::HandleNetworkFailure(UWorld*, UNetDriver*, ENetworkFailure::Type, const FString& Error)
 {
-	LastError = FString::Printf(TEXT("Verbindung fehlgeschlagen: %s"), *Error);
+	// Den Grund, den der Server genannt hat, nicht durch "Verbindung verloren" ersetzen
+	if (LastError.IsEmpty())
+	{
+		LastError = FString::Printf(TEXT("Verbindung fehlgeschlagen: %s"), *Error);
+	}
+}
+
+void UOWGUISubsystem::HandleDisconnected(const FString& Reason)
+{
+	LastError = Reason;
+}
+
+void UOWGUISubsystem::ApplyWindowMode()
+{
+	const UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
+	// Wer beim Start -windowed angibt, will das Fenster.
+	if (!Settings || FParse::Param(FCommandLine::Get(), TEXT("windowed")) || GSystemResolution.WindowMode == Settings->GetFullscreenMode())
+	{
+		return;
+	}
+	const bool bDesktop = Settings->GetFullscreenMode() == EWindowMode::WindowedFullscreen;
+	const FIntPoint Size = bDesktop ? Settings->GetDesktopResolution() : Settings->GetScreenResolution();
+	FSystemResolution::RequestResolutionChange(Size.X, Size.Y, Settings->GetFullscreenMode());
 }
 
 void UOWGUISubsystem::ShowConnect()
@@ -180,9 +216,11 @@ void UOWGUISubsystem::ShowMap()
 
 void UOWGUISubsystem::ShowPause()
 {
+	const bool bStaff = Player.IsValid() && Player->StaffRole != EOWGStaffRole::None;
 	SetWidget(
 		SNew(SOWGPauseMenu)
 		.Player(Player)
+		.OnStaff(bStaff ? FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::RequestStaff) : FSimpleDelegate())
 		.OnInfo(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowInfo))
 		.OnSettings(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowSettings))
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
@@ -198,6 +236,31 @@ void UOWGUISubsystem::ShowSettings()
 		true);
 }
 
+void UOWGUISubsystem::RequestStaff()
+{
+	if (Player.IsValid())
+	{
+		Player->ServerRequestStaff();
+	}
+}
+
+void UOWGUISubsystem::ShowStaff(const FOWGStaffView& View)
+{
+	if (StaffMenu.IsValid())
+	{
+		StaffMenu->SetView(View);
+		return;
+	}
+	const TWeakObjectPtr<UOWGUISubsystem> Self(this);
+	const TSharedRef<SOWGStaffMenu> Menu = SNew(SOWGStaffMenu)
+		.Player(Player)
+		.View(View)
+		.Notice(TFunction<FText()>([Self] { return Self.IsValid() ? Self->GetNoticeText() : FText::GetEmpty(); }))
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu));
+	SetWidget(Menu, true);
+	StaffMenu = Menu;
+}
+
 void UOWGUISubsystem::ShowInfo()
 {
 	const TWeakObjectPtr<UOWGUISubsystem> Self(this);
@@ -209,6 +272,7 @@ void UOWGUISubsystem::ShowInfo()
 	SetWidget(
 		SNew(SOWGInfoMenu)
 		.ServerMessage(Message)
+		.AccountNumber(Player.IsValid() ? Player->AccountNumber : FString())
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu)),
 		true);
 }
@@ -401,6 +465,7 @@ void UOWGUISubsystem::ShowEpoch(FName Epoch)
 void UOWGUISubsystem::SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu, const TSharedPtr<SWidget>& Focus)
 {
 	bTyping = false;
+	StaffMenu.Reset();
 	UGameViewportClient* Viewport = GetLocalPlayer()->ViewportClient;
 	if (Widget && Viewport)
 	{

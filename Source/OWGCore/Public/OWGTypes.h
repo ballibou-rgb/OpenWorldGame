@@ -48,6 +48,65 @@ struct OWGCORE_API FOWGCharacterSummary
 	int32 Stage = 1;
 };
 
+/** Aufsteigend: Wer weiter unten steht, darf mehr. Werte stehen im Spielstand, also nur hinten anfuegen. */
+UENUM()
+enum class EOWGStaffRole : uint8
+{
+	None,
+	Moderator,
+	Admin,
+	Owner,   // Inhaber oder Mieter, nur auf diesem Server
+	Operator // wir, auf allen Servern
+};
+
+/** Werte stehen im Spielstand, also nur hinten anfuegen. */
+UENUM()
+enum class EOWGPenalty : uint8
+{
+	Warning,
+	Mute,
+	Kick,
+	Ban // mit Ende = Auszeit
+};
+
+/** Ein Charakter in der Moderation. Zeiten sind Unix-Sekunden, 0 = keine Strafe, -1 = dauerhaft. */
+USTRUCT()
+struct OWGCORE_API FOWGStaffEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Name;
+
+	UPROPERTY()
+	bool bOnline = false;
+
+	UPROPERTY()
+	EOWGStaffRole Role = EOWGStaffRole::None;
+
+	UPROPERTY()
+	int64 MutedUntil = 0;
+
+	UPROPERTY()
+	int64 BannedUntil = 0;
+
+	UPROPERTY()
+	int32 Warnings = 0;
+};
+
+USTRUCT()
+struct OWGCORE_API FOWGStaffView
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TArray<FOWGStaffEntry> Entries;
+
+	/** Neueste zuerst */
+	UPROPERTY()
+	TArray<FString> Log;
+};
+
 UENUM()
 enum class EOWGChatChannel : uint8
 {

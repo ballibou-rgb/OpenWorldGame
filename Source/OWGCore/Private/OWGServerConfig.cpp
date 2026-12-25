@@ -103,3 +103,13 @@ FString UOWGServerConfig::GetMessagePath() const
 {
 	return FPaths::GetPath(GetDatabasePath()) / WorldName + TEXT("-Nachricht.txt");
 }
+
+FString UOWGServerConfig::GetOperatorsPath() const
+{
+	return FPaths::GetPath(GetDatabasePath()) / TEXT("Betreiber.txt");
+}
+
+FString UOWGServerConfig::GetOwnersPath() const
+{
+	return FPaths::GetPath(GetDatabasePath()) / WorldName + TEXT("-Mieter.txt");
+}

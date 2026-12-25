@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 9;
+	constexpr int32 SchemaVersion = 10;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
 	constexpr int32 EquipmentOffset = 1000;
 
@@ -190,9 +190,25 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 9 && !UpgradeToVersion9())
+		{
+			return false;
+		}
+		// Version 10: Rollen, Strafen und Protokoll der Moderation
+		return Run(TEXT("CREATE TABLE staff (account TEXT PRIMARY KEY, role INTEGER NOT NULL)"))
+			&& Run(TEXT("CREATE TABLE penalty (id INTEGER PRIMARY KEY, account TEXT NOT NULL, kind INTEGER NOT NULL, reason TEXT NOT NULL, created_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, lifted_at INTEGER NOT NULL DEFAULT 0)"))
+			&& Run(TEXT("CREATE INDEX penalty_account ON penalty (account, kind)"))
+			&& Run(TEXT("CREATE TABLE staff_log (id INTEGER PRIMARY KEY, happened_at INTEGER NOT NULL, message TEXT NOT NULL)"))
+			&& Run(TEXT("PRAGMA user_version = 10"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion9()
+{
+	return Transaction([this]
+	{
 		// Version 9: Fertigkeiten
-		return Run(TEXT("CREATE TABLE skill (character_id TEXT NOT NULL REFERENCES character (id), skill TEXT NOT NULL, level REAL NOT NULL, PRIMARY KEY (character_id, skill))"))
-			&& Run(TEXT("PRAGMA user_version = 9"));
+		return Run(TEXT("CREATE TABLE skill (character_id TEXT NOT NULL REFERENCES character (id), skill TEXT NOT NULL, level REAL NOT NULL, PRIMARY KEY (character_id, skill))"));
 	});
 }
 
@@ -731,6 +747,111 @@ bool FOWGWorldDatabase::TakeEvents(const FGuid& CharacterId, TArray<TPair<int64,
 	})
 		&& Run(TEXT("DELETE FROM event_log WHERE character_id = ?1"), CharacterId.ToString());
 }
+
+// ---------------------------------------------------------------- Moderation
+
+bool FOWGWorldDatabase::SaveStaffRole(const FString& Account, int32 Role)
+{
+	return Run(TEXT("INSERT OR REPLACE INTO staff (account, role) VALUES (?1, ?2)"), Account, Role);
+}
+
+bool FOWGWorldDatabase::LoadStaffRoles(TMap<FString, int32>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT account, role FROM staff"));
+	return ReadRows(Statement, [&]
+	{
+		FString Account;
+		Statement.GetColumnValueByIndex(0, Account);
+		Out.Add(Account, ReadInt(Statement, 1));
+	});
+}
+
+bool FOWGWorldDatabase::FindAccount(const FString& CharacterName, FOWGAccountEntry& Out)
+{
+	bool bFound = false;
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT account, name, id FROM character WHERE name = ?1 COLLATE NOCASE"), CharacterName);
+	return ReadRows(Statement, [&]
+	{
+		bFound = true;
+		Statement.GetColumnValueByIndex(0, Out.Account);
+		Statement.GetColumnValueByIndex(1, Out.Name);
+		Out.CharacterId = ReadGuid(Statement, 2);
+	}) && bFound;
+}
+
+bool FOWGWorldDatabase::LoadAccounts(TArray<FOWGAccountEntry>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT account, name, id FROM character ORDER BY name COLLATE NOCASE"));
+	return ReadRows(Statement, [&]
+	{
+		FOWGAccountEntry& Entry = Out.AddDefaulted_GetRef();
+		Statement.GetColumnValueByIndex(0, Entry.Account);
+		Statement.GetColumnValueByIndex(1, Entry.Name);
+		Entry.CharacterId = ReadGuid(Statement, 2);
+	});
+}
+
+bool FOWGWorldDatabase::AddPenalty(const FOWGPenaltyRecord& Record)
+{
+	return Run(TEXT("INSERT INTO penalty (account, kind, reason, created_at, ends_at) VALUES (?1, ?2, ?3, ?4, ?5)"),
+		Record.Account, int32(Record.Kind), Record.Reason, Record.CreatedAt, Record.EndsAt);
+}
+
+bool FOWGWorldDatabase::LiftPenalties(const FString& Account, EOWGPenalty Kind, int64 Now)
+{
+	return Run(TEXT("UPDATE penalty SET lifted_at = ?3 WHERE account = ?1 AND kind = ?2 AND lifted_at = 0"), Account, int32(Kind), Now);
+}
+
+bool FOWGWorldDatabase::FindPenalty(const FString& Account, EOWGPenalty Kind, int64 Now, FOWGPenaltyRecord& Out)
+{
+	bool bFound = false;
+	FSQLitePreparedStatement Statement = Prepare(
+		TEXT("SELECT reason, created_at, ends_at FROM penalty WHERE account = ?1 AND kind = ?2 AND lifted_at = 0 AND (ends_at = 0 OR ends_at > ?3) ORDER BY ends_at = 0 DESC, ends_at DESC LIMIT 1"),
+		Account, int32(Kind), Now);
+	return ReadRows(Statement, [&]
+	{
+		bFound = true;
+		Out.Account = Account;
+		Out.Kind = Kind;
+		Statement.GetColumnValueByIndex(0, Out.Reason);
+		Out.CreatedAt = ReadInt64(Statement, 1);
+		Out.EndsAt = ReadInt64(Statement, 2);
+	}) && bFound;
+}
+
+bool FOWGWorldDatabase::LoadCurrentPenalties(int64 Now, TArray<FOWGPenaltyRecord>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(
+		TEXT("SELECT account, kind, reason, created_at, ends_at FROM penalty WHERE lifted_at = 0 AND kind <> ?2 AND (ends_at = 0 OR ends_at > ?1)"),
+		Now, int32(EOWGPenalty::Kick));
+	return ReadRows(Statement, [&]
+	{
+		FOWGPenaltyRecord& Record = Out.AddDefaulted_GetRef();
+		Statement.GetColumnValueByIndex(0, Record.Account);
+		Record.Kind = EOWGPenalty(ReadInt(Statement, 1));
+		Statement.GetColumnValueByIndex(2, Record.Reason);
+		Record.CreatedAt = ReadInt64(Statement, 3);
+		Record.EndsAt = ReadInt64(Statement, 4);
+	});
+}
+
+bool FOWGWorldDatabase::AddStaffLog(int64 HappenedAt, const FString& Message)
+{
+	return Run(TEXT("INSERT INTO staff_log (happened_at, message) VALUES (?1, ?2)"), HappenedAt, Message);
+}
+
+bool FOWGWorldDatabase::LoadStaffLog(int32 Limit, TArray<TPair<int64, FString>>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT happened_at, message FROM staff_log ORDER BY id DESC LIMIT ?1"), Limit);
+	return ReadRows(Statement, [&]
+	{
+		TPair<int64, FString>& Line = Out.AddDefaulted_GetRef();
+		Line.Key = ReadInt64(Statement, 0);
+		Statement.GetColumnValueByIndex(1, Line.Value);
+	});
+}
+
+// ---------------------------------------------------------------- Diplomatie
 
 bool FOWGWorldDatabase::SaveRelation(const FOWGRelationEntry& Entry)
 {

@@ -110,5 +110,6 @@
 	{"Name": "SkillGainFactor", "Value": 1.0, "Info": "Fertigkeiten: Lerntempo für alle (2 = doppelt so schnell)"},
 	{"Name": "SkillLossPercent", "Value": 5.0, "Info": "Fertigkeiten: So viel Prozent verliert man beim Tod"},
 	{"Name": "MoonLight", "Value": 0.6, "Info": "Nacht: Helligkeit des Mondes (Sonne = 10). Höher = hellere Nächte"},
-	{"Name": "ChatPauseSeconds", "Value": 1.0, "Info": "Chat: So viele Sekunden liegen mindestens zwischen zwei Nachrichten eines Spielers"}
+	{"Name": "ChatPauseSeconds", "Value": 1.0, "Info": "Chat: So viele Sekunden liegen mindestens zwischen zwei Nachrichten eines Spielers"},
+	{"Name": "ModMaxTimeoutHours", "Value": 168.0, "Info": "Moderation: So viele Stunden darf ein Mod höchstens sperren oder stummschalten (168 = 7 Tage)"}
 ]

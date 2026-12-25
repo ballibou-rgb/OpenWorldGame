@@ -12,24 +12,27 @@ namespace
 	constexpr int32 MaxChatLength = 200;
 	/** Mehr passt nicht sinnvoll in eine Nachricht und auf den Bildschirm. */
 	constexpr int32 MaxListedCharacters = 200;
+}
 
-	/** Steuerzeichen und Zeilenumbrueche raus, damit niemand fremde Zeilen vortaeuschen kann */
-	FString CleanChatText(const FString& Text)
+FString AOWGGameMode::CleanText(const FString& Text, int32 MaxLength)
+{
+	FString Clean;
+	for (const TCHAR Letter : Text.Left(MaxLength))
 	{
-		FString Clean;
-		for (const TCHAR Letter : Text.Left(MaxChatLength))
-		{
-			Clean.AppendChar(Letter < 32 || Letter == 127 ? TEXT(' ') : Letter);
-		}
-		return Clean.TrimStartAndEnd();
+		Clean.AppendChar(Letter < 32 || Letter == 127 ? TEXT(' ') : Letter);
 	}
+	return Clean.TrimStartAndEnd();
 }
 
 void AOWGGameMode::SendChat(AOWGPlayerController* Player, EOWGChatChannel Channel, const FString& Text)
 {
-	const FString Clean = CleanChatText(Text);
+	const FString Clean = CleanText(Text, MaxChatLength);
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (!Player->ActiveCharacter.IsSet() || Clean.IsEmpty() || (Channel != EOWGChatChannel::World && Channel != EOWGChatChannel::Allies))
+	{
+		return;
+	}
+	if (IsMuted(Player))
 	{
 		return;
 	}

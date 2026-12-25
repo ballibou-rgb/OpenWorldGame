@@ -24,6 +24,13 @@ void SOWGInfoMenu::Construct(const FArguments& InArgs)
 		AddRow(Box, MakePicture(TEXT("Divider"), 520.f, 26.f));
 	}
 
+	const FString Account = InArgs._AccountNumber;
+	if (!Account.IsEmpty())
+	{
+		AddRow(Box, MakeText(TEXT("Deine Kontonummer"), 18));
+		AddRow(Box, MakeText(Account, 17));
+	}
+
 	const FString Card = OWGSystemInfo::GetGraphicsCard();
 	const FString Hint = OWGSystemInfo::GetDriverHint();
 	AddRow(Box, MakeText(TEXT("Dein Rechner"), 18));
