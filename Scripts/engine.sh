@@ -111,19 +111,22 @@ cmd_fetch() {
     git clone --depth 1 --branch "$UE_TAG" "$UE_REPO" "$UE_DIR"
   fi
   cd "$UE_DIR"
-  run_ue ./Setup.sh
-  run_ue ./GenerateProjectFiles.sh
+  # In einem Rutsch, damit sudo oder doas nur einmal am Anfang nach dem Passwort fragt
+  run_ue bash -ec "./Setup.sh; ./GenerateProjectFiles.sh"
   echo "Fertig. Weiter mit: Scripts/engine.sh build"
 }
 
 cmd_build() {
   no_root
-  local build="$UE_DIR/Engine/Build/BatchFiles/Linux/Build.sh" target
+  local build="$UE_DIR/Engine/Build/BatchFiles/Linux/Build.sh"
   [ -x "$build" ] || die "Engine fehlt in $UE_DIR. Zuerst: Scripts/engine.sh fetch"
-  for target in ShaderCompileWorker UnrealPak UnrealEditor; do
-    echo "=== $target ==="
-    run_ue "$build" "$target" Linux Development -WaitMutex -MaxParallelActions="$OWG_JOBS"
-  done
+  # In einem Rutsch, damit sudo oder doas nur einmal am Anfang nach dem Passwort fragt
+  # shellcheck disable=SC2016
+  run_ue bash -ec '
+    for target in ShaderCompileWorker UnrealPak UnrealEditor; do
+      echo "=== $target ==="
+      "$1" "$target" Linux Development -WaitMutex -MaxParallelActions="$2"
+    done' _ "$build" "$OWG_JOBS"
   cmd_verify
 }
 
