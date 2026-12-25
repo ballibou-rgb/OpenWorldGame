@@ -205,6 +205,8 @@ struct FOWGTamedAnimalRecord
 	FGuid Owner;
 	FVector Location = FVector::ZeroVector;
 	int64 ProductReadyAt = 0;
+	/** 0 = laengst ausgewachsen */
+	int64 BornAt = 0;
 };
 
 /** Vollstaendiger Spielstand eines Charakters. Verlaesst den Server nie. */

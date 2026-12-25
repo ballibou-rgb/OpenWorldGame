@@ -129,7 +129,7 @@ void AOWGCharacter::SetMoveSpeed(float Speed)
 
 void AOWGCharacter::OnRep_MoveSpeed()
 {
-	constexpr float SneakSpeed = 180.f;
+	const float SneakSpeed = OWGSettings::Get(TEXT("SneakSpeed"));
 	GetCharacterMovement()->MaxWalkSpeed = MoveSpeed;
 	GetCharacterMovement()->MaxWalkSpeedCrouched = FMath::Min(MoveSpeed, SneakSpeed);
 }

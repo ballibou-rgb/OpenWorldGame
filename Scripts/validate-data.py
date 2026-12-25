@@ -8,10 +8,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STRUCTS = {"Biomes": "FOWGBiomeRow", "Items": "FOWGItemRow", "Animals": "FOWGAnimalRow",
            "Epochs": "FOWGEpochRow", "ResourceNodes": "FOWGResourceNodeRow",
-           "Recipes": "FOWGRecipeRow", "Buildables": "FOWGBuildableRow", "Quests": "FOWGQuestRow"}
+           "Recipes": "FOWGRecipeRow", "Buildables": "FOWGBuildableRow", "Quests": "FOWGQuestRow",
+           "Settings": "FOWGSettingRow"}
 # Tabelle, Feld -> Zieltabelle
 REFERENCES = [("Items", "Biomes", "Biomes"), ("Items", "Group", "Items"), ("Animals", "Biomes", "Biomes"), ("Animals", "Products", "Items"),
-              ("Animals", "Renewables", "Items"), ("Epochs", "StarterItems", "Items"), ("Epochs", "StartBiome", "Biomes"),
+              ("Animals", "Renewables", "Items"), ("Animals", "YoungProducts", "Items"), ("Epochs", "StarterItems", "Items"), ("Epochs", "StartBiome", "Biomes"),
               ("ResourceNodes", "DropItem", "Items"), ("ResourceNodes", "Biomes", "Biomes"),
               ("Recipes", "Output", "Items"), ("Recipes", "Ingredients", "Items"), ("Recipes", "Station", "Buildables"),
               ("Recipes", "Epoch", "Epochs"), ("Buildables", "Cost", "Items"), ("Buildables", "Epoch", "Epochs"),
@@ -84,6 +85,12 @@ for epoch_row in tables["Epochs"]:
 water = next(row["Biomes"] for row in tables["ResourceNodes"] if row["DropItem"] == "FreshWater")
 errors += [f"Epochs/{row['Name']}: im Startbiom {row['StartBiome']} gibt es kein Suesswasser"
            for row in tables["Epochs"] if row["StartBiome"] not in water]
+
+used = {name for path in (ROOT / "Source").rglob("*.cpp")
+        for name in re.findall(r'Get\(TEXT\("(\w+)"\)\)', path.read_text("utf-8"))}
+known = {row["Name"] for row in tables["Settings"]}
+errors += [f"Settings: {name} fehlt, der Code braucht es" for name in used - known]
+errors += [f"Settings: {name} wird nirgends benutzt" for name in known - used]
 
 group_of = {row["Name"]: row["Group"] for row in tables["Items"]}
 for table, field in (("Recipes", "Ingredients"), ("Buildables", "Cost"), ("Buildables", "RearmCost")):

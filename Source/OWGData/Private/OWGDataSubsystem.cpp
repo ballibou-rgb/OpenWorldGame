@@ -23,6 +23,7 @@ void UOWGDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Recipes = LoadTable(TEXT("Recipes"), FOWGRecipeRow::StaticStruct());
 	Buildables = LoadTable(TEXT("Buildables"), FOWGBuildableRow::StaticStruct());
 	Quests = LoadTable(TEXT("Quests"), FOWGQuestRow::StaticStruct());
+	Settings = LoadTable(TEXT("Settings"), FOWGSettingRow::StaticStruct());
 }
 
 UDataTable* UOWGDataSubsystem::LoadTable(const TCHAR* FileName, UScriptStruct* RowStruct)
@@ -45,4 +46,15 @@ UDataTable* UOWGDataSubsystem::LoadTable(const TCHAR* FileName, UScriptStruct* R
 		bDataValid = false;
 	}
 	return Table;
+}
+
+float OWGSettings::Get(const TCHAR* Name)
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGSettingRow* Row = Data.Find<FOWGSettingRow>(Data.Settings, Name);
+	if (!Row)
+	{
+		UE_LOG(LogOWG, Error, TEXT("Settings.json: Einstellung '%s' fehlt"), Name);
+	}
+	return Row ? Row->Value : 0.f;
 }

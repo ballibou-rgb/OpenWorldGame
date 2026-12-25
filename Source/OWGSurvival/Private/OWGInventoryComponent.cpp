@@ -46,7 +46,7 @@ bool UOWGInventoryComponent::AddToStacks(TArray<FOWGItemStack>& Target, FName It
 	}
 	if (SpoilIn < 0)
 	{
-		SpoilIn = Row->SpoilMinutes * 60;
+		SpoilIn = FMath::RoundToInt32(Row->SpoilMinutes * 60 * OWGSettings::Get(TEXT("SpoilTimeFactor")));
 	}
 
 	// Auf einer Kopie arbeiten, damit bei Platzmangel nichts halb hinzugefuegt wird.

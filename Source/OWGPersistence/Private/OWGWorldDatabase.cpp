@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 3;
+	constexpr int32 SchemaVersion = 4;
 
 	FGuid ReadGuid(const FSQLitePreparedStatement& Statement, int32 Column)
 	{
@@ -164,10 +164,23 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 3 && !UpgradeToVersion3())
+		{
+			return false;
+		}
+		// Version 4: Tiere werden aelter.
+		return Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN born_at INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("PRAGMA user_version = 4"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion3()
+{
+	return Transaction([this]
+	{
 		// Version 3: Weltcode. Rohstoffe stehen danach woanders, alte Merker gelten nicht mehr.
 		return Run(TEXT("CREATE TABLE world_info (id INTEGER PRIMARY KEY CHECK (id = 1), code TEXT NOT NULL)"))
-			&& Run(TEXT("DELETE FROM depleted_node"))
-			&& Run(TEXT("PRAGMA user_version = 3"));
+			&& Run(TEXT("DELETE FROM depleted_node"));
 	});
 }
 
@@ -442,14 +455,14 @@ bool FOWGWorldDatabase::DeleteBuilding(const FGuid& Id)
 
 bool FOWGWorldDatabase::SaveAnimal(const FOWGTamedAnimalRecord& Record)
 {
-	return Run(TEXT("INSERT OR REPLACE INTO tamed_animal (id, type, owner, x, y, z, product_ready_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"),
+	return Run(TEXT("INSERT OR REPLACE INTO tamed_animal (id, type, owner, x, y, z, product_ready_at, born_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"),
 		Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
-		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.ProductReadyAt);
+		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.ProductReadyAt, Record.BornAt);
 }
 
 bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
 {
-	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, type, owner, x, y, z, product_ready_at FROM tamed_animal"));
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, type, owner, x, y, z, product_ready_at, born_at FROM tamed_animal"));
 	return ReadRows(Statement, [&]
 	{
 		FOWGTamedAnimalRecord& Record = Out.AddDefaulted_GetRef();
@@ -458,6 +471,7 @@ bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
 		Record.Owner = ReadGuid(Statement, 2);
 		Record.Location = ReadVector(Statement, 3);
 		Record.ProductReadyAt = ReadInt64(Statement, 6);
+		Record.BornAt = ReadInt64(Statement, 7);
 	});
 }
 

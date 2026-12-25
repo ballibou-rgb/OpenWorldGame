@@ -8,6 +8,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/DateTime.h"
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -35,6 +36,7 @@ void AOWGAnimal::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AOWGAnimal, Type);
+	DOREPLIFETIME(AOWGAnimal, Growth);
 }
 
 const FOWGAnimalRow* AOWGAnimal::GetRow() const
@@ -43,11 +45,57 @@ const FOWGAnimalRow* AOWGAnimal::GetRow() const
 	return Data.Find<FOWGAnimalRow>(Data.Animals, Type);
 }
 
-void AOWGAnimal::InitAnimal(FName InType)
+void AOWGAnimal::InitAnimal(FName InType, int64 InBornAt)
 {
 	Type = InType;
-	Health = GetRow()->Health;
+	BornAt = InBornAt;
+	Growth = 0.f;
+	UpdateGrowth();
+	Health = GetMaxHealth();
 	OnRep_Type();
+}
+
+void AOWGAnimal::UpdateGrowth()
+{
+	const float GrowSeconds = GetRow()->GrowUpMinutes * 60.f * OWGSettings::Get(TEXT("AnimalGrowFactor"));
+	const float Age = float(FDateTime::UtcNow().ToUnixTimestamp() - BornAt);
+	const float NewGrowth = GrowSeconds > 0.f ? FMath::Clamp(Age / GrowSeconds, 0.f, 1.f) : 1.f;
+	if (NewGrowth == Growth)
+	{
+		return;
+	}
+	const float OldSize = GetCurrentSize();
+	const int32 OldMaxHealth = GetMaxHealth();
+	Growth = NewGrowth;
+	Health += GetMaxHealth() - OldMaxHealth;
+	if (HasActorBegunPlay())
+	{
+		// Anheben, bevor der Koerper waechst, sonst steckt er im Boden.
+		AddActorWorldOffset(FVector(0.0, 0.0, (GetCurrentSize() - OldSize) * 50.0));
+		OnRep_Type();
+	}
+}
+
+float AOWGAnimal::GetCurrentSize() const
+{
+	const float BirthSize = OWGSettings::Get(TEXT("AnimalBirthSize"));
+	return GetRow()->Size * (BirthSize + (1.f - BirthSize) * Growth);
+}
+
+int32 AOWGAnimal::GetMaxHealth() const
+{
+	const FOWGAnimalRow* Row = GetRow();
+	return FMath::Max(1, FMath::RoundToInt32(Row->Health * GetCurrentSize() / Row->Size));
+}
+
+bool AOWGAnimal::IsYoung() const
+{
+	return Growth < OWGSettings::Get(TEXT("AnimalYoungBelow"));
+}
+
+FString AOWGAnimal::GetDisplayName() const
+{
+	return IsYoung() ? GetRow()->DisplayName + TEXT(" (Jungtier)") : GetRow()->DisplayName;
 }
 
 void AOWGAnimal::OnRep_Type()
@@ -58,14 +106,15 @@ void AOWGAnimal::OnRep_Type()
 		return;
 	}
 
-	const float HalfHeight = Row->Size * 50.f;
+	const float Size = GetCurrentSize();
+	const float HalfHeight = Size * 50.f;
 	GetCapsuleComponent()->SetCapsuleSize(HalfHeight * 0.8f, HalfHeight);
-	Body->SetRelativeScale3D(FVector(Row->Size * 1.4f, Row->Size * 0.7f, Row->Size));
+	Body->SetRelativeScale3D(FVector(Size * 1.4f, Size * 0.7f, Size));
 	GetCharacterMovement()->MaxWalkSpeed = Row->Speed;
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		if (UMaterialInstanceDynamic* Material = Body->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* Material = Body->CreateDynamicMaterialInstance(0))
 		{
 			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->Color)));
 		}
@@ -122,10 +171,11 @@ void AOWGAnimal::Think()
 
 	const FVector ToPlayer = (Player->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 	const FVector ToHome = Home - GetActorLocation();
-	const bool bDangerous = !IsTamed() && Row->Damage > 0;
+	const bool bDangerous = !IsTamed() && Row->Damage > 0 && !IsYoung();
+	const bool bHunts = bDangerous && (Now < AngryUntil || (!Row->bOnlyWhenAttacked && Distance < HuntDistance));
 	const bool bFarFromHome = ToHome.Size2D() > RoamRadius * 1.5;
 
-	if (bDangerous && !bFarFromHome && (Distance < HuntDistance || Now < AngryUntil))
+	if (bHunts && !bFarFromHome)
 	{
 		const double Reach = 130.0 + Row->Size * 70.0;
 		MoveDirection = Distance > Reach * 0.7 ? ToPlayer : FVector::ZeroVector;
@@ -137,7 +187,7 @@ void AOWGAnimal::Think()
 		return;
 	}
 
-	const bool bShy = !IsTamed() && (Row->Category == EOWGAnimalCategory::Game || Row->Category == EOWGAnimalCategory::Aquatic);
+	const bool bShy = IsYoung() || (Row->Category == EOWGAnimalCategory::Game || Row->Category == EOWGAnimalCategory::Aquatic);
 	if (!bFarFromHome && !bDangerous && !IsTamed() && ((bShy && Distance < FleeDistance) || Now < AngryUntil))
 	{
 		MoveDirection = ToPlayer * -1.0;
@@ -163,6 +213,12 @@ void AOWGAnimal::Tick(float DeltaSeconds)
 	if (!HasAuthority())
 	{
 		return;
+	}
+
+	if (Growth < 1.f && GetWorld()->GetTimeSeconds() >= NextGrowthCheck)
+	{
+		NextGrowthCheck = GetWorld()->GetTimeSeconds() + 60.0;
+		UpdateGrowth();
 	}
 
 	ThinkIn -= DeltaSeconds;

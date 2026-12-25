@@ -22,7 +22,7 @@ Der Client ist noch nicht gebaut, seine Module kompilieren und linken aber in de
 - **Überleben:** Leben, Hunger, Durst, Ausdauer, Temperatur mit Kleidung und Feuer, Rauch unter Dächern ohne Kamin
 - **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Bauen im Raster mit Vorschau und Drehen, Abreißen
 - **Ackerbau:** Acker anlegen, düngen, säen (nur im passenden Biom), bewässern, ernten
-- **Tiere:** Flucht, Jagd, Zähmen, regelmäßige Erträge, 4 Bosse
+- **Tiere:** 40 Arten und 4 Bosse, Flucht, Jagd, Zähmen, regelmäßige Erträge, Heranwachsen mit eigener Beute für Jungtiere
 - **Krieg und Schutz:** Kriegserklärung mit Vorlaufzeit, Türen und Tore, 9 Fallen (nur schleichend zu entdecken), Belagerungsgeräte,
   Skorpion, Wachhund, plünderbare Beute, Nachrichten beim Einloggen
 - **Serverliste:** Der Client lädt sie als JSON von einer fest eingebauten Adresse (`OWGBuildSettings.h`), siehe `Docs/SERVERLISTE.md`

@@ -1,6 +1,7 @@
 #include "OWGVitalsComponent.h"
 
 #include "Net/UnrealNetwork.h"
+#include "OWGDataSubsystem.h"
 
 namespace
 {
@@ -25,31 +26,33 @@ void UOWGVitalsComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 
 void UOWGVitalsComponent::TickSecond(float FeltTemperature, bool bNewInSmoke)
 {
-	constexpr float FoodPerSecond = 100.f / (40.f * 60.f);  // satt fuer 40 Minuten
-	constexpr float WaterPerSecond = 100.f / (25.f * 60.f); // nicht durstig fuer 25 Minuten
-	constexpr float FreezingBelow = 0.f;
-	constexpr float HotAbove = 35.f;
+	using OWGSettings::Get;
+	const float FoodPerSecond = 100.f / (Get(TEXT("FoodMinutes")) * 60.f);
+	const float WaterPerSecond = 100.f / (Get(TEXT("WaterMinutes")) * 60.f);
+	const float FreezingBelow = Get(TEXT("FreezingBelow"));
 
 	Temperature = FeltTemperature;
 	bInSmoke = bNewInSmoke;
 
 	const bool bFreezing = FeltTemperature < FreezingBelow;
-	Vitals.Food = Clamp100(Vitals.Food - FoodPerSecond * (bFreezing ? 2.f : 1.f));
-	Vitals.Water = Clamp100(Vitals.Water - WaterPerSecond * (FeltTemperature > HotAbove ? 2.5f : 1.f));
+	const bool bHot = FeltTemperature > Get(TEXT("HotAbove"));
+	Vitals.Food = Clamp100(Vitals.Food - FoodPerSecond * (bFreezing ? Get(TEXT("ColdFoodFactor")) : 1.f));
+	Vitals.Water = Clamp100(Vitals.Water - WaterPerSecond * (bHot ? Get(TEXT("HeatWaterFactor")) : 1.f));
 
 	float HealthChange = 0.f;
-	HealthChange -= Vitals.Food <= 0.f ? 0.3f : 0.f;
-	HealthChange -= Vitals.Water <= 0.f ? 0.5f : 0.f;
-	HealthChange -= bFreezing ? FMath::Min(1.f, (FreezingBelow - FeltTemperature) * 0.05f) : 0.f;
-	HealthChange -= bInSmoke ? 1.5f : 0.f;
-	if (HealthChange == 0.f && Vitals.Food > 30.f && Vitals.Water > 30.f)
+	HealthChange -= Vitals.Food <= 0.f ? Get(TEXT("HungerDamage")) : 0.f;
+	HealthChange -= Vitals.Water <= 0.f ? Get(TEXT("ThirstDamage")) : 0.f;
+	HealthChange -= bFreezing ? FMath::Min(Get(TEXT("MaxColdDamage")), (FreezingBelow - FeltTemperature) * 0.05f) : 0.f;
+	HealthChange -= bInSmoke ? Get(TEXT("SmokeDamage")) : 0.f;
+	const float RegenAbove = Get(TEXT("RegenAbove"));
+	if (HealthChange == 0.f && Vitals.Food > RegenAbove && Vitals.Water > RegenAbove)
 	{
-		HealthChange = 0.4f;
+		HealthChange = Get(TEXT("HealthRegen"));
 	}
 	Vitals.Health = Clamp100(Vitals.Health + HealthChange);
 
 	const bool bExhausted = Vitals.Food <= 0.f || Vitals.Water <= 0.f;
-	Vitals.Stamina = Clamp100(Vitals.Stamina + (bExhausted ? 2.f : 6.f));
+	Vitals.Stamina = Clamp100(Vitals.Stamina + (bExhausted ? Get(TEXT("StaminaRegenExhausted")) : Get(TEXT("StaminaRegen"))));
 }
 
 void UOWGVitalsComponent::Eat(int32 Food, int32 Water)

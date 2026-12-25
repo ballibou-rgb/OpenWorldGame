@@ -63,6 +63,20 @@ enum class EOWGAnimalCategory : uint8
 	Boss
 };
 
+/** Eine allgemeine Einstellung aus Settings.json. Gelesen wird sie mit OWGSettings::Get. */
+USTRUCT()
+struct OWGDATA_API FOWGSettingRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	float Value = 0.f;
+
+	/** Erklaerung fuer den, der die Datei bearbeitet */
+	UPROPERTY()
+	FString Info;
+};
+
 USTRUCT()
 struct OWGDATA_API FOWGBiomeRow : public FTableRowBase
 {
@@ -170,6 +184,22 @@ struct OWGDATA_API FOWGAnimalRow : public FTableRowBase
 
 	UPROPERTY()
 	TArray<FName> Products;
+
+	/** Beute von Jungtieren, meist weniger und zarter */
+	UPROPERTY()
+	TArray<FName> YoungProducts;
+
+	/** So lange braucht ein Jungtier, bis es ausgewachsen ist. 0 = kommt ausgewachsen zur Welt. */
+	UPROPERTY()
+	int32 GrowUpMinutes = 0;
+
+	/** So lange dauert es, bis nach dem Erlegen ein neues Tier kommt. */
+	UPROPERTY()
+	int32 RespawnMinutes = 10;
+
+	/** Wehrhaft, aber friedlich: greift nur an, wer es angreift */
+	UPROPERTY()
+	bool bOnlyWhenAttacked = false;
 
 	/** Was ein gezaehmtes Tier regelmaessig liefert */
 	UPROPERTY()

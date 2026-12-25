@@ -72,6 +72,7 @@ private:
 	/** Hebt einen aelteren Spielstand auf den aktuellen Aufbau. Bestehende Daten bleiben erhalten. */
 	bool UpgradeSchema(int32 FromVersion);
 	bool UpgradeToVersion2();
+	bool UpgradeToVersion3();
 	/** Inventar, gelernte Rezepte und Aufgaben */
 	bool WriteDetails(const FOWGCharacterRecord& Record);
 

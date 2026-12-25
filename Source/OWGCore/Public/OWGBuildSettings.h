@@ -10,6 +10,8 @@
  *  sie nicht aendern. Nach einer Aenderung beide neu bauen.
  *
  *  Texte stehen immer in TEXT("..."), Zahlen ohne Anfuehrungszeichen.
+ *  Zahlen zum Spiel (Hunger, Wachstum, Tiere ...) stehen in Content/OWG/Data,
+ *  Uebersicht: Docs/EINSTELLUNGEN.md
  *  Regeln einzelner Server (PvP, Spielerzahl, Epochen ...) gehoeren nicht
  *  hierher, die stellt man beim Start ein: Deploy/example.env
  * ==========================================================================
@@ -28,7 +30,4 @@ namespace OWGBuildSettings
 
 	/** So viele Charaktere darf ein Schluessel auf einem Server haben. */
 	inline constexpr int32 MaxCharactersPerAccount = 8;
-
-	/** So lange liegt Beute herum, bevor sie verschwindet. */
-	inline constexpr int32 LootLifetimeMinutes = 30;
 }

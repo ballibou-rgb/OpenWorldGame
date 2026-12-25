@@ -31,6 +31,8 @@ Gemeinsam: `OWGCore`, `OWGData`, `OWGSurvival`, `OWGPlayerController`, `OWGGameS
 - SQL nur in `FOWGWorldDatabase`. Zeitabhängiges als Unix-Zeitstempel speichern.
 - `OWGClientUI` ist nie Teil des Servers. Der Server lädt keine Grafik.
 
+- **Keine Spielzahlen im Code.** Allgemeine Werte stehen in `Settings.json` (Zugriff `OWGSettings::Get(TEXT("Name"))`), Werte je Eintrag in
+  seiner Tabelle. Übersicht: `Docs/EINSTELLUNGEN.md`. Offene Themen: `Docs/OFFEN.md`.
 - Feste Werte, die der Nutzer vor dem Bauen anpasst, stehen gesammelt in `Source/OWGCore/Public/OWGBuildSettings.h`.
   Neue Werte dieser Art dort ergänzen, mit deutschem Kommentar. Regeln je Server gehören in `OWGServerConfig`.
 

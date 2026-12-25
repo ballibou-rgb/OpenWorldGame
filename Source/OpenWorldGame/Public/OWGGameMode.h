@@ -82,7 +82,7 @@ private:
 	void SpawnBuildings();
 	void SpawnAnimals();
 	AOWGBuilding* SpawnBuilding(const FOWGBuildingRecord& Record);
-	AOWGAnimal* SpawnAnimal(FName Type, const FVector& Home);
+	AOWGAnimal* SpawnAnimal(FName Type, const FVector& Home, int64 BornAt);
 	void RespawnAnimal(FName Type, FVector Home);
 	void ScheduleAnimalRespawn(const AOWGAnimal* Animal);
 	void ScheduleRespawn(AOWGResourceNode* Node, float Seconds);

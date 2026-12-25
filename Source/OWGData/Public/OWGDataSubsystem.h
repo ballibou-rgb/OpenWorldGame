@@ -43,6 +43,9 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<UDataTable> Quests;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> Settings;
+
 	/** nullptr, wenn es die ID nicht gibt */
 	template <typename RowType>
 	static const RowType* Find(const UDataTable* Table, FName Id)
@@ -55,3 +58,10 @@ private:
 
 	bool bDataValid = true;
 };
+
+/** Allgemeine Einstellungen aus Content/OWG/Data/Settings.json */
+namespace OWGSettings
+{
+	/** Den Namen immer direkt als TEXT("...") angeben, dann prueft Scripts/validate-data.py, ob es ihn gibt. */
+	OWGDATA_API float Get(const TCHAR* Name);
+}

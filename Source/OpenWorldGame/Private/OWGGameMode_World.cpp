@@ -24,8 +24,6 @@
 
 namespace
 {
-	constexpr float FireRadius = 600.f;
-
 	int64 UnixNow()
 	{
 		return FDateTime::UtcNow().ToUnixTimestamp();
@@ -41,6 +39,11 @@ namespace
 	{
 		static const TSet<FName> Fuels = { TEXT("Charcoal"), TEXT("Coal"), TEXT("Peat"), TEXT("Resin"), TEXT("TrainOil"), TEXT("OliveOil") };
 		return Row.Category == EOWGItemCategory::Wood || Fuels.Contains(Item);
+	}
+
+	int64 GetRespawnSeconds(const FOWGResourceNodeRow& Row)
+	{
+		return int64(Row.RespawnSeconds * OWGSettings::Get(TEXT("ResourceRespawnFactor")));
 	}
 
 	bool IsFire(const AOWGBuilding& Building)
@@ -95,7 +98,7 @@ void AOWGGameMode::SpawnResourceNodes()
 
 				// Zeitstempel statt Timer im Spielstand: Rohstoffe wachsen auch nach, waehrend der Server aus ist.
 				const int64* DepletedAt = DepletedNodes.Find(NodeId);
-				const int64 Remaining = DepletedAt ? *DepletedAt + Row.RespawnSeconds - Now : 0;
+				const int64 Remaining = DepletedAt ? *DepletedAt + GetRespawnSeconds(Row) - Now : 0;
 				if (DepletedAt && Remaining <= 0)
 				{
 					Database.DeleteDepletedNode(NodeId);
@@ -163,14 +166,14 @@ void AOWGGameMode::SpawnBuildings()
 	}
 }
 
-AOWGAnimal* AOWGGameMode::SpawnAnimal(FName Type, const FVector& Home)
+AOWGAnimal* AOWGGameMode::SpawnAnimal(FName Type, const FVector& Home, int64 BornAt)
 {
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const float Size = Data.Find<FOWGAnimalRow>(Data.Animals, Type)->Size;
 	const FTransform Transform(FVector(Home.X, Home.Y, FMath::Max(Home.Z, Size * 50.0 + 5.0)));
 	AOWGAnimal* Animal = GetWorld()->SpawnActorDeferred<AOWGAnimal>(AOWGAnimal::StaticClass(), Transform, nullptr, nullptr,
 		ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
-	Animal->InitAnimal(Type);
+	Animal->InitAnimal(Type, BornAt);
 	Animal->Home = Home;
 	Animal->FinishSpawning(Transform);
 	return Animal;
@@ -178,16 +181,16 @@ AOWGAnimal* AOWGGameMode::SpawnAnimal(FName Type, const FVector& Home)
 
 void AOWGGameMode::RespawnAnimal(FName Type, FVector Home)
 {
-	SpawnAnimal(Type, Home);
+	SpawnAnimal(Type, Home, UnixNow()); // Neue Tiere kommen als Jungtiere zur Welt.
 }
 
 void AOWGGameMode::ScheduleAnimalRespawn(const AOWGAnimal* Animal)
 {
-	const bool bBoss = Animal->GetRow()->Category == EOWGAnimalCategory::Boss;
+	const float Seconds = Animal->GetRow()->RespawnMinutes * 60.f * OWGSettings::Get(TEXT("AnimalRespawnFactor"));
 	FTimerHandle Timer;
 	GetWorldTimerManager().SetTimer(Timer,
 		FTimerDelegate::CreateUObject(this, &AOWGGameMode::RespawnAnimal, Animal->GetType(), Animal->Home),
-		bBoss ? 3600.f : 600.f, /*bLoop*/ false);
+		FMath::Max(1.f, Seconds), /*bLoop*/ false);
 }
 
 void AOWGGameMode::SpawnAnimals()
@@ -203,7 +206,10 @@ void AOWGGameMode::SpawnAnimals()
 			{
 				FOWGWorldRandom Random(FString::Printf(TEXT("%s/%s.%s.%d"), *WorldCode, *Biome.ToString(), *Type.ToString(), Index));
 				const int32 Tile = Tiles[Random.Next(Tiles.Num())];
-				SpawnAnimal(Type, GetRandomLocation(Random, Tile));
+				// Beim Serverstart gemischtes Alter: etwa jedes dritte Tier waechst noch.
+				const int64 GrowSeconds = int64(Row.GrowUpMinutes * 60 * OWGSettings::Get(TEXT("AnimalGrowFactor")));
+				const int64 Age = GrowSeconds > 0 ? FMath::RandRange(int64(0), GrowSeconds * 3) : 0;
+				SpawnAnimal(Type, GetRandomLocation(Random, Tile), UnixNow() - Age);
 			}
 		}
 	});
@@ -221,7 +227,7 @@ void AOWGGameMode::SpawnAnimals()
 
 AOWGAnimal* AOWGGameMode::SpawnTamedAnimal(const FOWGTamedAnimalRecord& Record)
 {
-	AOWGAnimal* Animal = SpawnAnimal(Record.Type, Record.Location);
+	AOWGAnimal* Animal = SpawnAnimal(Record.Type, Record.Location, Record.BornAt);
 	Animal->TamedId = Record.Id;
 	Animal->OwnerCharacter = Record.Owner;
 	Animal->ProductReadyAt = Record.ProductReadyAt;
@@ -253,16 +259,17 @@ bool AOWGGameMode::IsUnderRoof(const AOWGCharacter* Character) const
 
 float AOWGGameMode::GetFeltTemperature(const AOWGCharacter* Character) const
 {
-	constexpr float SeasonOffsets[] = { 0.f, 8.f, 0.f, -12.f };
-	constexpr float NightOffset = -6.f;
-	constexpr float FireWarmth = 18.f;
-	constexpr float ComfortTemperature = 12.f;
+	const float SeasonOffsets[] = { OWGSettings::Get(TEXT("SeasonSpring")), OWGSettings::Get(TEXT("SeasonSummer")),
+		OWGSettings::Get(TEXT("SeasonAutumn")), OWGSettings::Get(TEXT("SeasonWinter")) };
+	const float NightOffset = OWGSettings::Get(TEXT("NightTemperature"));
+	const float FireWarmth = OWGSettings::Get(TEXT("FireWarmth"));
+	const float ComfortTemperature = OWGSettings::Get(TEXT("ClothingComfort"));
 
 	const AOWGGameState* State = GetWorldState();
 	const FVector Location = Character->GetActorLocation();
 	float Temperature = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location))->Temperature;
 	Temperature += SeasonOffsets[uint8(State->GetSeason())] + (State->IsNight() ? NightOffset : 0.f);
-	if (IsBuildingNear(Location, FireRadius, IsFire))
+	if (IsBuildingNear(Location, OWGSettings::Get(TEXT("FireRadius")), IsFire))
 	{
 		Temperature += FireWarmth;
 	}
@@ -283,8 +290,8 @@ void AOWGGameMode::TickSurvival()
 		}
 		UpdateMoveSpeed(Character);
 		// Schwimmen kostet mehr Ausdauer, als nachwaechst. Wer nicht mehr kann, ertrinkt.
-		constexpr float SwimStamina = 7.f; // reicht bei voller Ausdauer knapp fuer eine Kachel, also einmal ueber den Fluss
-		constexpr float DrownDamage = 5.f;
+		const float SwimStamina = OWGSettings::Get(TEXT("StaminaSwimming")); // 7 reicht bei voller Ausdauer knapp fuer eine Kachel
+		const float DrownDamage = OWGSettings::Get(TEXT("DrownDamage"));
 		const bool bSwimming = !Character->SailedBoat.IsSet()
 			&& OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()))->bOpenWater;
 		if (bSwimming && !Character->GetVitals()->SpendStamina(SwimStamina))
@@ -293,7 +300,7 @@ void AOWGGameMode::TickSurvival()
 		}
 
 		const bool bInSmoke = IsUnderRoof(Character)
-			&& IsBuildingNear(Character->GetActorLocation(), FireRadius, [](const AOWGBuilding& Building)
+			&& IsBuildingNear(Character->GetActorLocation(), OWGSettings::Get(TEXT("FireRadius")), [](const AOWGBuilding& Building)
 			{
 				return Building.IsLit() && Building.GetRow()->Function == EOWGBuildFunction::OpenFire;
 			});
@@ -319,7 +326,7 @@ void AOWGGameMode::TickBuildings()
 void AOWGGameMode::TickSpoilage()
 {
 	constexpr int32 Interval = 60;
-	constexpr int32 CoolFactor = 3;
+	const float CoolFactor = FMath::Max(1.f, OWGSettings::Get(TEXT("CoolStorageFactor")));
 
 	for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
 	{
@@ -338,7 +345,7 @@ void AOWGGameMode::TickSpoilage()
 			if (!Record.Contents.IsEmpty())
 			{
 				const bool bCool = Building->GetRow()->Function == EOWGBuildFunction::CoolStorage;
-				UOWGInventoryComponent::Spoil(Record.Contents, bCool ? Interval / CoolFactor : Interval);
+				UOWGInventoryComponent::Spoil(Record.Contents, bCool ? FMath::RoundToInt32(Interval / CoolFactor) : Interval);
 				Building->SetRecord(Record);
 				Database.SaveBuilding(Record);
 			}
@@ -349,9 +356,9 @@ void AOWGGameMode::TickSpoilage()
 
 void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 {
-	constexpr float WalkSpeed = 450.f;
-	constexpr float SwimSpeed = 200.f;
-	constexpr float StrandedSpeed = 80.f;
+	const float WalkSpeed = OWGSettings::Get(TEXT("WalkSpeed"));
+	const float SwimSpeed = OWGSettings::Get(TEXT("SwimSpeed"));
+	const float StrandedSpeed = OWGSettings::Get(TEXT("StrandedBoatSpeed"));
 
 	if (GetWorld()->GetTimeSeconds() < Character->HeldUntil)
 	{
@@ -411,8 +418,8 @@ void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Chara
 		SpawnLoot(Character->GetActorLocation(), Loot);
 	}
 	FOWGVitals Vitals;
-	Vitals.Food = 50.f;
-	Vitals.Water = 50.f;
+	Vitals.Food = OWGSettings::Get(TEXT("RespawnFood"));
+	Vitals.Water = OWGSettings::Get(TEXT("RespawnWater"));
 	Character->GetVitals()->SetVitals(Vitals);
 	Character->TeleportTo(GetStartLocation(Player->ActiveCharacter->Summary.Epoch), FRotator::ZeroRotator);
 	Player->ClientNotify(TEXT("Du bist gestorben und erwachst in deiner Heimat."));
@@ -488,7 +495,7 @@ AActor* AOWGGameMode::FindTarget(const AOWGCharacter* Character) const
 void AOWGGameMode::Interact(AOWGCharacter* Character, FName SelectedItem)
 {
 	constexpr double Interval = 0.6;
-	constexpr float StaminaCost = 5.f;
+	const float StaminaCost = OWGSettings::Get(TEXT("StaminaPerAction"));
 
 	AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -565,7 +572,7 @@ void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Char
 		return;
 	}
 	Node->SetDepleted(true);
-	ScheduleRespawn(Node, float(Row->RespawnSeconds));
+	ScheduleRespawn(Node, float(GetRespawnSeconds(*Row)));
 	Player->ClientNotify(FString::Printf(TEXT("+%d %s"), Count, *FindItem(Row->DropItem)->DisplayName));
 	AddProgress(Player, EOWGQuestType::Gather, Row->DropItem, Count);
 	SaveWith(Player, [&] { return Database.SaveDepletedNode(Node->GetNodeId(), UnixNow()); });
@@ -619,8 +626,8 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 	}
 
 	// Feuer und Lampen nachfuellen
-	constexpr int64 SecondsPerFuel = 300;
-	constexpr int64 MaxBurnTime = 4 * 3600;
+	const int64 SecondsPerFuel = int64(OWGSettings::Get(TEXT("FuelMinutes")) * 60.f);
+	const int64 MaxBurnTime = int64(OWGSettings::Get(TEXT("FireMaxMinutes")) * 60.f);
 	const FOWGItemRow* ItemRow = FindItem(Item);
 	if (!ItemRow || !IsFuel(Item, *ItemRow))
 	{
@@ -643,9 +650,9 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 
 void AOWGGameMode::InteractWithField(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Field, FName Item)
 {
-	constexpr float BaseYield = 6.f;
-	constexpr float FertilizerBonus = 1.5f;
-	constexpr double WateringSpeedup = 0.6;
+	const float BaseYield = OWGSettings::Get(TEXT("CropYield"));
+	const float FertilizerBonus = OWGSettings::Get(TEXT("FertilizerFactor"));
+	const double WateringSpeedup = OWGSettings::Get(TEXT("WateringFactor"));
 
 	UOWGInventoryComponent* Inventory = Character->GetInventory();
 	FOWGBuildingRecord Record = Field->GetRecord();
@@ -679,8 +686,9 @@ void AOWGGameMode::InteractWithField(AOWGPlayerController* Player, AOWGCharacter
 				return;
 			}
 			Record.Crop = Item;
-			Record.RipeAt = Now + int64(Row->GrowMinutes) * 60;
-			Player->ClientNotify(FString::Printf(TEXT("%s gesät, reif in %d Minuten."), *Row->DisplayName, Row->GrowMinutes));
+			const int32 GrowMinutes = FMath::Max(1, FMath::RoundToInt32(Row->GrowMinutes * OWGSettings::Get(TEXT("GrowTimeFactor"))));
+			Record.RipeAt = Now + int64(GrowMinutes) * 60;
+			Player->ClientNotify(FString::Printf(TEXT("%s gesät, reif in %d Minuten."), *Row->DisplayName, GrowMinutes));
 		}
 		else
 		{
@@ -724,8 +732,8 @@ void AOWGGameMode::InteractWithField(AOWGPlayerController* Player, AOWGCharacter
 
 void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal, FName Item)
 {
-	constexpr int64 ProductInterval = 900;
-	constexpr float TameChance = 0.35f;
+	const int64 ProductInterval = int64(OWGSettings::Get(TEXT("AnimalProductMinutes")) * 60.f);
+	const float TameChance = OWGSettings::Get(TEXT("TameChance")) / 100.f;
 
 	const FGuid& Self = Player->ActiveCharacter->Summary.Id;
 	const FOWGAnimalRow* Row = Animal->GetRow();
@@ -740,11 +748,17 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 		Record.Owner = Animal->OwnerCharacter;
 		Record.Location = Animal->Home;
 		Record.ProductReadyAt = Animal->ProductReadyAt;
+		Record.BornAt = Animal->GetBornAt();
 		return Database.SaveAnimal(Record);
 	};
 
 	if (Animal->IsTamed() && !CanHarm(Self, Animal->OwnerCharacter))
 	{
+		if (Animal->IsYoung())
+		{
+			Player->ClientNotify(FString::Printf(TEXT("%s ist noch zu jung."), *Animal->GetDisplayName()));
+			return;
+		}
 		const bool bNothingToCollect = Row->Renewables.IsEmpty() || Now < Animal->ProductReadyAt;
 		if (Row->Category == EOWGAnimalCategory::Transport && Self == Animal->OwnerCharacter && bNothingToCollect)
 		{
@@ -764,7 +778,7 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 		}
 		for (const FName Product : Row->Renewables)
 		{
-			Inventory->AddItem(Product, ScaleYield(2.f));
+			Inventory->AddItem(Product, ScaleYield(OWGSettings::Get(TEXT("AnimalProductCount"))));
 		}
 		Animal->ProductReadyAt = Now + ProductInterval;
 		Player->ClientNotify(FString::Printf(TEXT("%s versorgt und Erträge eingesammelt."), *Row->DisplayName));
@@ -795,7 +809,7 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 	const int32 Damage = FMath::Max(5, Inventory->GetBest([](const FOWGItemRow& Weapon) { return Weapon.Damage; }));
 	if (!Animal->ApplyHit(Damage))
 	{
-		Player->ClientNotify(FString::Printf(TEXT("%s: %d / %d"), *Row->DisplayName, Animal->GetHealth(), Row->Health));
+		Player->ClientNotify(FString::Printf(TEXT("%s: %d / %d"), *Animal->GetDisplayName(), Animal->GetHealth(), Animal->GetMaxHealth()));
 		return;
 	}
 
@@ -805,17 +819,19 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 void AOWGGameMode::KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal)
 {
 	const FOWGAnimalRow* Row = Animal->GetRow();
-	const int32 Count = ScaleYield(FMath::Max(1.f, Row->Size * 2.f));
+	// Grosse Tiere geben mehr als kleine, Jungtiere weniger und anderes als ausgewachsene.
+	const int32 Count = ScaleYield(FMath::Max(1.f, Animal->GetCurrentSize() * OWGSettings::Get(TEXT("AnimalLootPerMeter"))));
+	const TArray<FName>& Products = Animal->IsYoung() ? Row->YoungProducts : Row->Products;
 	const FGuid TamedId = Animal->TamedId;
 
 	if (Hunter)
 	{
-		for (const FName Product : Row->Products)
+		for (const FName Product : Products)
 		{
 			// Was nicht mehr ins Inventar passt, bleibt liegen und verdirbt.
 			Hunter->GetPawn<AOWGCharacter>()->GetInventory()->AddItem(Product, Count);
 		}
-		Hunter->ClientNotify(FString::Printf(TEXT("%s erlegt."), *Row->DisplayName));
+		Hunter->ClientNotify(FString::Printf(TEXT("%s erlegt."), *Animal->GetDisplayName()));
 		AddProgress(Hunter, EOWGQuestType::Hunt, Animal->GetType(), 1);
 		if (Row->Category == EOWGAnimalCategory::Boss)
 		{
@@ -825,7 +841,7 @@ void AOWGGameMode::KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal)
 	else
 	{
 		TArray<FOWGItemStack> Loot;
-		for (const FName Product : Row->Products)
+		for (const FName Product : Products)
 		{
 			FOWGItemStack& Stack = Loot.AddDefaulted_GetRef();
 			Stack.Item = Product;
@@ -866,6 +882,7 @@ void AOWGGameMode::MountAnimal(AOWGPlayerController* Player, AOWGCharacter* Char
 	Record.Owner = Animal->OwnerCharacter;
 	Record.Location = Animal->Home;
 	Record.ProductReadyAt = Animal->ProductReadyAt;
+	Record.BornAt = Animal->GetBornAt();
 	Animal->Destroy();
 	Character->SetMount(Record.Type);
 	Character->RiddenAnimal = MoveTemp(Record);
@@ -1037,7 +1054,7 @@ void AOWGGameMode::Craft(AOWGPlayerController* Player, FName RecipeId)
 
 void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, uint8 Rotation)
 {
-	constexpr int64 InitialBurnTime = 900;
+	const int64 InitialBurnTime = int64(OWGSettings::Get(TEXT("FireStartMinutes")) * 60.f);
 
 	AOWGCharacter* Character = GetActingCharacter(Player);
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
@@ -1126,13 +1143,14 @@ void AOWGGameMode::Demolish(AOWGPlayerController* Player)
 
 	for (const TPair<FName, int32>& Cost : Nearest->GetRow()->Cost)
 	{
-		if (Cost.Value / 2 > 0)
+		const int32 Refund = int32(Cost.Value * OWGSettings::Get(TEXT("DemolishRefund")) / 100.f);
+		if (Refund > 0)
 		{
-			Character->GetInventory()->AddItem(Cost.Key, Cost.Value / 2);
+			Character->GetInventory()->AddItem(Cost.Key, Refund);
 		}
 	}
 	const FGuid Id = Nearest->GetRecord().Id;
-	Player->ClientNotify(FString::Printf(TEXT("%s abgerissen, halbes Material zurück."), *Nearest->GetRow()->DisplayName));
+	Player->ClientNotify(FString::Printf(TEXT("%s abgerissen, ein Teil des Materials ist zurück."), *Nearest->GetRow()->DisplayName));
 	RemoveBuilding(Nearest);
 	SaveWith(Player, [&] { return Database.DeleteBuilding(Id); });
 }
