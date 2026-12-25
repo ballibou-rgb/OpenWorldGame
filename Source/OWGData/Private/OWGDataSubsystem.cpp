@@ -20,6 +20,9 @@ void UOWGDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Animals = LoadTable(TEXT("Animals"), FOWGAnimalRow::StaticStruct());
 	Epochs = LoadTable(TEXT("Epochs"), FOWGEpochRow::StaticStruct());
 	ResourceNodes = LoadTable(TEXT("ResourceNodes"), FOWGResourceNodeRow::StaticStruct());
+	Recipes = LoadTable(TEXT("Recipes"), FOWGRecipeRow::StaticStruct());
+	Buildables = LoadTable(TEXT("Buildables"), FOWGBuildableRow::StaticStruct());
+	Quests = LoadTable(TEXT("Quests"), FOWGQuestRow::StaticStruct());
 }
 
 UDataTable* UOWGDataSubsystem::LoadTable(const TCHAR* FileName, UScriptStruct* RowStruct)

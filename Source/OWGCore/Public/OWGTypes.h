@@ -40,6 +40,139 @@ struct OWGCORE_API FOWGCharacterSummary
 	int32 Stage = 1;
 };
 
+/** Alle Werte von 0 bis 100 */
+USTRUCT()
+struct OWGCORE_API FOWGVitals
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	float Health = 100.f;
+
+	UPROPERTY()
+	float Food = 80.f;
+
+	UPROPERTY()
+	float Water = 80.f;
+
+	UPROPERTY()
+	float Stamina = 100.f;
+};
+
+UENUM()
+enum class EOWGRelation : uint8
+{
+	Neutral,
+	Trade,
+	Alliance,
+	War
+};
+
+USTRUCT()
+struct OWGCORE_API FOWGGroup
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FGuid Id;
+
+	UPROPERTY()
+	FString Name;
+};
+
+/** Verhaeltnis zweier Gruppen. Ohne Eintrag gilt Neutral. */
+USTRUCT()
+struct OWGCORE_API FOWGRelationEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FGuid GroupA;
+
+	UPROPERTY()
+	FGuid GroupB;
+
+	UPROPERTY()
+	EOWGRelation Relation = EOWGRelation::Neutral;
+
+	/** Gruppe, die Proposal vorgeschlagen hat und auf Zustimmung wartet. Ungueltig = kein Vorschlag. */
+	UPROPERTY()
+	FGuid ProposedBy;
+
+	UPROPERTY()
+	EOWGRelation Proposal = EOWGRelation::Neutral;
+
+	bool Connects(const FGuid& First, const FGuid& Second) const
+	{
+		return (GroupA == First && GroupB == Second) || (GroupA == Second && GroupB == First);
+	}
+};
+
+USTRUCT()
+struct OWGCORE_API FOWGQuestProgress
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName Quest;
+
+	UPROPERTY()
+	int32 Count = 0;
+};
+
+/** Ein gebautes Teil. Zeiten sind Unix-Sekunden, damit alles auch bei ausgeschaltetem Server weiterlaeuft. */
+USTRUCT()
+struct OWGCORE_API FOWGBuildingRecord
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FGuid Id;
+
+	/** ID aus Buildables.json */
+	UPROPERTY()
+	FName Type;
+
+	/** Charakter, der es gebaut hat */
+	UPROPERTY()
+	FGuid Owner;
+
+	UPROPERTY()
+	FVector Location = FVector::ZeroVector;
+
+	UPROPERTY()
+	float Yaw = 0.f;
+
+	UPROPERTY()
+	int32 Health = 1;
+
+	UPROPERTY()
+	int64 FuelUntil = 0;
+
+	/** Nur Acker: angebaute Pflanze oder None */
+	UPROPERTY()
+	FName Crop;
+
+	UPROPERTY()
+	int64 RipeAt = 0;
+
+	UPROPERTY()
+	bool bFertilized = false;
+
+	UPROPERTY()
+	bool bWatered = false;
+};
+
+/** Ein gezaehmtes Tier. Wilde Tiere werden nicht gespeichert. */
+struct FOWGTamedAnimalRecord
+{
+	FGuid Id;
+	FName Type;
+	FGuid Owner;
+	FVector Location = FVector::ZeroVector;
+	int64 ProductReadyAt = 0;
+};
+
 /** Vollstaendiger Spielstand eines Charakters. Verlaesst den Server nie. */
 struct FOWGCharacterRecord
 {
@@ -47,5 +180,10 @@ struct FOWGCharacterRecord
 	bool bHasLocation = false;
 	FVector Location = FVector::ZeroVector;
 	double Yaw = 0.0;
+	FOWGVitals Vitals;
+	FGuid Group;
 	TArray<FOWGItemStack> Inventory;
+	/** Rezepte fremder Epochen, die der Charakter gelernt hat */
+	TArray<FName> LearnedRecipes;
+	TArray<FOWGQuestProgress> Quests;
 };

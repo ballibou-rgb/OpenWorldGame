@@ -37,14 +37,39 @@ bool UOWGServerConfig::ApplyCommandLine(FString& OutError)
 	FParse::Value(CommandLine, TEXT("OWGWorld="), WorldName);
 	FParse::Value(CommandLine, TEXT("OWGSaveDir="), SaveDir);
 
+	FParse::Value(CommandLine, TEXT("OWGDayMinutes="), DayMinutes);
+	FParse::Value(CommandLine, TEXT("OWGDaysPerSeason="), DaysPerSeason);
+
+	FString PvpText;
+	if (FParse::Value(CommandLine, TEXT("OWGPvp="), PvpText))
+	{
+		if (PvpText.Equals(TEXT("Off"), ESearchCase::IgnoreCase))
+		{
+			PvpMode = EOWGPvpMode::Off;
+		}
+		else if (PvpText.Equals(TEXT("War"), ESearchCase::IgnoreCase))
+		{
+			PvpMode = EOWGPvpMode::War;
+		}
+		else if (PvpText.Equals(TEXT("Always"), ESearchCase::IgnoreCase))
+		{
+			PvpMode = EOWGPvpMode::Always;
+		}
+		else
+		{
+			OutError = FString::Printf(TEXT("OWGPvp '%s' ist unbekannt (Off, War oder Always)"), *PvpText);
+			return false;
+		}
+	}
+
 	if (MaxPlayers < 1)
 	{
 		OutError = FString::Printf(TEXT("MaxPlayers muss mindestens 1 sein, ist aber %d"), MaxPlayers);
 		return false;
 	}
-	if (ResourceMultiplier <= 0.f || AutosaveSeconds <= 0.f)
+	if (ResourceMultiplier <= 0.f || AutosaveSeconds <= 0.f || DayMinutes <= 0.f || DaysPerSeason < 1)
 	{
-		OutError = TEXT("ResourceMultiplier und AutosaveSeconds muessen groesser als 0 sein");
+		OutError = TEXT("ResourceMultiplier, AutosaveSeconds, DayMinutes und DaysPerSeason muessen groesser als 0 sein");
 		return false;
 	}
 	if (WorldName.IsEmpty() || FPaths::MakeValidFileName(WorldName) != WorldName)

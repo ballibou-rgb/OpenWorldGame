@@ -7,6 +7,48 @@
 namespace
 {
 	constexpr int32 SchemaVersion = 1;
+
+	FGuid ReadGuid(const FSQLitePreparedStatement& Statement, int32 Column)
+	{
+		FString Text;
+		FGuid Id;
+		Statement.GetColumnValueByIndex(Column, Text);
+		FGuid::Parse(Text, Id);
+		return Id;
+	}
+
+	FName ReadName(const FSQLitePreparedStatement& Statement, int32 Column)
+	{
+		FString Text;
+		Statement.GetColumnValueByIndex(Column, Text);
+		return FName(*Text);
+	}
+
+	int32 ReadInt(const FSQLitePreparedStatement& Statement, int32 Column)
+	{
+		int32 Value = 0;
+		Statement.GetColumnValueByIndex(Column, Value);
+		return Value;
+	}
+
+	int64 ReadInt64(const FSQLitePreparedStatement& Statement, int32 Column)
+	{
+		int64 Value = 0;
+		Statement.GetColumnValueByIndex(Column, Value);
+		return Value;
+	}
+
+	double ReadDouble(const FSQLitePreparedStatement& Statement, int32 Column)
+	{
+		double Value = 0.0;
+		Statement.GetColumnValueByIndex(Column, Value);
+		return Value;
+	}
+
+	FVector ReadVector(const FSQLitePreparedStatement& Statement, int32 FirstColumn)
+	{
+		return FVector(ReadDouble(Statement, FirstColumn), ReadDouble(Statement, FirstColumn + 1), ReadDouble(Statement, FirstColumn + 2));
+	}
 }
 
 FOWGWorldDatabase::~FOWGWorldDatabase()
@@ -69,11 +111,19 @@ bool FOWGWorldDatabase::ReadRows(FSQLitePreparedStatement& Statement, TFunctionR
 
 bool FOWGWorldDatabase::Transaction(TFunctionRef<bool()> Body)
 {
+	if (TransactionDepth > 0)
+	{
+		// Schon in einer Transaktion: Die aeussere entscheidet ueber COMMIT oder ROLLBACK.
+		return Body();
+	}
 	if (!Run(TEXT("BEGIN IMMEDIATE")))
 	{
 		return false;
 	}
-	if (Body() && Run(TEXT("COMMIT")))
+	++TransactionDepth;
+	const bool bSucceeded = Body();
+	--TransactionDepth;
+	if (bSucceeded && Run(TEXT("COMMIT")))
 	{
 		return true;
 	}
@@ -104,13 +154,22 @@ bool FOWGWorldDatabase::CreateSchema()
 {
 	return Transaction([this]
 	{
-		return Run(TEXT("CREATE TABLE character (id TEXT PRIMARY KEY, account TEXT NOT NULL, name TEXT NOT NULL UNIQUE COLLATE NOCASE, epoch TEXT NOT NULL, female INTEGER NOT NULL, stage INTEGER NOT NULL, has_location INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, yaw REAL NOT NULL)"))
+		return Run(TEXT("CREATE TABLE character (id TEXT PRIMARY KEY, account TEXT NOT NULL, name TEXT NOT NULL UNIQUE COLLATE NOCASE, epoch TEXT NOT NULL, female INTEGER NOT NULL, stage INTEGER NOT NULL, has_location INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, yaw REAL NOT NULL, health REAL NOT NULL, food REAL NOT NULL, water REAL NOT NULL, stamina REAL NOT NULL, group_id TEXT NOT NULL)"))
 			&& Run(TEXT("CREATE INDEX character_account ON character (account)"))
 			&& Run(TEXT("CREATE TABLE inventory (character_id TEXT NOT NULL REFERENCES character (id), slot INTEGER NOT NULL, item TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (character_id, slot))"))
+			&& Run(TEXT("CREATE TABLE learned_recipe (character_id TEXT NOT NULL REFERENCES character (id), recipe TEXT NOT NULL, PRIMARY KEY (character_id, recipe))"))
+			&& Run(TEXT("CREATE TABLE quest_progress (character_id TEXT NOT NULL REFERENCES character (id), quest TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (character_id, quest))"))
 			&& Run(TEXT("CREATE TABLE depleted_node (id TEXT PRIMARY KEY, depleted_at INTEGER NOT NULL)"))
+			&& Run(TEXT("CREATE TABLE building (id TEXT PRIMARY KEY, type TEXT NOT NULL, owner TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, yaw REAL NOT NULL, health INTEGER NOT NULL, fuel_until INTEGER NOT NULL, crop TEXT NOT NULL, ripe_at INTEGER NOT NULL, fertilized INTEGER NOT NULL, watered INTEGER NOT NULL)"))
+			&& Run(TEXT("CREATE TABLE tamed_animal (id TEXT PRIMARY KEY, type TEXT NOT NULL, owner TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, product_ready_at INTEGER NOT NULL)"))
+			&& Run(TEXT("CREATE TABLE player_group (id TEXT PRIMARY KEY, name TEXT NOT NULL)"))
+			&& Run(TEXT("CREATE TABLE relation (group_a TEXT NOT NULL, group_b TEXT NOT NULL, relation INTEGER NOT NULL, proposed_by TEXT NOT NULL, proposal INTEGER NOT NULL, PRIMARY KEY (group_a, group_b))"))
+			&& Run(TEXT("CREATE TABLE world_time (id INTEGER PRIMARY KEY CHECK (id = 1), seconds REAL NOT NULL)"))
 			&& Run(TEXT("PRAGMA user_version = 1"));
 	});
 }
+
+// ---------------------------------------------------------------- Charaktere
 
 bool FOWGWorldDatabase::LoadCharacters(const FString& Account, TArray<FOWGCharacterSummary>& Out)
 {
@@ -118,17 +177,12 @@ bool FOWGWorldDatabase::LoadCharacters(const FString& Account, TArray<FOWGCharac
 		TEXT("SELECT id, name, epoch, female, stage FROM character WHERE account = ?1 ORDER BY name"), Account);
 	return ReadRows(Statement, [&]
 	{
-		FString Id, Epoch;
-		int32 Female = 0;
 		FOWGCharacterSummary& Summary = Out.AddDefaulted_GetRef();
-		Statement.GetColumnValueByIndex(0, Id);
+		Summary.Id = ReadGuid(Statement, 0);
 		Statement.GetColumnValueByIndex(1, Summary.Name);
-		Statement.GetColumnValueByIndex(2, Epoch);
-		Statement.GetColumnValueByIndex(3, Female);
-		Statement.GetColumnValueByIndex(4, Summary.Stage);
-		FGuid::Parse(Id, Summary.Id);
-		Summary.Epoch = FName(*Epoch);
-		Summary.bFemale = Female != 0;
+		Summary.Epoch = ReadName(Statement, 2);
+		Summary.bFemale = ReadInt(Statement, 3) != 0;
+		Summary.Stage = ReadInt(Statement, 4);
 	});
 }
 
@@ -138,27 +192,24 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 	bool bFound = false;
 
 	FSQLitePreparedStatement Statement = Prepare(
-		TEXT("SELECT name, epoch, female, stage, has_location, x, y, z, yaw FROM character WHERE id = ?1 AND account = ?2"),
+		TEXT("SELECT name, epoch, female, stage, has_location, x, y, z, yaw, health, food, water, stamina, group_id FROM character WHERE id = ?1 AND account = ?2"),
 		IdText, Account);
 	const bool bRead = ReadRows(Statement, [&]
 	{
 		bFound = true;
-		FString Epoch;
-		int32 Female = 0;
-		int32 HasLocation = 0;
 		Out.Summary.Id = Id;
 		Statement.GetColumnValueByIndex(0, Out.Summary.Name);
-		Statement.GetColumnValueByIndex(1, Epoch);
-		Statement.GetColumnValueByIndex(2, Female);
-		Statement.GetColumnValueByIndex(3, Out.Summary.Stage);
-		Statement.GetColumnValueByIndex(4, HasLocation);
-		Statement.GetColumnValueByIndex(5, Out.Location.X);
-		Statement.GetColumnValueByIndex(6, Out.Location.Y);
-		Statement.GetColumnValueByIndex(7, Out.Location.Z);
-		Statement.GetColumnValueByIndex(8, Out.Yaw);
-		Out.Summary.Epoch = FName(*Epoch);
-		Out.Summary.bFemale = Female != 0;
-		Out.bHasLocation = HasLocation != 0;
+		Out.Summary.Epoch = ReadName(Statement, 1);
+		Out.Summary.bFemale = ReadInt(Statement, 2) != 0;
+		Out.Summary.Stage = ReadInt(Statement, 3);
+		Out.bHasLocation = ReadInt(Statement, 4) != 0;
+		Out.Location = ReadVector(Statement, 5);
+		Out.Yaw = ReadDouble(Statement, 8);
+		Out.Vitals.Health = float(ReadDouble(Statement, 9));
+		Out.Vitals.Food = float(ReadDouble(Statement, 10));
+		Out.Vitals.Water = float(ReadDouble(Statement, 11));
+		Out.Vitals.Stamina = float(ReadDouble(Statement, 12));
+		Out.Group = ReadGuid(Statement, 13);
 	});
 	if (!bRead || !bFound)
 	{
@@ -167,14 +218,23 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 
 	FSQLitePreparedStatement Items = Prepare(
 		TEXT("SELECT item, count FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
+	FSQLitePreparedStatement Recipes = Prepare(
+		TEXT("SELECT recipe FROM learned_recipe WHERE character_id = ?1"), IdText);
+	FSQLitePreparedStatement Quests = Prepare(
+		TEXT("SELECT quest, count FROM quest_progress WHERE character_id = ?1"), IdText);
 	return ReadRows(Items, [&]
-	{
-		FString Item;
-		FOWGItemStack& Stack = Out.Inventory.AddDefaulted_GetRef();
-		Items.GetColumnValueByIndex(0, Item);
-		Items.GetColumnValueByIndex(1, Stack.Count);
-		Stack.Item = FName(*Item);
-	});
+		{
+			FOWGItemStack& Stack = Out.Inventory.AddDefaulted_GetRef();
+			Stack.Item = ReadName(Items, 0);
+			Stack.Count = ReadInt(Items, 1);
+		})
+		&& ReadRows(Recipes, [&] { Out.LearnedRecipes.Add(ReadName(Recipes, 0)); })
+		&& ReadRows(Quests, [&]
+		{
+			FOWGQuestProgress& Progress = Out.Quests.AddDefaulted_GetRef();
+			Progress.Quest = ReadName(Quests, 0);
+			Progress.Count = ReadInt(Quests, 1);
+		});
 }
 
 bool FOWGWorldDatabase::IsNameTaken(const FString& Name)
@@ -189,21 +249,26 @@ bool FOWGWorldDatabase::CreateCharacter(const FString& Account, const FOWGCharac
 	return Transaction([&]
 	{
 		const FOWGCharacterSummary& Summary = Record.Summary;
-		return Run(TEXT("INSERT INTO character (id, account, name, epoch, female, stage, has_location, x, y, z, yaw) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, 0, 0, 0)"),
-				Summary.Id.ToString(), Account, Summary.Name, Summary.Epoch.ToString(), int32(Summary.bFemale), Summary.Stage)
-			&& WriteInventory(Record);
+		return Run(TEXT("INSERT INTO character (id, account, name, epoch, female, stage, has_location, x, y, z, yaw, health, food, water, stamina, group_id) VALUES (?1, ?2, ?3, ?4, ?5, 1, 0, 0, 0, 0, 0, 100, 100, 100, 100, '')"),
+				Summary.Id.ToString(), Account, Summary.Name, Summary.Epoch.ToString(), int32(Summary.bFemale))
+			&& SaveCharacter(Record);
 	});
 }
 
-bool FOWGWorldDatabase::WriteCharacter(const FOWGCharacterRecord& Record)
+bool FOWGWorldDatabase::SaveCharacter(const FOWGCharacterRecord& Record)
 {
-	return Run(TEXT("UPDATE character SET stage = ?2, has_location = ?3, x = ?4, y = ?5, z = ?6, yaw = ?7 WHERE id = ?1"),
-			Record.Summary.Id.ToString(), Record.Summary.Stage, int32(Record.bHasLocation),
-			double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.Yaw)
-		&& WriteInventory(Record);
+	return Transaction([&]
+	{
+		return Run(TEXT("UPDATE character SET stage = ?2, has_location = ?3, x = ?4, y = ?5, z = ?6, yaw = ?7, health = ?8, food = ?9, water = ?10, stamina = ?11, group_id = ?12 WHERE id = ?1"),
+				Record.Summary.Id.ToString(), Record.Summary.Stage, int32(Record.bHasLocation),
+				double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.Yaw,
+				double(Record.Vitals.Health), double(Record.Vitals.Food), double(Record.Vitals.Water), double(Record.Vitals.Stamina),
+				Record.Group.ToString())
+			&& WriteDetails(Record);
+	});
 }
 
-bool FOWGWorldDatabase::WriteInventory(const FOWGCharacterRecord& Record)
+bool FOWGWorldDatabase::WriteDetails(const FOWGCharacterRecord& Record)
 {
 	const FString Id = Record.Summary.Id.ToString();
 	if (!Run(TEXT("DELETE FROM inventory WHERE character_id = ?1"), Id))
@@ -219,21 +284,30 @@ bool FOWGWorldDatabase::WriteInventory(const FOWGCharacterRecord& Record)
 			return false;
 		}
 	}
+	// Rezepte und Aufgaben werden nie weniger, Einfuegen oder Ersetzen genuegt.
+	for (const FName Recipe : Record.LearnedRecipes)
+	{
+		if (!Run(TEXT("INSERT OR IGNORE INTO learned_recipe (character_id, recipe) VALUES (?1, ?2)"), Id, Recipe.ToString()))
+		{
+			return false;
+		}
+	}
+	for (const FOWGQuestProgress& Progress : Record.Quests)
+	{
+		if (!Run(TEXT("INSERT OR REPLACE INTO quest_progress (character_id, quest, count) VALUES (?1, ?2, ?3)"),
+			Id, Progress.Quest.ToString(), Progress.Count))
+		{
+			return false;
+		}
+	}
 	return true;
 }
 
-bool FOWGWorldDatabase::SaveCharacter(const FOWGCharacterRecord& Record)
-{
-	return Transaction([&] { return WriteCharacter(Record); });
-}
+// ---------------------------------------------------------------- Welt
 
-bool FOWGWorldDatabase::SaveHarvest(const FOWGCharacterRecord& Record, const FString& NodeId, int64 DepletedAt)
+bool FOWGWorldDatabase::SaveDepletedNode(const FString& NodeId, int64 DepletedAt)
 {
-	return Transaction([&]
-	{
-		return WriteCharacter(Record)
-			&& Run(TEXT("INSERT OR REPLACE INTO depleted_node (id, depleted_at) VALUES (?1, ?2)"), NodeId, DepletedAt);
-	});
+	return Run(TEXT("INSERT OR REPLACE INTO depleted_node (id, depleted_at) VALUES (?1, ?2)"), NodeId, DepletedAt);
 }
 
 bool FOWGWorldDatabase::LoadDepletedNodes(TMap<FString, int64>& Out)
@@ -242,14 +316,143 @@ bool FOWGWorldDatabase::LoadDepletedNodes(TMap<FString, int64>& Out)
 	return ReadRows(Statement, [&]
 	{
 		FString Id;
-		int64 DepletedAt = 0;
 		Statement.GetColumnValueByIndex(0, Id);
-		Statement.GetColumnValueByIndex(1, DepletedAt);
-		Out.Add(Id, DepletedAt);
+		Out.Add(Id, ReadInt64(Statement, 1));
 	});
 }
 
 bool FOWGWorldDatabase::DeleteDepletedNode(const FString& NodeId)
 {
 	return Run(TEXT("DELETE FROM depleted_node WHERE id = ?1"), NodeId);
+}
+
+bool FOWGWorldDatabase::SaveBuilding(const FOWGBuildingRecord& Record)
+{
+	return Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"),
+		Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
+		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), double(Record.Yaw),
+		Record.Health, Record.FuelUntil, Record.Crop.ToString(), Record.RipeAt, int32(Record.bFertilized), int32(Record.bWatered));
+}
+
+bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(
+		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered FROM building"));
+	return ReadRows(Statement, [&]
+	{
+		FOWGBuildingRecord& Record = Out.AddDefaulted_GetRef();
+		Record.Id = ReadGuid(Statement, 0);
+		Record.Type = ReadName(Statement, 1);
+		Record.Owner = ReadGuid(Statement, 2);
+		Record.Location = ReadVector(Statement, 3);
+		Record.Yaw = float(ReadDouble(Statement, 6));
+		Record.Health = ReadInt(Statement, 7);
+		Record.FuelUntil = ReadInt64(Statement, 8);
+		Record.Crop = ReadName(Statement, 9);
+		Record.RipeAt = ReadInt64(Statement, 10);
+		Record.bFertilized = ReadInt(Statement, 11) != 0;
+		Record.bWatered = ReadInt(Statement, 12) != 0;
+	});
+}
+
+bool FOWGWorldDatabase::DeleteBuilding(const FGuid& Id)
+{
+	return Run(TEXT("DELETE FROM building WHERE id = ?1"), Id.ToString());
+}
+
+bool FOWGWorldDatabase::SaveAnimal(const FOWGTamedAnimalRecord& Record)
+{
+	return Run(TEXT("INSERT OR REPLACE INTO tamed_animal (id, type, owner, x, y, z, product_ready_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"),
+		Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
+		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.ProductReadyAt);
+}
+
+bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, type, owner, x, y, z, product_ready_at FROM tamed_animal"));
+	return ReadRows(Statement, [&]
+	{
+		FOWGTamedAnimalRecord& Record = Out.AddDefaulted_GetRef();
+		Record.Id = ReadGuid(Statement, 0);
+		Record.Type = ReadName(Statement, 1);
+		Record.Owner = ReadGuid(Statement, 2);
+		Record.Location = ReadVector(Statement, 3);
+		Record.ProductReadyAt = ReadInt64(Statement, 6);
+	});
+}
+
+bool FOWGWorldDatabase::DeleteAnimal(const FGuid& Id)
+{
+	return Run(TEXT("DELETE FROM tamed_animal WHERE id = ?1"), Id.ToString());
+}
+
+bool FOWGWorldDatabase::SaveWorldTime(double Seconds)
+{
+	return Run(TEXT("INSERT OR REPLACE INTO world_time (id, seconds) VALUES (1, ?1)"), Seconds);
+}
+
+bool FOWGWorldDatabase::LoadWorldTime(double& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT seconds FROM world_time"));
+	return ReadRows(Statement, [&] { Out = ReadDouble(Statement, 0); });
+}
+
+// ---------------------------------------------------------------- Gruppen
+
+bool FOWGWorldDatabase::SaveGroup(const FOWGGroup& Group)
+{
+	return Run(TEXT("INSERT OR REPLACE INTO player_group (id, name) VALUES (?1, ?2)"), Group.Id.ToString(), Group.Name);
+}
+
+bool FOWGWorldDatabase::LoadGroups(TArray<FOWGGroup>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, name FROM player_group"));
+	return ReadRows(Statement, [&]
+	{
+		FOWGGroup& Group = Out.AddDefaulted_GetRef();
+		Group.Id = ReadGuid(Statement, 0);
+		Statement.GetColumnValueByIndex(1, Group.Name);
+	});
+}
+
+bool FOWGWorldDatabase::DeleteGroup(const FGuid& Id)
+{
+	return Transaction([&]
+	{
+		return Run(TEXT("DELETE FROM relation WHERE group_a = ?1 OR group_b = ?1"), Id.ToString())
+			&& Run(TEXT("DELETE FROM player_group WHERE id = ?1"), Id.ToString());
+	});
+}
+
+bool FOWGWorldDatabase::LoadMemberships(TMap<FGuid, FGuid>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, group_id FROM character"));
+	return ReadRows(Statement, [&]
+	{
+		const FGuid Group = ReadGuid(Statement, 1);
+		if (Group.IsValid())
+		{
+			Out.Add(ReadGuid(Statement, 0), Group);
+		}
+	});
+}
+
+bool FOWGWorldDatabase::SaveRelation(const FOWGRelationEntry& Entry)
+{
+	return Run(TEXT("INSERT OR REPLACE INTO relation (group_a, group_b, relation, proposed_by, proposal) VALUES (?1, ?2, ?3, ?4, ?5)"),
+		Entry.GroupA.ToString(), Entry.GroupB.ToString(), int32(Entry.Relation), Entry.ProposedBy.ToString(), int32(Entry.Proposal));
+}
+
+bool FOWGWorldDatabase::LoadRelations(TArray<FOWGRelationEntry>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT group_a, group_b, relation, proposed_by, proposal FROM relation"));
+	return ReadRows(Statement, [&]
+	{
+		FOWGRelationEntry& Entry = Out.AddDefaulted_GetRef();
+		Entry.GroupA = ReadGuid(Statement, 0);
+		Entry.GroupB = ReadGuid(Statement, 1);
+		Entry.Relation = EOWGRelation(ReadInt(Statement, 2));
+		Entry.ProposedBy = ReadGuid(Statement, 3);
+		Entry.Proposal = EOWGRelation(ReadInt(Statement, 4));
+	});
 }

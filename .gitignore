@@ -12,3 +12,4 @@ Saved/
 *.code-workspace
 Makefile
 ServerData/
+Scripts/local.env

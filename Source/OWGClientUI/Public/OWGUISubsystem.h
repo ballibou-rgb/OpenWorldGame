@@ -24,11 +24,13 @@ private:
 	void ShowConnect();
 	void ShowCharacters(const TArray<FOWGCharacterSummary>& Characters, const TArray<FName>& Epochs, const FString& Message);
 	void ShowHud();
+	void ShowGameMenu();
 	void Notify(const FString& Message);
 	void HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type Type, const FString& Error);
 
 	void SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu);
 	FText GetInventoryText() const;
+	FText GetStatusText() const;
 	FText GetNoticeText() const;
 
 	TWeakObjectPtr<AOWGPlayerController> Player;

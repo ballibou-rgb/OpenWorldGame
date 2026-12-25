@@ -3,22 +3,15 @@
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGPlayerController.h"
-#include "Styling/CoreStyle.h"
+#include "OWGSlateHelpers.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
-#include "Widgets/SBoxPanel.h"
-#include "Widgets/Text/STextBlock.h"
+
+using namespace OWGSlate;
 
 namespace
 {
-	TSharedRef<SWidget> MakeText(const FString& Text, int32 Size)
-	{
-		return SNew(STextBlock)
-			.Text(FText::FromString(Text))
-			.Font(FCoreStyle::GetDefaultFontStyle("Regular", Size));
-	}
-
 	/** Dunkler Vollbild-Hintergrund mit mittig gestapeltem Inhalt */
 	TSharedRef<SWidget> MakeScreen(const TSharedRef<SVerticalBox>& Content)
 	{
@@ -29,16 +22,6 @@ namespace
 			.VAlign(VAlign_Center)
 			[
 				Content
-			];
-	}
-
-	void AddRow(const TSharedRef<SVerticalBox>& Box, const TSharedRef<SWidget>& Row)
-	{
-		Box->AddSlot()
-			.AutoHeight()
-			.Padding(6.f)
-			[
-				Row
 			];
 	}
 

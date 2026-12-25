@@ -3,9 +3,11 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "OWGTypes.h"
+#include "Templates/Function.h"
 #include "OWGInventoryComponent.generated.h"
 
 enum class EOWGToolType : uint8;
+struct FOWGItemRow;
 
 /** Inventar eines Charakters. Nur der Server aendert es, nur der Besitzer bekommt es zu sehen. */
 UCLASS()
@@ -28,7 +30,16 @@ public:
 	/** Nur Server. Fuegt alles hinzu oder, wenn der Platz nicht reicht, nichts. */
 	bool AddItem(FName Item, int32 Count);
 
-	/** Schaden des besten Werkzeugs dieser Art, 0 wenn keins vorhanden ist */
+	int32 CountItem(FName Item) const;
+	bool HasItems(const TMap<FName, int32>& Items) const;
+
+	/** Nur Server. Entfernt alles oder, wenn etwas fehlt, nichts. */
+	bool RemoveItems(const TMap<FName, int32>& Items);
+	/** Nur Server. Tauscht Zutaten gegen ein Ergebnis. Bei Mangel oder vollem Inventar aendert sich nichts. */
+	bool Exchange(const TMap<FName, int32>& Remove, FName AddedItem, int32 AddedCount);
+
+	/** Groesster Wert ueber alle Gegenstaende, mindestens 0. Getragen wird automatisch das Beste. */
+	int32 GetBest(TFunctionRef<int32(const FOWGItemRow&)> GetValue) const;
 	int32 GetToolPower(EOWGToolType ToolType) const;
 
 private:

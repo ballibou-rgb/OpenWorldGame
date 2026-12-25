@@ -6,7 +6,10 @@
 #include "Misc/Guid.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Net/UnrealNetwork.h"
+#include "OWGDataRows.h"
 #include "OWGGameMode.h"
+#include "OWGPlayerState.h"
 
 namespace
 {
@@ -27,6 +30,31 @@ namespace
 		}
 		return Key.TrimStartAndEnd();
 	}
+}
+
+void AOWGPlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(AOWGPlayerController, Progress, COND_OwnerOnly);
+}
+
+void AOWGPlayerController::SyncProgress()
+{
+	const FOWGCharacterRecord& Record = ActiveCharacter.GetValue();
+	Progress.Epoch = Record.Summary.Epoch;
+	Progress.Stage = Record.Summary.Stage;
+	Progress.LearnedRecipes = Record.LearnedRecipes;
+	Progress.Quests = Record.Quests;
+}
+
+bool AOWGPlayerController::CanUse(FName Epoch, int32 Stage) const
+{
+	return (Epoch.IsNone() || Epoch == Progress.Epoch) && Stage <= Progress.Stage;
+}
+
+bool AOWGPlayerController::KnowsRecipe(FName Id, const FOWGRecipeRow& Row) const
+{
+	return CanUse(Row.Epoch, Row.Stage) || Progress.LearnedRecipes.Contains(Id);
 }
 
 void AOWGPlayerController::ClientRequestKey_Implementation()
@@ -58,6 +86,61 @@ void AOWGPlayerController::ServerCreateCharacter_Implementation(const FString& N
 void AOWGPlayerController::ServerSelectCharacter_Implementation(FGuid CharacterId)
 {
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->SelectCharacter(this, CharacterId);
+}
+
+void AOWGPlayerController::ServerUseItem_Implementation(FName Item)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->UseItem(this, Item);
+}
+
+void AOWGPlayerController::ServerCraft_Implementation(FName Recipe)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Craft(this, Recipe);
+}
+
+void AOWGPlayerController::ServerBuild_Implementation(FName Buildable)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Build(this, Buildable);
+}
+
+void AOWGPlayerController::ServerDemolish_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Demolish(this);
+}
+
+void AOWGPlayerController::ServerGive_Implementation(AOWGPlayerState* Target, FName Item)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->GiveItem(this, Target, Item);
+}
+
+void AOWGPlayerController::ServerTeach_Implementation(AOWGPlayerState* Target)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Teach(this, Target);
+}
+
+void AOWGPlayerController::ServerCreateGroup_Implementation(const FString& GroupName)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->CreateGroup(this, GroupName);
+}
+
+void AOWGPlayerController::ServerInvite_Implementation(AOWGPlayerState* Target)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Invite(this, Target);
+}
+
+void AOWGPlayerController::ServerAcceptInvite_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->AcceptInvite(this);
+}
+
+void AOWGPlayerController::ServerLeaveGroup_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->LeaveGroup(this);
+}
+
+void AOWGPlayerController::ServerProposeRelation_Implementation(FGuid OtherGroup, EOWGRelation Relation)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->ProposeRelation(this, OtherGroup, Relation);
 }
 
 void AOWGPlayerController::AcknowledgePossession(APawn* P)

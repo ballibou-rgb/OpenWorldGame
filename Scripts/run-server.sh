@@ -14,4 +14,7 @@ ARGS=(-log -port="$PORT" -LOG="Server-$PORT.log"
 [ -z "${EPOCH:-}" ]       || ARGS+=(-OWGEpoch="$EPOCH")
 [ -z "${MAX_PLAYERS:-}" ] || ARGS+=(-OWGMaxPlayers="$MAX_PLAYERS")
 [ -z "${RESOURCE_MULTIPLIER:-}" ] || ARGS+=(-OWGResourceMultiplier="$RESOURCE_MULTIPLIER")
+[ -z "${PVP:-}" ]             || ARGS+=(-OWGPvp="$PVP")
+[ -z "${DAY_MINUTES:-}" ]     || ARGS+=(-OWGDayMinutes="$DAY_MINUTES")
+[ -z "${DAYS_PER_SEASON:-}" ] || ARGS+=(-OWGDaysPerSeason="$DAYS_PER_SEASON")
 exec bash "$SERVER" "${ARGS[@]}" "$@"

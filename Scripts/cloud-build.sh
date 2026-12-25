@@ -4,7 +4,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE="${IMAGE:-ghcr.io/epicgames/unreal-engine:dev-slim-5.8.4}"
-WORK="${WORK:-/opt/owg-build}"
+[ ! -f "$ROOT/Scripts/local.env" ] || . "$ROOT/Scripts/local.env"
+WORK="${WORK:-${OWG_BASE:-/opt}/owg-build}"
 OUT="$ROOT/Dist"
 
 [ "$(id -u)" -eq 0 ] || { echo "Bitte als root ausfuehren." >&2; exit 1; }

@@ -1,0 +1,52 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameStateBase.h"
+#include "OWGTypes.h"
+#include "OWGGameState.generated.h"
+
+enum class EOWGSeason : uint8
+{
+	Spring,
+	Summer,
+	Autumn,
+	Winter
+};
+
+/** Was alle Spieler ueber die Welt wissen: Uhrzeit, Jahreszeit, Gruppen und Diplomatie. */
+UCLASS()
+class OPENWORLDGAME_API AOWGGameState : public AGameStateBase
+{
+	GENERATED_BODY()
+
+public:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** Vergangene Sekunden dieser Welt ueber alle Neustarts hinweg */
+	double GetWorldTime() const;
+	/** 0 bis 24 */
+	float GetHour() const;
+	int32 GetDay() const;
+	EOWGSeason GetSeason() const;
+	bool IsNight() const;
+
+	const FOWGGroup* FindGroup(const FGuid& Id) const;
+	const FOWGRelationEntry* FindRelation(const FGuid& First, const FGuid& Second) const;
+	EOWGRelation GetRelation(const FGuid& First, const FGuid& Second) const;
+
+	// --- Setzt nur der Server
+	UPROPERTY(Replicated)
+	double TimeOffset = 0.0;
+
+	UPROPERTY(Replicated)
+	float DaySeconds = 2400.f;
+
+	UPROPERTY(Replicated)
+	int32 DaysPerSeason = 7;
+
+	UPROPERTY(Replicated)
+	TArray<FOWGGroup> Groups;
+
+	UPROPERTY(Replicated)
+	TArray<FOWGRelationEntry> Relations;
+};

@@ -34,6 +34,15 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<UDataTable> ResourceNodes;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> Recipes;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> Buildables;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> Quests;
+
 	/** nullptr, wenn es die ID nicht gibt */
 	template <typename RowType>
 	static const RowType* Find(const UDataTable* Table, FName Id)
