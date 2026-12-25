@@ -100,7 +100,7 @@ cmd_build() {
   [ -x "$build" ] || die "Engine fehlt in $UE_DIR. Zuerst: Scripts/engine.sh fetch"
   for target in ShaderCompileWorker UnrealPak UnrealEditor; do
     echo "=== $target ==="
-    run_ue "$build" "$target" Linux Development -WaitMutex
+    run_ue "$build" "$target" Linux Development -WaitMutex -MaxParallelActions="$OWG_JOBS"
   done
   cmd_verify
 }

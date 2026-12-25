@@ -11,12 +11,13 @@ case "${1:-}" in
   *) echo "Aufruf: $0 server|client" >&2; exit 2 ;;
 esac
 
+echo "Baue mit $OWG_JOBS Aufgaben gleichzeitig ($RAM_GB GB RAM)"
 LOG="$ROOT/Dist/build-$1.log"
 mkdir -p "$ROOT/Dist"
 if ! run_ue "$UE_DIR/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
   -project="$ROOT/OpenWorldGame.uproject" "${ARGS[@]}" \
   -build -cook -stage -pak -archive -archivedirectory="$ROOT/Dist" \
-  -unattended -utf8output 2>&1 | tee "$LOG"; then
+  -ubtargs="-MaxParallelActions=$OWG_JOBS" -unattended -utf8output 2>&1 | tee "$LOG"; then
   echo
   echo "=== Build fehlgeschlagen. Die ersten Fehler (alles in $LOG):"
   grep -nE "error:|error C[0-9]+|Error:|ERROR:" "$LOG" | head -40 || true
