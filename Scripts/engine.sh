@@ -58,6 +58,11 @@ cmd_check() {
     warn "Swap: $swap GB (bei wenig RAM mindestens 16 GB einrichten)"
   fi
 
+  if [ "$RAM_GB" -lt "$MIN_FREE_GB" ]; then bad "Gerade frei: $RAM_GB GB RAM (mindestens $MIN_FREE_GB GB)"
+  else ok "Gerade frei: $RAM_GB GB RAM, der Build nutzt hoechstens $((RAM_GB - RESERVE_GB)) GB und $OWG_JOBS Aufgaben"; fi
+  if ram_limit_works; then ok "RAM-Grenze greift"
+  else bad "RAM-Grenze greift nicht (als normaler Benutzer direkt per SSH angemeldet?)"; fi
+
   for cmd in git curl python3 xz unzip ssh; do
     if command -v "$cmd" >/dev/null; then ok "Programm: $cmd"
     else bad "Programm fehlt: $cmd"; fi

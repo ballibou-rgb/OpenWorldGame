@@ -17,23 +17,36 @@ if [ -z "${OWG_JOBS:-}" ]; then
   if [ "$OWG_JOBS" -lt 1 ]; then OWG_JOBS=1; fi
 fi
 
-# Fuehrt einen Unreal-Befehl mit niedriger Prioritaet aus, damit der Rechner per SSH erreichbar bleibt.
-# Wo systemd es erlaubt, bleiben zusaetzlich 4 GB frei: Wird es eng, bricht nur der Build ab.
+MIN_FREE_GB=12
+RESERVE_GB=4
+RAM_LIMIT=(systemd-run --user --scope --quiet -p "MemoryMax=$((RAM_GB - RESERVE_GB))G" -p MemorySwapMax=0)
+
+# Prueft, ob Linux die RAM-Grenze wirklich durchsetzt, nicht nur, ob der Befehl angenommen wird.
+ram_limit_works() {
+  local max
+  # shellcheck disable=SC2016
+  max="$("${RAM_LIMIT[@]}" sh -c 'cat "/sys/fs/cgroup$(sed -n s/^0:://p /proc/self/cgroup)/memory.max"' 2>/dev/null)" || return 1
+  [[ "$max" =~ ^[0-9]+$ ]]
+}
+
+# Fuehrt einen Unreal-Befehl mit niedriger Prioritaet und fester RAM-Grenze aus. Wird es eng, bricht nur der
+# Build ab, RESERVE_GB bleiben fuer den Rest des Systems. Ohne wirksame Grenze startet nichts.
 # Unreal legt grosse Zwischenspeicher im Home-Ordner an, deshalb bekommt es bei eigenem Speicherort dort ein eigenes Home.
 run_ue() {
-  local home="$HOME" limit=()
+  local home="$HOME" limit=("${RAM_LIMIT[@]}")
   if [ "$OWG_BASE" != "$HOME" ]; then
     home="$OWG_BASE/home"
     mkdir -p "$home"
   fi
-  if [ "$RAM_GB" -lt 12 ]; then
-    echo "Nur $RAM_GB GB RAM frei, noetig sind mindestens 12 GB. Nichts gestartet, um andere Dienste nicht zu gefaehrden." >&2
+  if [ "$RAM_GB" -lt "$MIN_FREE_GB" ]; then
+    echo "[FEHLER] Nur $RAM_GB GB RAM frei, noetig sind $MIN_FREE_GB GB. Nichts gestartet." >&2
     return 1
   fi
-  limit=(systemd-run --user --scope --quiet -p "MemoryMax=$((RAM_GB - 4))G" -p MemorySwapMax=0)
-  if ! "${limit[@]}" true 2>/dev/null; then
-    echo "Hinweis: RAM-Grenze nicht verfuegbar, es gilt nur die Begrenzung auf $OWG_JOBS Aufgaben." >&2
-    limit=()
+  if [ "${OWG_LIMITED_OUTSIDE:-}" = 1 ]; then
+    limit=() # cloud-build.sh begrenzt schon den ganzen Container
+  elif ! ram_limit_works; then
+    echo "[FEHLER] Die RAM-Grenze greift auf diesem System nicht. Nichts gestartet." >&2
+    return 1
   fi
   "${limit[@]}" nice -n 15 env HOME="$home" "$@"
 }

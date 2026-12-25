@@ -25,7 +25,11 @@ mkdir -p "$WORK" "$OUT"
 rm -rf "$WORK"/{Config,Content,Scripts,Source,Dist}
 git -C "$ROOT" archive HEAD | tar -x -C "$WORK"
 chown -R 1000:1000 "$WORK"
-in_container() { docker run --rm -v "$WORK:/project" -w /project "$IMAGE" bash -c "$1"; }
+# Der Container bekommt eine feste RAM-Grenze, 4 GB bleiben fuer den Rest des Systems.
+free_gb="$(awk '/^MemAvailable/{print int($2/1048576)}' /proc/meminfo)"
+[ "$free_gb" -ge 14 ] || { echo "Nur $free_gb GB RAM frei, noetig sind mindestens 14 GB." >&2; exit 1; }
+limit="$((free_gb - 4))g"
+in_container() { docker run --rm --memory "$limit" --memory-swap "$limit" -e OWG_LIMITED_OUTSIDE=1 -v "$WORK:/project" -w /project "$IMAGE" bash -c "$1"; }
 in_container 'UE_DIR=/home/ue4/UnrealEngine Scripts/build.sh server' 2>&1 | tee "$OUT/build.log"
 
 echo "=== 3/3 Probestart (60 Sekunden)"
