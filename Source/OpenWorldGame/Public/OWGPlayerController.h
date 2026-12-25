@@ -121,6 +121,13 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientCloseTrade();
 
+	UFUNCTION(Client, Reliable)
+	void ClientChat(EOWGChatChannel Channel, const FString& Sender, const FString& Text);
+
+	/** Total zaehlt alle Charaktere der Welt, auch wenn die Liste gekuerzt ist. */
+	UFUNCTION(Client, Reliable)
+	void ClientShowPlayers(const TArray<FOWGPlayerListEntry>& Entries, int32 Total);
+
 	// --- Client -> Server
 	UFUNCTION(Server, Reliable)
 	void ServerAuthenticate(const FString& Key);
@@ -203,6 +210,13 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerProposeRelation(FGuid OtherParty, EOWGRelation Relation);
 
+	UFUNCTION(Server, Reliable)
+	void ServerChat(EOWGChatChannel Channel, const FString& Text);
+
+	/** Die Antwort kommt mit ClientShowPlayers. */
+	UFUNCTION(Server, Reliable)
+	void ServerRequestPlayers();
+
 	// --- Events fuer die Oberflaeche, nur auf dem Client
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnShowCharacters, const TArray<FOWGCharacterSummary>&, const TArray<FName>&, const FString&);
 	FOnShowCharacters OnShowCharacters;
@@ -216,6 +230,13 @@ public:
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnShowTrade, const FOWGTradeView&);
 	FOnShowTrade OnShowTrade;
 	FSimpleMulticastDelegate OnCloseTrade;
+
+	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnChat, EOWGChatChannel, const FString&, const FString&);
+	FOnChat OnChat;
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnOpenChat, EOWGChatChannel);
+	FOnOpenChat OnOpenChat;
+	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnShowPlayers, const TArray<FOWGPlayerListEntry>&, int32);
+	FOnShowPlayers OnShowPlayers;
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnNotify, const FString&);
 	FOnNotify OnNotify;
@@ -256,6 +277,8 @@ public:
 	TWeakObjectPtr<AOWGPlayerController> TradeRequest;
 	TWeakObjectPtr<AOWGBuilding> OpenStorage;
 	double NextActionTime = 0.0;
+	double NextChatTime = 0.0;
+	double NextListTime = 0.0;
 
 private:
 	UPROPERTY(Replicated)

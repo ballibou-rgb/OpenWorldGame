@@ -200,6 +200,9 @@ void AOWGCharacter::CreateInput()
 	PetAction = MakeAction(EInputActionValueType::Boolean);
 	MapAction = MakeAction(EInputActionValueType::Boolean);
 	PauseAction = MakeAction(EInputActionValueType::Boolean);
+	WorldChatAction = MakeAction(EInputActionValueType::Boolean);
+	AllyChatAction = MakeAction(EInputActionValueType::Boolean);
+	PlayersAction = MakeAction(EInputActionValueType::Boolean);
 	BuildMenuAction = MakeAction(EInputActionValueType::Boolean);
 	InventoryAction = MakeAction(EInputActionValueType::Boolean);
 	SnapAction = MakeAction(EInputActionValueType::Boolean);
@@ -246,6 +249,9 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(SprintAction, EKeys::LeftShift);
 	InputMapping->MapKey(MapAction, EKeys::M);
 	InputMapping->MapKey(PauseAction, EKeys::Escape);
+	InputMapping->MapKey(WorldChatAction, EKeys::Enter);
+	InputMapping->MapKey(AllyChatAction, EKeys::V);
+	InputMapping->MapKey(PlayersAction, EKeys::P);
 	InputMapping->MapKey(RotateAction, EKeys::R);
 	InputMapping->MapKey(CancelAction, EKeys::RightMouseButton);
 }
@@ -281,6 +287,9 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(MenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMenu);
 	Input->BindAction(MapAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMap);
 	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AOWGCharacter::TogglePause);
+	Input->BindAction(WorldChatAction, ETriggerEvent::Started, this, &AOWGCharacter::OpenWorldChat);
+	Input->BindAction(AllyChatAction, ETriggerEvent::Started, this, &AOWGCharacter::OpenAllyChat);
+	Input->BindAction(PlayersAction, ETriggerEvent::Started, this, &AOWGCharacter::RequestPlayers);
 	Input->BindAction(BuildMenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleBuildMenu);
 	Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleInventory);
 	Input->BindAction(SnapAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleSnapping);
@@ -417,6 +426,30 @@ void AOWGCharacter::TogglePause()
 	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
 	{
 		Player->OnTogglePause.Broadcast();
+	}
+}
+
+void AOWGCharacter::OpenWorldChat()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->OnOpenChat.Broadcast(EOWGChatChannel::World);
+	}
+}
+
+void AOWGCharacter::OpenAllyChat()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->OnOpenChat.Broadcast(EOWGChatChannel::Allies);
+	}
+}
+
+void AOWGCharacter::RequestPlayers()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->ServerRequestPlayers();
 	}
 }
 

@@ -48,6 +48,37 @@ struct OWGCORE_API FOWGCharacterSummary
 	int32 Stage = 1;
 };
 
+UENUM()
+enum class EOWGChatChannel : uint8
+{
+	World,
+	Allies // eigene Gruppe und alle Verbuendeten
+};
+
+/** Eine Zeile der Liste aller Charaktere einer Welt */
+USTRUCT()
+struct OWGCORE_API FOWGPlayerListEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString Name;
+
+	/** ID aus Epochs.json */
+	UPROPERTY()
+	FName Epoch;
+
+	UPROPERTY()
+	int32 Stage = 1;
+
+	/** Leer ohne Gruppe */
+	UPROPERTY()
+	FString Group;
+
+	UPROPERTY()
+	bool bOnline = false;
+};
+
 /** Alle Werte von 0 bis 100 */
 USTRUCT()
 struct OWGCORE_API FOWGVitals

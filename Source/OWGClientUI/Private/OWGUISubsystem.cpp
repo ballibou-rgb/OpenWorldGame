@@ -18,6 +18,7 @@
 #include "OWGVitalsComponent.h"
 #include "SOWGBackdrop.h"
 #include "SOWGBuildMenu.h"
+#include "SOWGChatInput.h"
 #include "SOWGEventMenu.h"
 #include "SOWGGameMenu.h"
 #include "SOWGHud.h"
@@ -25,9 +26,11 @@
 #include "SOWGInventoryMenu.h"
 #include "SOWGMapMenu.h"
 #include "SOWGMenus.h"
+#include "SOWGPlayersMenu.h"
 #include "SOWGSettingsMenu.h"
 #include "SOWGStorageMenu.h"
 #include "SOWGTradeMenu.h"
+#include "Widgets/SOverlay.h"
 
 void UOWGUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -53,6 +56,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player = Cast<AOWGPlayerController>(NewPlayerController);
 	bInWorld = false;
 	ShownServerMessage.Reset();
+	ChatLines.Reset();
 	SetWidget(nullptr, false);
 	if (!Player.IsValid())
 	{
@@ -70,6 +74,9 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnToggleBuildMenu.AddUObject(this, &UOWGUISubsystem::ShowBuildMenu);
 	Player->OnToggleMap.AddUObject(this, &UOWGUISubsystem::ShowMap);
 	Player->OnTogglePause.AddUObject(this, &UOWGUISubsystem::ShowPause);
+	Player->OnChat.AddUObject(this, &UOWGUISubsystem::AddChatLine);
+	Player->OnOpenChat.AddUObject(this, &UOWGUISubsystem::ShowChat);
+	Player->OnShowPlayers.AddUObject(this, &UOWGUISubsystem::ShowPlayers);
 	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
 	ApplyPlayerSettings();
@@ -251,20 +258,91 @@ void UOWGUISubsystem::ShowHud()
 		ShowEvents(Lines);
 		return;
 	}
+	SetWidget(MakeHud(), false);
+}
+
+TSharedRef<SWidget> UOWGUISubsystem::MakeHud()
+{
 	const TWeakObjectPtr<UOWGUISubsystem> Self(this);
 	auto Bind = [Self](FText (UOWGUISubsystem::*Get)() const)
 	{
 		return TFunction<FText()>([Self, Get] { return Self.IsValid() ? (Self.Get()->*Get)() : FText::GetEmpty(); });
 	};
-	SetWidget(
-		SNew(SOWGHud)
+	return SNew(SOWGHud)
 		.Vital(TFunction<float(int32)>([Self](int32 Index) { return Self.IsValid() ? Self->GetVital(Index) : 0.f; }))
 		.World(Bind(&UOWGUISubsystem::GetWorldText))
 		.Body(Bind(&UOWGUISubsystem::GetBodyText))
 		.Hand(Bind(&UOWGUISubsystem::GetInventoryText))
 		.ServerMessage(Bind(&UOWGUISubsystem::GetNewServerMessage))
-		.Notice(Bind(&UOWGUISubsystem::GetNoticeText)),
-		false);
+		.Notice(Bind(&UOWGUISubsystem::GetNoticeText))
+		.Chat(Bind(&UOWGUISubsystem::GetChatText));
+}
+
+void UOWGUISubsystem::ShowChat(EOWGChatChannel Channel)
+{
+	ChatChannel = Channel;
+	const TSharedRef<SOWGChatInput> Input = SNew(SOWGChatInput)
+		.Channel(Channel)
+		.OnEntered(FOWGOnChatEntered::CreateUObject(this, &UOWGUISubsystem::SendChat))
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud));
+	SetWidget(
+		SNew(SOverlay)
+		+ SOverlay::Slot()
+		[
+			MakeHud()
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(20.f, 0.f, 0.f, 200.f))
+		[
+			Input
+		],
+		true, Input->GetFocusWidget());
+	bTyping = true;
+}
+
+void UOWGUISubsystem::SendChat(const FString& Text)
+{
+	if (Player.IsValid())
+	{
+		Player->ServerChat(ChatChannel, Text);
+	}
+}
+
+void UOWGUISubsystem::AddChatLine(EOWGChatChannel Channel, const FString& Sender, const FString& Text)
+{
+	constexpr int32 MaxLines = 50;
+	FChatLine& Line = ChatLines.AddDefaulted_GetRef();
+	Line.Text = FString::Printf(TEXT("[%s] %s: %s"), Channel == EOWGChatChannel::Allies ? TEXT("Verbündete") : TEXT("Welt"), *Sender, *Text);
+	Line.Time = FPlatformTime::Seconds();
+	if (ChatLines.Num() > MaxLines)
+	{
+		ChatLines.RemoveAt(0);
+	}
+}
+
+FText UOWGUISubsystem::GetChatText() const
+{
+	constexpr int32 VisibleLines = 8;
+	constexpr double VisibleSeconds = 15.0;
+	const double Now = FPlatformTime::Seconds();
+	FString Text;
+	for (int32 Index = FMath::Max(0, ChatLines.Num() - VisibleLines); Index < ChatLines.Num(); ++Index)
+	{
+		if (bTyping || Now - ChatLines[Index].Time < VisibleSeconds)
+		{
+			Text += ChatLines[Index].Text + TEXT("\n");
+		}
+	}
+	return FText::FromString(Text.TrimEnd());
+}
+
+void UOWGUISubsystem::ShowPlayers(const TArray<FOWGPlayerListEntry>& Entries, int32 Total)
+{
+	SetWidget(
+		SNew(SOWGPlayersMenu)
+		.Entries(Entries)
+		.Total(Total)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
+		true);
 }
 
 void UOWGUISubsystem::ShowBackdrop(bool bShow)
@@ -295,8 +373,9 @@ void UOWGUISubsystem::ShowEpoch(FName Epoch)
 	}
 }
 
-void UOWGUISubsystem::SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu)
+void UOWGUISubsystem::SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu, const TSharedPtr<SWidget>& Focus)
 {
+	bTyping = false;
 	UGameViewportClient* Viewport = GetLocalPlayer()->ViewportClient;
 	if (Widget && Viewport)
 	{
@@ -314,7 +393,12 @@ void UOWGUISubsystem::SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu
 		Player->SetShowMouseCursor(bMenu);
 		if (bMenu)
 		{
-			Player->SetInputMode(FInputModeUIOnly());
+			FInputModeUIOnly Mode;
+			if (Focus)
+			{
+				Mode.SetWidgetToFocus(Focus);
+			}
+			Player->SetInputMode(Mode);
 		}
 		else
 		{

@@ -154,3 +154,8 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Einstellungen im Hauptmenü und im Pausenmenü (Esc): Grafik, Ton, Steuerung und Sicht (Code da).
 - Vor dem Start erscheint kein Fenster zum Grafiktreiber mehr. Hinweise zum Rechner und Nachrichten des Betreibers stehen im Spiel unter
   "Infos" (Code da). Neue Nachrichten sieht jeder Spieler 20 Sekunden lang oben in der Mitte.
+
+## Chat und Spielerliste (Code da)
+- Zwei Kanäle: Welt (Enter) erreicht alle, die online sind. Verbündete (V) erreicht die eigene Gruppe und alle Verbündeten.
+- Der Server kürzt auf 200 Zeichen und bremst Dauerschreiber. Nachrichten werden nicht gespeichert.
+- Die Spielerliste (P) zeigt alle Charaktere der Welt mit Epoche, Stufe, Gruppe und ob sie online sind. Den Ort verrät sie nicht.

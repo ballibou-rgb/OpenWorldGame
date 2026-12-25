@@ -51,6 +51,8 @@ namespace OWGSlate
 				.Text_Lambda([GetText] { return GetText ? GetText() : FText::GetEmpty(); })
 				.Font(OWGArt::GetFont(Size))
 				.ColorAndOpacity(OWGArt::Cream)
+				.ShadowOffset(FVector2D(1.0, 1.0))
+				.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.9f))
 				.AutoWrapText(true)
 			];
 	}

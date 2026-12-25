@@ -22,6 +22,8 @@ public:
 	bool IsOpen() const;
 
 	bool LoadCharacters(const FString& Account, TArray<FOWGCharacterSummary>& Out);
+	/** Alle Charaktere der Welt, nach Namen sortiert */
+	bool LoadAllCharacters(TArray<FOWGCharacterSummary>& Out);
 	/** Findet nur Charaktere, die zu diesem Account gehoeren. */
 	bool LoadCharacter(const FString& Account, const FGuid& Id, FOWGCharacterRecord& Out);
 	bool IsNameTaken(const FString& Name);
@@ -82,6 +84,8 @@ private:
 	bool UpgradeToVersion6();
 	bool UpgradeToVersion7();
 	bool UpgradeToVersion8();
+	/** Erwartet die Spalten id, name, epoch, female, stage. */
+	bool ReadSummaries(FSQLitePreparedStatement& Statement, TArray<FOWGCharacterSummary>& Out);
 	/** Inventar, gelernte Rezepte und Aufgaben */
 	bool WriteDetails(const FOWGCharacterRecord& Record);
 

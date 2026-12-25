@@ -42,13 +42,20 @@ private:
 	void ShowBuildMenu();
 	void ShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);
 	void Notify(const FString& Message);
+	void AddChatLine(EOWGChatChannel Channel, const FString& Sender, const FString& Text);
+	/** Spielanzeige bleibt zu sehen, dazu kommt die Eingabezeile. */
+	void ShowChat(EOWGChatChannel Channel);
+	void SendChat(const FString& Text);
+	void ShowPlayers(const TArray<FOWGPlayerListEntry>& Entries, int32 Total);
 	void HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type Type, const FString& Error);
 
 	/** Gemalter Hintergrund, solange man noch nicht in der Welt ist */
 	void ShowBackdrop(bool bShow);
 	/** None = alle Epochen im Wechsel */
 	void ShowEpoch(FName Epoch);
-	void SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu);
+	/** Focus = Eingabefeld, das sofort Tasten bekommen soll */
+	void SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu, const TSharedPtr<SWidget>& Focus = nullptr);
+	TSharedRef<SWidget> MakeHud();
 	FText GetInventoryText() const;
 	FText GetWorldText() const;
 	FText GetBodyText() const;
@@ -56,6 +63,8 @@ private:
 	float GetVital(int32 Index) const;
 	const UOWGVitalsComponent* FindVitals() const;
 	FText GetNoticeText() const;
+	/** Die letzten Zeilen, beim Schreiben auch aeltere */
+	FText GetChatText() const;
 	/** Nachricht des Betreibers, leer ohne Server */
 	FText GetServerMessage() const;
 	/** Dieselbe Nachricht, aber nur kurz nach dem Betreten der Welt oder einer Aenderung */
@@ -71,6 +80,15 @@ private:
 	bool bInWorld = false;
 	FString Notice;
 	double NoticeTime = 0.0;
+
+	struct FChatLine
+	{
+		FString Text;
+		double Time = 0.0;
+	};
+	TArray<FChatLine> ChatLines;
+	EOWGChatChannel ChatChannel = EOWGChatChannel::World;
+	bool bTyping = false;
 	/** Merken sich beim Zeichnen, seit wann die Nachricht zu sehen ist. */
 	mutable FString ShownServerMessage;
 	mutable double ServerMessageTime = 0.0;

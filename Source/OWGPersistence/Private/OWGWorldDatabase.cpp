@@ -304,6 +304,17 @@ bool FOWGWorldDatabase::LoadCharacters(const FString& Account, TArray<FOWGCharac
 {
 	FSQLitePreparedStatement Statement = Prepare(
 		TEXT("SELECT id, name, epoch, female, stage FROM character WHERE account = ?1 ORDER BY name"), Account);
+	return ReadSummaries(Statement, Out);
+}
+
+bool FOWGWorldDatabase::LoadAllCharacters(TArray<FOWGCharacterSummary>& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, name, epoch, female, stage FROM character ORDER BY name COLLATE NOCASE"));
+	return ReadSummaries(Statement, Out);
+}
+
+bool FOWGWorldDatabase::ReadSummaries(FSQLitePreparedStatement& Statement, TArray<FOWGCharacterSummary>& Out)
+{
 	return ReadRows(Statement, [&]
 	{
 		FOWGCharacterSummary& Summary = Out.AddDefaulted_GetRef();

@@ -233,6 +233,26 @@ void AOWGPlayerController::ServerProposeRelation_Implementation(FGuid OtherParty
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->ProposeRelation(this, OtherParty, Relation);
 }
 
+void AOWGPlayerController::ServerChat_Implementation(EOWGChatChannel Channel, const FString& Text)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->SendChat(this, Channel, Text);
+}
+
+void AOWGPlayerController::ServerRequestPlayers_Implementation()
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->SendPlayerList(this);
+}
+
+void AOWGPlayerController::ClientChat_Implementation(EOWGChatChannel Channel, const FString& Sender, const FString& Text)
+{
+	OnChat.Broadcast(Channel, Sender, Text);
+}
+
+void AOWGPlayerController::ClientShowPlayers_Implementation(const TArray<FOWGPlayerListEntry>& Entries, int32 Total)
+{
+	OnShowPlayers.Broadcast(Entries, Total);
+}
+
 void AOWGPlayerController::AcknowledgePossession(APawn* P)
 {
 	Super::AcknowledgePossession(P);

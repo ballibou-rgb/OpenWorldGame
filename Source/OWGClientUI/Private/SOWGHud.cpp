@@ -94,6 +94,11 @@ void SOWGHud::Construct(const FArguments& InArgs)
 		[
 			MakeLiveText(InArgs._Notice, 20)
 		]
+		// Ueber den Leisten, darunter bleibt Platz fuer die Eingabezeile
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(26.f, 0.f, 0.f, 250.f))
+		[
+			MakeWrappedText(InArgs._Chat, 15, 560.f)
+		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(26.f)
 		[
 			MakeLiveText(InArgs._Hand, 14)

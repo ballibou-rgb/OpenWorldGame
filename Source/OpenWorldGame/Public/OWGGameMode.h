@@ -81,6 +81,8 @@ public:
 	void AcceptInvite(AOWGPlayerController* Player);
 	void LeaveGroup(AOWGPlayerController* Player);
 	void ProposeRelation(AOWGPlayerController* Player, const FGuid& OtherParty, EOWGRelation Relation);
+	void SendChat(AOWGPlayerController* Player, EOWGChatChannel Channel, const FString& Text);
+	void SendPlayerList(AOWGPlayerController* Player);
 
 	void Attack(AOWGCharacter* Character, bool bHeavy);
 	void Shoot(AOWGCharacter* Character, const FVector& Direction);

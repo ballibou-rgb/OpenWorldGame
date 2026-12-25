@@ -96,6 +96,9 @@ private:
 	void ToggleMenu();
 	void ToggleMap();
 	void TogglePause();
+	void OpenWorldChat();
+	void OpenAllyChat();
+	void RequestPlayers();
 	void ToggleBuildMenu();
 	void ToggleInventory();
 	void ToggleSnapping();
@@ -216,6 +219,15 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> PauseAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> WorldChatAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> AllyChatAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> PlayersAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> BuildMenuAction;
