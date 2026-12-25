@@ -47,6 +47,48 @@ void AOWGBuilding::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AOWGBuilding, bRipe);
 	DOREPLIFETIME(AOWGBuilding, bOpen);
 	DOREPLIFETIME(AOWGBuilding, bArmed);
+	DOREPLIFETIME(AOWGBuilding, Support);
+}
+
+bool AOWGBuilding::IsConstruction(const FOWGBuildableRow& Row)
+{
+	return Row.Function == EOWGBuildFunction::Structure || Row.Function == EOWGBuildFunction::Door
+		|| (Row.Function == EOWGBuildFunction::Trap && Row.bReusable);
+}
+
+bool AOWGBuilding::NeedsSupport(const FOWGBuildableRow& Row)
+{
+	// Beute und Graeber sind die einzigen Teile, die niemand bauen kann und die nichts kosten.
+	const bool bLoot = Row.Function == EOWGBuildFunction::Storage && Row.Cost.IsEmpty();
+	return !bLoot && Row.Function != EOWGBuildFunction::Boat;
+}
+
+OWGStability::FPart AOWGBuilding::MakePart(const FOWGBuildableRow& Row, const FVector& Location, float Yaw, bool bOnGround)
+{
+	OWGStability::FPart Part;
+	Part.Box.Location = Location;
+	Part.Box.Yaw = Yaw;
+	Part.Box.Half = FVector(Row.SizeX, Row.SizeY, Row.SizeZ) * 50.0;
+	Part.bGrounded = bOnGround;
+	Part.bCarries = IsConstruction(Row);
+	Part.LossUp = Row.SupportLossUp;
+	Part.LossSide = Row.SupportLossSide;
+	return Part;
+}
+
+OWGStability::FPart AOWGBuilding::GetPart() const
+{
+	// Aus der Lage des Actors, nicht aus dem Modell: Eine offene Tuer traegt genauso wie eine geschlossene.
+	return MakePart(*GetRow(), GetActorLocation(), float(GetActorRotation().Yaw), bGrounded);
+}
+
+void AOWGBuilding::SetSupport(float NewSupport)
+{
+	if (NewSupport != Support)
+	{
+		Support = NewSupport;
+		FlushNetDormancy();
+	}
 }
 
 bool AOWGBuilding::IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const

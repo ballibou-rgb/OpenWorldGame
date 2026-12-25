@@ -20,7 +20,7 @@ Der Client ist noch nicht gebaut, seine Module kompilieren und linken aber in de
 ### Phase 6
 - **Welt:** beim ersten Start aus einem Weltcode erzeugt, 18 Biome auf 2,4 x 2,4 km, 10 Baumarten, Tag/Nacht, Jahreszeiten, Start je Epoche in einem anderen Biom
 - **Überleben:** Leben, Hunger, Durst, Ausdauer, Temperatur mit Kleidung und Feuer, Rauch unter Dächern ohne Kamin
-- **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Einrasten an Nachbarteilen, freies Drehen, Vorschau, Abreißen,
+- **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Einrasten an Nachbarteilen, Statik mit Einsturz, freies Drehen, Vorschau, Abreißen,
   Baumenü mit Kategorien, Inventar mit Feldern, sichtbar ist nur, was man schon kann
 - **Ackerbau:** Acker anlegen, düngen, säen (nur im passenden Biom), bewässern, ernten
 - **Tiere:** 40 Arten und 4 Bosse, Flucht, Jagd, Zähmen, regelmäßige Erträge, Heranwachsen mit eigener Beute für Jungtiere

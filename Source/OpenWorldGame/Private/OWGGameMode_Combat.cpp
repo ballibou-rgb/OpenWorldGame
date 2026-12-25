@@ -78,6 +78,7 @@ void AOWGGameMode::HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Bu
 	Attacker->ClientNotify(FString::Printf(TEXT("%s zerstört."), *Row->DisplayName));
 	NotifyParty(Defender, FString::Printf(TEXT("%s hat zerstört: %s%s"), *AttackerName, *Row->DisplayName,
 		Record.Contents.IsEmpty() ? TEXT("") : TEXT(" (Inhalt geplündert)")), /*bRemember*/ true);
+	const TArray<AOWGBuilding*> Neighbors = GetTouching(Building);
 	RemoveBuilding(Building); // zuerst, damit die Beute auf den Boden faellt und nicht auf die Truhe
 	// Beute und Abriss gemeinsam speichern, sonst koennte ein Absturz den Inhalt verdoppeln.
 	Database.Transaction([&]
@@ -85,6 +86,139 @@ void AOWGGameMode::HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Bu
 		SpawnLoot(Record.Location + FVector(0.0, 0.0, 50.0), Record.Contents, TEXT("LootSack"), OWGSettings::Get(TEXT("LootLifetimeMinutes")));
 		return Database.DeleteBuilding(Record.Id);
 	});
+	SettleAfterRemoval(Neighbors);
+}
+
+// ---------------------------------------------------------------- Statik
+
+TArray<AOWGBuilding*> AOWGGameMode::GetTouching(const AOWGBuilding* Building) const
+{
+	TArray<AOWGBuilding*> Touching;
+	const OWGStability::FPart Part = Building->GetPart();
+	for (AOWGBuilding* Other : Buildings)
+	{
+		if (Other != Building && AOWGBuilding::NeedsSupport(*Other->GetRow())
+			&& FVector::Dist(Other->GetActorLocation(), Building->GetActorLocation()) < 3000.0
+			&& OWGStability::Touches(Part.Box, Other->GetPart().Box))
+		{
+			Touching.Add(Other);
+		}
+	}
+	return Touching;
+}
+
+TArray<AOWGBuilding*> AOWGGameMode::UpdateSupport(const TArray<AOWGBuilding*>& Start)
+{
+	// Lage aller Teile einmal holen, danach nur noch rechnen. Bei grossen Burgen macht das den Unterschied.
+	TArray<AOWGBuilding*> Open;
+	TArray<OWGStability::FPart> OpenParts;
+	TArray<AOWGBuilding*> Group;
+	TArray<OWGStability::FPart> Parts;
+	for (AOWGBuilding* Building : Buildings)
+	{
+		if (AOWGBuilding::NeedsSupport(*Building->GetRow()))
+		{
+			const bool bStart = Start.Contains(Building);
+			(bStart ? Group : Open).Add(Building);
+			(bStart ? Parts : OpenParts).Add(Building->GetPart());
+		}
+	}
+	// Alles einsammeln, was zusammenhaengt. Fremde Gebaeude weiter weg bleiben unberuehrt.
+	for (int32 Index = 0; Index < Group.Num(); ++Index)
+	{
+		for (int32 Other = Open.Num() - 1; Other >= 0; --Other)
+		{
+			if (OWGStability::Touches(Parts[Index].Box, OpenParts[Other].Box))
+			{
+				Group.Add(Open[Other]);
+				Parts.Add(OWGStability::FPart(OpenParts[Other]));
+				Open.RemoveAtSwap(Other);
+				OpenParts.RemoveAtSwap(Other);
+			}
+		}
+	}
+
+	const TArray<double> Support = OWGStability::Solve(Parts);
+	TArray<AOWGBuilding*> Falling;
+	for (int32 Index = 0; Index < Group.Num(); ++Index)
+	{
+		Group[Index]->SetSupport(float(Support[Index]));
+		if (Support[Index] <= 0.0)
+		{
+			Falling.Add(Group[Index]);
+		}
+	}
+	return Falling;
+}
+
+void AOWGGameMode::SettleAfterRemoval(const TArray<AOWGBuilding*>& Neighbors)
+{
+	constexpr double HitRadius = 250.0;
+
+	const TArray<AOWGBuilding*> Falling = UpdateSupport(Neighbors);
+	if (Falling.IsEmpty())
+	{
+		return;
+	}
+
+	// Erst alles einsammeln, dann entfernen: Truemmer, Inhalt von Truhen und wer darunter steht.
+	const FVector Center = Falling[0]->GetActorLocation();
+	const FGuid Defender = GetPartyOf(Falling[0]->GetRecord().Owner);
+	const float Refund = OWGSettings::Get(TEXT("CollapseRefund")) / 100.f;
+	TMap<FName, float> Rubble;
+	TArray<FOWGItemStack> Loot;
+	TSet<AOWGCharacter*> Victims;
+	TArray<FGuid> Ids;
+	for (AOWGBuilding* Building : Falling)
+	{
+		Ids.Add(Building->GetRecord().Id);
+		Loot.Append(Building->GetRecord().Contents);
+		for (const TPair<FName, int32>& Cost : Building->GetRow()->Cost)
+		{
+			Rubble.FindOrAdd(Cost.Key) += Cost.Value * Refund;
+		}
+		for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
+		{
+			AOWGCharacter* Character = It->GetPawn<AOWGCharacter>();
+			if (Character && FVector::Dist(Character->GetActorLocation(), Building->GetActorLocation()) < HitRadius)
+			{
+				Victims.Add(Character);
+			}
+		}
+	}
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	for (const TPair<FName, float>& Pair : Rubble)
+	{
+		const int32 MaxStack = Data.Find<FOWGItemRow>(Data.Items, Pair.Key)->MaxStack;
+		for (int32 Count = int32(Pair.Value); Count > 0; Count -= MaxStack)
+		{
+			FOWGItemStack& Stack = Loot.AddDefaulted_GetRef();
+			Stack.Item = Pair.Key;
+			Stack.Count = FMath::Min(Count, MaxStack);
+		}
+	}
+
+	for (AOWGBuilding* Building : Falling)
+	{
+		RemoveBuilding(Building);
+	}
+	Database.Transaction([&]
+	{
+		SpawnLoot(Center + FVector(0.0, 0.0, 50.0), Loot, TEXT("LootSack"), OWGSettings::Get(TEXT("LootLifetimeMinutes")));
+		for (const FGuid& Id : Ids)
+		{
+			if (!Database.DeleteBuilding(Id))
+			{
+				return false;
+			}
+		}
+		return true;
+	});
+	NotifyParty(Defender, FString::Printf(TEXT("Eingestürzt: %d Bauteile."), Ids.Num()), /*bRemember*/ true);
+	for (AOWGCharacter* Victim : Victims)
+	{
+		DamagePlayer(Victim, OWGSettings::Get(TEXT("CollapseDamage")));
+	}
 }
 
 // ---------------------------------------------------------------- Beute

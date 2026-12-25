@@ -28,6 +28,6 @@ struct OPENWORLDGAME_API FOWGPlacement
 
 	/** Einrastpunkte eines Teils im eigenen Koordinatensystem: Ecken unten und oben, bei duennen Teilen deren Mittellinie */
 	static TArray<FVector> GetSnapPoints(const FOWGBuildableRow& Row);
-	/** Ob diese Art Bauteil einrastet und andere an sich einrasten laesst */
-	static bool CanSnap(const FOWGBuildableRow& Row);
+	/** Beruehrt ein Teil an diesem Platz den Boden? */
+	static bool IsOnTerrain(const UWorld* World, const FOWGBuildableRow& Row, const FVector& Location, float Yaw);
 };

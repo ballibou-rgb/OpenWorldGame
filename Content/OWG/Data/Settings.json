@@ -61,5 +61,7 @@
 	{"Name": "MapRevealMeters", "Value": 120.0, "Info": "Karte: So weit um sich herum deckt man auf"},
 	{"Name": "ExchangePerRecipe", "Value": 5.0, "Info": "Aufstieg: So viel zählt ein gelerntes Rezept einer anderen Epoche. Jede verbaute oder verarbeitete fremde Ware zählt 1."},
 	{"Name": "BuildReachMeters", "Value": 8.0, "Info": "Bauen: So weit weg darf ein Bauteil stehen"},
-	{"Name": "SnapMeters", "Value": 1.0, "Info": "Bauen: Aus dieser Entfernung rasten Teile aneinander ein"}
+	{"Name": "SnapMeters", "Value": 1.0, "Info": "Bauen: Aus dieser Entfernung rasten Teile aneinander ein"},
+	{"Name": "CollapseRefund", "Value": 30.0, "Info": "Statik: So viel Prozent Material bleibt von eingestürzten Teilen liegen"},
+	{"Name": "CollapseDamage", "Value": 25.0, "Info": "Statik: Schaden, wenn ein Teil auf eine Figur stürzt"}
 ]

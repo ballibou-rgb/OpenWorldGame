@@ -144,6 +144,12 @@ private:
 	AOWGAnimal* SpawnTamedAnimal(const FOWGTamedAnimalRecord& Record);
 	void ShowStorage(AOWGPlayerController* Player, const AOWGCharacter* Character, const AOWGBuilding* Storage) const;
 	void RemoveBuilding(AOWGBuilding* Building);
+	/** Teile, die Halt an diesem finden oder ihm geben */
+	TArray<AOWGBuilding*> GetTouching(const AOWGBuilding* Building) const;
+	/** Rechnet den Halt aller Teile neu, die mit Start zusammenhaengen, und liefert, was nicht mehr haelt. */
+	TArray<AOWGBuilding*> UpdateSupport(const TArray<AOWGBuilding*>& Start);
+	/** Nach dem Entfernen eines Teils: Was keinen Halt mehr hat, stuerzt ein. */
+	void SettleAfterRemoval(const TArray<AOWGBuilding*>& Neighbors);
 	/** Ertrag nach dem Ressourcen-Multiplikator des Servers */
 	int32 ScaleYield(float Count) const;
 

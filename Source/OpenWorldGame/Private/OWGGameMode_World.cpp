@@ -153,6 +153,7 @@ AOWGBuilding* AOWGGameMode::SpawnBuilding(const FOWGBuildingRecord& Record)
 		AOWGBuilding::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	Building->InitBuilding(Record);
 	Building->FinishSpawning(Transform);
+	Building->bGrounded = FOWGPlacement::IsOnTerrain(GetWorld(), *Building->GetRow(), Record.Location, Record.Yaw);
 	Buildings.Add(Building);
 	return Building;
 }
@@ -170,6 +171,14 @@ void AOWGGameMode::SpawnBuildings()
 			SpawnBuilding(Record);
 		}
 	}
+
+	// Beim Laden nur ausrechnen, nichts einstuerzen lassen: Ein Update der Werte soll niemandem das Haus nehmen.
+	TArray<AOWGBuilding*> All;
+	for (AOWGBuilding* Building : Buildings)
+	{
+		All.Add(Building);
+	}
+	UpdateSupport(All);
 }
 
 AOWGAnimal* AOWGGameMode::SpawnAnimal(FName Type, const FVector& Home, int64 BornAt)
@@ -1208,7 +1217,7 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const 
 	Record.Yaw = Yaw;
 	Record.Health = Row->Health;
 	Record.FuelUntil = bBurns ? UnixNow() + InitialBurnTime : 0;
-	SpawnBuilding(Record);
+	UpdateSupport({ SpawnBuilding(Record) });
 	Player->ClientNotify(FString::Printf(TEXT("Gebaut: %s"), *Row->DisplayName));
 	AddProgress(Player, EOWGQuestType::Build, BuildableId, 1);
 	CountForeignGoods(Player, Row->Cost);
@@ -1264,6 +1273,8 @@ void AOWGGameMode::Demolish(AOWGPlayerController* Player)
 	}
 	const FGuid Id = Nearest->GetRecord().Id;
 	Player->ClientNotify(FString::Printf(TEXT("%s abgerissen, ein Teil des Materials ist zurück."), *Nearest->GetRow()->DisplayName));
+	const TArray<AOWGBuilding*> Neighbors = GetTouching(Nearest);
 	RemoveBuilding(Nearest);
 	SaveWith(Player, [&] { return Database.DeleteBuilding(Id); });
+	SettleAfterRemoval(Neighbors);
 }

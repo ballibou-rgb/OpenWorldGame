@@ -3,12 +3,14 @@
 #include "Engine/HitResult.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "OWGBiomeMap.h"
 #include "OWGBuilding.h"
 #include "OWGCharacter.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGStability.h"
 #include "OWGTestArena.h"
 
 namespace
@@ -43,10 +45,13 @@ namespace
 	}
 }
 
-bool FOWGPlacement::CanSnap(const FOWGBuildableRow& Row)
+bool FOWGPlacement::IsOnTerrain(const UWorld* World, const FOWGBuildableRow& Row, const FVector& Location, float Yaw)
 {
-	return Row.Function == EOWGBuildFunction::Structure || Row.Function == EOWGBuildFunction::Door
-		|| (Row.Function == EOWGBuildFunction::Trap && Row.bReusable);
+	const FVector HalfSize = GetHalfSize(Row);
+	TArray<FOverlapResult> Overlaps;
+	World->OverlapMultiByObjectType(Overlaps, Location + FVector(0.0, 0.0, HalfSize.Z), FRotator(0.0, Yaw, 0.0).Quaternion(),
+		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeBox(HalfSize + FVector(8.0, 8.0, 8.0)), FCollisionQueryParams());
+	return Overlaps.ContainsByPredicate([](const FOverlapResult& Overlap) { return Cast<AOWGTestArena>(Overlap.GetActor()) != nullptr; });
 }
 
 TArray<FVector> FOWGPlacement::GetSnapPoints(const FOWGBuildableRow& Row)
@@ -112,7 +117,7 @@ FOWGPlacement FOWGPlacement::Aim(const AOWGCharacter& Character, const FOWGBuild
 	}
 
 	// 2. Einrasten: das Punktepaar mit dem kleinsten Abstand gewinnt.
-	if (bSnap && CanSnap(Row))
+	if (bSnap && AOWGBuilding::IsConstruction(Row))
 	{
 		const FRotator Turn(0.0, Result.Yaw, 0.0);
 		const TArray<FVector> OwnPoints = GetSnapPoints(Row);
@@ -122,7 +127,7 @@ FOWGPlacement FOWGPlacement::Aim(const AOWGCharacter& Character, const FOWGBuild
 		for (const AOWGBuilding* Building : FindBuildings(World, Aimed, float(GetHalfSize(Row).Size() * 2.0 + BestDistance)))
 		{
 			const FOWGBuildableRow* OtherRow = Building->GetRow();
-			if (!OtherRow || !CanSnap(*OtherRow))
+			if (!OtherRow || !AOWGBuilding::IsConstruction(*OtherRow))
 			{
 				continue;
 			}
@@ -159,24 +164,38 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 		return TEXT("Das ist zu weit weg.");
 	}
 
-	// Worauf steht es? Beruehren genuegt, damit auch Daecher auf Waenden und Boeden an Boeden halten.
 	const UWorld* World = Character.GetWorld();
 	const FQuat Turn = FRotator(0.0, Yaw, 0.0).Quaternion();
 	const FVector Center = Location + FVector(0.0, 0.0, HalfSize.Z);
-	TArray<FOverlapResult> Touching;
-	World->OverlapMultiByObjectType(Touching, Center, Turn, FCollisionObjectQueryParams(ECC_WorldStatic),
-		FCollisionShape::MakeBox(HalfSize + FVector(8.0, 8.0, 8.0)), FCollisionQueryParams());
-	bool bOnTerrain = false;
-	bool bOnBuilding = false;
-	for (const FOverlapResult& Overlap : Touching)
+
+	// Worauf steht es, und reicht der Halt der Nachbarn noch?
+	const bool bOnTerrain = IsOnTerrain(World, Row, Location, Yaw);
+	if (!bOnTerrain && AOWGBuilding::NeedsSupport(Row))
 	{
-		bOnTerrain |= Cast<AOWGTestArena>(Overlap.GetActor()) != nullptr;
-		const AOWGBuilding* Building = Cast<AOWGBuilding>(Overlap.GetActor());
-		bOnBuilding |= Building && CanSnap(*Building->GetRow());
-	}
-	if (!bOnTerrain && !bOnBuilding)
-	{
-		return TEXT("Das hängt in der Luft.");
+		const OWGStability::FPart Part = AOWGBuilding::MakePart(Row, Location, Yaw, false);
+		bool bTouches = false;
+		double Support = 0.0;
+		for (TActorIterator<AOWGBuilding> It(World); It; ++It)
+		{
+			if (!It->GetRow() || FVector::Dist(It->GetActorLocation(), Location) > 3000.0)
+			{
+				continue;
+			}
+			const OWGStability::FPart Neighbor = It->GetPart();
+			if (Neighbor.bCarries && OWGStability::Touches(Neighbor.Box, Part.Box))
+			{
+				bTouches = true;
+				Support = FMath::Max(Support, OWGStability::GetSupportFrom(Neighbor, It->GetSupport(), Part));
+			}
+		}
+		if (!bTouches)
+		{
+			return TEXT("Das hängt in der Luft.");
+		}
+		if (Support <= 0.0)
+		{
+			return TEXT("Das würde einstürzen. Stütze es ab, zum Beispiel mit Pfosten.");
+		}
 	}
 
 	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location));
@@ -188,7 +207,7 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 	{
 		return TEXT("Hier lässt sich kein Acker anlegen.");
 	}
-	if (Biome->bOpenWater && Row.Function != EOWGBuildFunction::Boat && !CanSnap(Row))
+	if (Biome->bOpenWater && Row.Function != EOWGBuildFunction::Boat && !AOWGBuilding::IsConstruction(Row))
 	{
 		return TEXT("Das geht nicht im offenen Wasser.");
 	}

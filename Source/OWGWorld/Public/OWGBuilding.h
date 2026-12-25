@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "OWGStability.h"
 #include "OWGTypes.h"
 #include "Templates/Function.h"
 #include "OWGBuilding.generated.h"
@@ -28,6 +29,20 @@ public:
 	virtual bool IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget, const FVector& SrcLocation) const override;
 	/** Nur Server, setzt der GameMode: Darf dieser Zuschauer diese Falle sehen? */
 	static TFunction<bool(const AOWGBuilding& Trap, const AActor* Viewer)> CanSeeTrap;
+
+	/** Ob diese Art Bauteil einrastet, traegt und andere an sich einrasten laesst */
+	static bool IsConstruction(const FOWGBuildableRow& Row);
+	/** Beute, Graeber und Boote stehen fuer sich und koennen nicht einstuerzen. */
+	static bool NeedsSupport(const FOWGBuildableRow& Row);
+	static OWGStability::FPart MakePart(const FOWGBuildableRow& Row, const FVector& Location, float Yaw, bool bOnGround);
+	OWGStability::FPart GetPart() const;
+
+	/** 0 bis 100. Der Client braucht den Wert fuer die Bauvorschau. */
+	float GetSupport() const { return Support; }
+	/** Nur Server */
+	void SetSupport(float NewSupport);
+	/** Nur Server: steht direkt auf dem Boden */
+	bool bGrounded = false;
 
 	/** Steht ein Punkt auf der Grundflaeche, vergroessert um Margin? */
 	bool IsInFootprint(const FVector& Point, double Margin) const;
@@ -61,6 +76,9 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_State)
 	bool bRipe = false;
+
+	UPROPERTY(Replicated)
+	float Support = 100.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_State)
 	bool bOpen = false;

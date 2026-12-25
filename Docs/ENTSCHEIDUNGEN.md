@@ -45,9 +45,11 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   Vorschau: blau eingerastet, grün frei, rot nicht erlaubt. Der Server prüft Platz, Abstand, Halt und Hindernisse selbst.
 - **Sichtbar ist nur, was man kann:** Epoche und Stufe passen, und alle Materialien hatte man schon einmal in der Hand.
   Neu Freigeschaltetes wird gemeldet. Das Wissen bleibt nach dem Tod.
+- **Statik (vom Nutzer gewünscht):** Der Boden gibt 100 Halt. Nach oben geht je Teil wenig verloren, zur Seite viel, bei 0 stürzt es ein.
+  Holz schafft etwa 4 Stockwerke und 3 Böden freien Überhang, Pfosten und Stein deutlich mehr. Einstürze verletzen und lassen 30 % Material
+  liegen. Beim Laden eines Spielstands stürzt nie etwas ein. Werte: `SupportLossUp`, `SupportLossSide` in `Buildables.json`.
 - Tab Inventar, Ausrüstung und Handwerk. B Baumenü mit Kategorien. J Aufgaben, Gruppe, Diplomatie. M Karte.
-- Offen: Bilder für Gegenstände und Bauteile (bis dahin Farben), Ziehen mit der Maus statt zwei Klicks, Statik wie in Valheim
-  (Teile brauchen Halt und stürzen sonst ein), Hammer als Bauwerkzeug.
+- Offen: Bilder für Gegenstände und Bauteile (bis dahin Farben), Ziehen mit der Maus statt zwei Klicks, Hammer als Bauwerkzeug.
 
 ## Fortschritt
 - Weiter kommt man, wenn bestimmte Dinge erfüllt sind, nicht nach Zeit. Eine Stufe darf Tage oder Wochen dauern.

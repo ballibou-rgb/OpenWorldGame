@@ -16,19 +16,18 @@
 
 ## Muss besprochen werden
 **Zuerst, weil vieles davon abhängt**
-1. Statik: Sollen Gebäude wie in Valheim einstürzen, wenn tragende Teile fehlen? Wichtig für Belagerungen.
-2. Fertigkeiten: Wird man wie in Valheim durch Benutzen besser, etwa bei Schwert, Bogen, Holzfällen? Verliert man beim Tod etwas davon?
+1. Fertigkeiten: Wird man wie in Valheim durch Benutzen besser, etwa bei Schwert, Bogen, Holzfällen? Verliert man beim Tod etwas davon?
 
 **Danach**
-3. Tiere: Zucht mit Nachwuchs, Futter im Stall, Altern und Sterben? Mammut zähmbar?
-4. Pflanzen: Liste durchgehen, Saatgut getrennt von der Frucht, Schädlinge, Wetterschäden?
-5. Verderb: Wert je Gegenstand durchgehen
-6. Handel: nur Tausch oder auch Geld, Marktstände, Läden?
-7. Wissen: Wie lernt man Rezepte fremder Epochen? Bisher lehrt ein Spieler sie sofort und kostenlos.
-8. Gruppen: Größe, Ränge, wer darf Krieg erklären?
-9. Fallen und Belagerung: Werte und Kosten je Stück
-10. Quests und Geschichte: Inhalt je Epoche
+2. Tiere: Zucht mit Nachwuchs, Futter im Stall, Altern und Sterben? Mammut zähmbar?
+3. Pflanzen: Liste durchgehen, Saatgut getrennt von der Frucht, Schädlinge, Wetterschäden?
+4. Verderb: Wert je Gegenstand durchgehen
+5. Handel: nur Tausch oder auch Geld, Marktstände, Läden?
+6. Wissen: Wie lernt man Rezepte fremder Epochen? Bisher lehrt ein Spieler sie sofort und kostenlos.
+7. Gruppen: Größe, Ränge, wer darf Krieg erklären?
+8. Fallen und Belagerung: Werte und Kosten je Stück
+9. Quests und Geschichte: Inhalt je Epoche
 
 **Vor der Veröffentlichung**
-11. Name des Spiels, Preis, Verkauf der Keys, Impressum und Datenschutz
-12. Weltgröße und Spielerzahl je Server endgültig festlegen, danach die Weltcodes einfrieren
+10. Name des Spiels, Preis, Verkauf der Keys, Impressum und Datenschutz
+11. Weltgröße und Spielerzahl je Server endgültig festlegen, danach die Weltcodes einfrieren

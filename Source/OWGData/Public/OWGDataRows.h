@@ -422,6 +422,14 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 	UPROPERTY()
 	int32 Health = 100;
 
+	/** Statik: Verlust an Halt, wenn das Teil auf einem anderen steht. Boden gibt 100. */
+	UPROPERTY()
+	float SupportLossUp = 14.f;
+
+	/** Statik: Verlust an Halt, wenn es seitlich an einem anderen haengt */
+	UPROPERTY()
+	float SupportLossSide = 26.f;
+
 	/** Nur Boote: Tempo auf dem Wasser */
 	UPROPERTY()
 	float Speed = 0.f;
