@@ -51,11 +51,11 @@ sha256sum ~/ComfyUI/models/checkpoints/sd_xl_base_1.0.safetensors
 Erfolg: Die Prüfsumme lautet `31e35c80fc4829d14f90153f4c74cd59c90b779f6afe05a74cd6120b893f7e5b`.
 
 ## 4. Prompts und Zusatzmodul holen
-Das Zusatzmodul macht Texturen nahtlos und berechnet die Normal-Map. Der Rechner braucht Zugang zu diesem Repo.
+Das Zusatzmodul macht Texturen nahtlos und berechnet die Normal-Map. Das Repo ist öffentlich, ein GitHub-Schlüssel ist nicht nötig.
 
 ```bash
 cd ~
-git clone git@github.com:ballibou-rgb/openworldgame.git OpenWorldGame
+git clone https://github.com/ballibou-rgb/OpenWorldGame.git OpenWorldGame
 ln -s ~/OpenWorldGame/Tools/comfyui/owg_nodes ~/ComfyUI/custom_nodes/owg_nodes
 ```
 
