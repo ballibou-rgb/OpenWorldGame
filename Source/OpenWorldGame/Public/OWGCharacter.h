@@ -69,6 +69,10 @@ private:
 	void UpdatePreview();
 	void ToggleMenu();
 	void ToggleMap();
+	void ToggleBuildMenu();
+	void ToggleInventory();
+	void ToggleSnapping();
+	void TurnPreview(int32 Steps);
 	FName GetSelectedItem() const;
 	void ChangeSelection(int32 Step);
 
@@ -148,6 +152,15 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> MapAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> BuildMenuAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> InventoryAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> SnapAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> RotateAction;

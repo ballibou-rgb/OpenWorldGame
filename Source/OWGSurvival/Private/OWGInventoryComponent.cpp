@@ -142,6 +142,39 @@ bool UOWGInventoryComponent::Spoil(TArray<FOWGItemStack>& Target, int32 Seconds)
 	return bSpoiled;
 }
 
+void UOWGInventoryComponent::MoveSlot(int32 From, int32 To)
+{
+	if (!Stacks.IsValidIndex(From) || From == To || To < 0 || To >= MaxSlots)
+	{
+		return;
+	}
+	const FOWGItemStack Moved = Stacks[From];
+	if (!Stacks.IsValidIndex(To))
+	{
+		Stacks.RemoveAt(From);
+		Stacks.Add(Moved);
+		return;
+	}
+
+	FOWGItemStack& Target = Stacks[To];
+	const FOWGItemRow* Row = FindItemRow(Moved.Item);
+	const int32 Free = Row && Target.Item == Moved.Item ? Row->MaxStack - Target.Count : 0;
+	if (Free > 0)
+	{
+		const int32 Added = FMath::Min(Free, Moved.Count);
+		Target.SpoilIn = int32((int64(Target.SpoilIn) * Target.Count + int64(Moved.SpoilIn) * Added) / (Target.Count + Added));
+		Target.Count += Added;
+		Stacks[From].Count -= Added;
+		if (Stacks[From].Count == 0)
+		{
+			Stacks.RemoveAt(From);
+		}
+		return;
+	}
+	Stacks[From] = Target;
+	Stacks[To] = Moved;
+}
+
 int32 UOWGInventoryComponent::CountItem(FName Item) const
 {
 	int32 Total = 0;

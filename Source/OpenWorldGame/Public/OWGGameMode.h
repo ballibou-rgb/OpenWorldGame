@@ -44,9 +44,11 @@ public:
 	void SelectCharacter(AOWGPlayerController* Player, const FGuid& CharacterId);
 	void Interact(AOWGCharacter* Character, FName SelectedItem);
 	void UseItem(AOWGPlayerController* Player, FName Item);
+	void MoveSlot(AOWGPlayerController* Player, int32 From, int32 To);
+	void DropItem(AOWGPlayerController* Player, FName Item);
 	void Unequip(AOWGPlayerController* Player, EOWGEquipSlot Slot);
 	void Craft(AOWGPlayerController* Player, FName RecipeId);
-	void Build(AOWGPlayerController* Player, FName BuildableId, uint8 Rotation);
+	void Build(AOWGPlayerController* Player, FName BuildableId, const FVector& Location, uint8 Rotation);
 	void Dismount(AOWGPlayerController* Player);
 	void MoveStorage(AOWGPlayerController* Player, FName Item, bool bStore);
 	void Demolish(AOWGPlayerController* Player);
@@ -157,6 +159,8 @@ private:
 	bool IsForeignGoods(FName Item, FName Epoch) const;
 	/** Zaehlt verbrauchte fremde Waren fuer den Aufstieg. */
 	void CountForeignGoods(AOWGPlayerController* Player, const TMap<FName, int32>& Used);
+	/** Merkt sich neue Gegenstaende im Inventar und meldet, was man dadurch herstellen oder bauen kann. */
+	void DiscoverItems(AOWGPlayerController* Player, const AOWGCharacter* Character);
 	void AddProgress(AOWGPlayerController* Player, EOWGQuestType Type, FName Target, int32 Count);
 	void SetGroup(AOWGPlayerController* Player, const FGuid& Group);
 	/** bRemember: Wer offline ist, liest es beim naechsten Einloggen. */

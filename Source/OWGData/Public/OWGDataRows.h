@@ -386,6 +386,10 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 	UPROPERTY()
 	FString DisplayName;
 
+	/** Reiter im Baumenue */
+	UPROPERTY()
+	FString Category;
+
 	UPROPERTY()
 	TMap<FName, int32> Cost;
 

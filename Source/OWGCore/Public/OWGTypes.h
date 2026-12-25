@@ -230,6 +230,8 @@ struct FOWGCharacterRecord
 	FVector GraveLocation = FVector::ZeroVector;
 	/** Ein Bit je Kartenfeld, siehe OWGBiomeMap::GetMapCell */
 	TArray<uint8> Explored;
+	/** Alles, was der Charakter schon einmal in der Hand hatte, samt Gattungen. Bestimmt, was Handwerk und Baumenue zeigen. */
+	TArray<FName> KnownItems;
 	/** Rezepte fremder Epochen, die der Charakter gelernt hat */
 	TArray<FName> LearnedRecipes;
 	TArray<FOWGQuestProgress> Quests;

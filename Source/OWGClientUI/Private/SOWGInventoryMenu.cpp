@@ -1,0 +1,318 @@
+#include "SOWGInventoryMenu.h"
+
+#include "GameFramework/Pawn.h"
+#include "OWGDataRows.h"
+#include "OWGDataSubsystem.h"
+#include "OWGInventoryComponent.h"
+#include "OWGPlayerController.h"
+#include "OWGSlateHelpers.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SWrapBox.h"
+
+using namespace OWGSlate;
+
+namespace
+{
+	constexpr int32 SlotsPerRow = 8;
+	constexpr float SlotSize = 84.f;
+}
+
+void SOWGInventoryMenu::Construct(const FArguments& InArgs)
+{
+	Player = InArgs._Player;
+	OnClose = InArgs._OnClose;
+
+	const TSharedRef<SVerticalBox> Left = SNew(SVerticalBox);
+	AddRow(Left, MakeText(TEXT("Inventar"), 20));
+	AddRow(Left, MakeSlots());
+	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSummaryText).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)));
+	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSelectedText).Font(FCoreStyle::GetDefaultFontStyle("Regular", 13)));
+	AddRow(Left, SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+		[
+			SNew(SButton).OnClicked(this, &SOWGInventoryMenu::UseSelected)[MakeText(TEXT("Benutzen oder anlegen"), 13)]
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+		[
+			SNew(SButton).OnClicked(this, &SOWGInventoryMenu::DropSelected)[MakeText(TEXT("Fallen lassen"), 13)]
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
+		[
+			SNew(SButton).OnClicked(this, &SOWGInventoryMenu::Close)[MakeText(TEXT("Schließen"), 13)]
+		]);
+	AddRow(Left, SNew(STextBlock).Text(InArgs._Notice).Font(FCoreStyle::GetDefaultFontStyle("Regular", 14)));
+
+	const TSharedRef<SVerticalBox> Middle = SNew(SVerticalBox);
+	AddRow(Middle, MakeText(TEXT("Ausrüstung"), 20));
+	AddRow(Middle, MakeEquipment());
+
+	const TSharedRef<SVerticalBox> Right = SNew(SVerticalBox);
+	AddRow(Right, MakeText(TEXT("Handwerk"), 20));
+	AddRow(Right, SNew(SBox).WidthOverride(420.f).HeightOverride(620.f)[MakeRecipes()]);
+
+	ChildSlot
+	[
+		SNew(SBorder)
+		.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+		.BorderBackgroundColor(FLinearColor(0.02f, 0.02f, 0.03f, 0.88f))
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(20.f)
+			[
+				Left
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(20.f)
+			[
+				Middle
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(20.f)
+			[
+				Right
+			]
+		]
+	];
+}
+
+TSharedRef<SWidget> SOWGInventoryMenu::MakeSlots()
+{
+	const TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
+	for (int32 Row = 0; Row * SlotsPerRow < UOWGInventoryComponent::MaxSlots; ++Row)
+	{
+		const TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox);
+		for (int32 Slot = Row * SlotsPerRow; Slot < FMath::Min((Row + 1) * SlotsPerRow, UOWGInventoryComponent::MaxSlots); ++Slot)
+		{
+			Line->AddSlot()
+				.AutoWidth()
+				.Padding(2.f)
+				[
+					SNew(SBox)
+					.WidthOverride(SlotSize)
+					.HeightOverride(SlotSize)
+					[
+						SNew(SButton)
+						.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetSlotColor, Slot)
+						.OnClicked(this, &SOWGInventoryMenu::ClickSlot, Slot)
+						[
+							SNew(STextBlock)
+							.Text(this, &SOWGInventoryMenu::GetSlotText, Slot)
+							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 9))
+							.AutoWrapText(true)
+						]
+					]
+				];
+		}
+		AddRow(Rows, Line, 0.f);
+	}
+	return Rows;
+}
+
+TSharedRef<SWidget> SOWGInventoryMenu::MakeEquipment()
+{
+	const TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
+	for (int32 Index = 1; Index < int32(EOWGEquipSlot::Count); ++Index)
+	{
+		const EOWGEquipSlot Slot = EOWGEquipSlot(Index);
+		AddRow(List,
+			SNew(SBox).WidthOverride(260.f)
+			[
+				SNew(SButton)
+				.OnClicked(this, &SOWGInventoryMenu::Unequip, Slot)
+				[
+					SNew(STextBlock)
+					.Text(this, &SOWGInventoryMenu::GetEquipmentText, Slot)
+					.Font(FCoreStyle::GetDefaultFontStyle("Regular", 12))
+				]
+			], 3.f);
+	}
+	AddRow(List, MakeText(TEXT("Klick legt ein Teil ab"), 10));
+	return List;
+}
+
+TSharedRef<SWidget> SOWGInventoryMenu::MakeRecipes()
+{
+	const TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	for (const FName Id : Data.Recipes->GetRowNames())
+	{
+		const FOWGRecipeRow* Row = Data.Find<FOWGRecipeRow>(Data.Recipes, Id);
+		if (!Player.IsValid() || !Player->KnowsRecipe(Id, *Row) || !Player->HasSeenAll(Row->Ingredients))
+		{
+			continue;
+		}
+		const FOWGBuildableRow* Station = Data.Find<FOWGBuildableRow>(Data.Buildables, Row->Station);
+		const FString Label = FString::Printf(TEXT("%d x %s%s%s\n%s"), Row->Count, *GetItemName(Row->Output),
+			Station ? TEXT("   an: ") : TEXT(""), Station ? *Station->DisplayName : TEXT(""), *DescribeCost(Row->Ingredients));
+		AddRow(List,
+			SNew(SButton)
+			.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetRecipeColor, Id)
+			.OnClicked(this, &SOWGInventoryMenu::Craft, Id)
+			[
+				MakeText(Label, 11)
+			], 2.f);
+	}
+	if (List->GetChildren()->Num() == 0)
+	{
+		AddRow(List, MakeText(TEXT("Sammle Material, dann erscheinen hier Rezepte."), 12));
+	}
+	return SNew(SScrollBox) + SScrollBox::Slot()[List];
+}
+
+// ---------------------------------------------------------------- Anzeige
+
+const UOWGInventoryComponent* SOWGInventoryMenu::GetInventory() const
+{
+	const APawn* Pawn = Player.IsValid() ? Player->GetPawn() : nullptr;
+	return Pawn ? Pawn->FindComponentByClass<UOWGInventoryComponent>() : nullptr;
+}
+
+const FOWGItemStack* SOWGInventoryMenu::GetStack(int32 Slot) const
+{
+	const UOWGInventoryComponent* Inventory = GetInventory();
+	return Inventory && Inventory->GetStacks().IsValidIndex(Slot) ? &Inventory->GetStacks()[Slot] : nullptr;
+}
+
+const FOWGItemStack* SOWGInventoryMenu::GetSelected() const
+{
+	return GetStack(Selected);
+}
+
+FText SOWGInventoryMenu::GetSlotText(int32 Slot) const
+{
+	const FOWGItemStack* Stack = GetStack(Slot);
+	return Stack ? FText::FromString(FString::Printf(TEXT("%s\n%d"), *GetItemName(Stack->Item), Stack->Count)) : FText::GetEmpty();
+}
+
+FSlateColor SOWGInventoryMenu::GetSlotColor(int32 Slot) const
+{
+	if (Slot == Selected && GetStack(Slot))
+	{
+		return FLinearColor(1.f, 0.8f, 0.2f);
+	}
+	const FOWGItemStack* Stack = GetStack(Slot);
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGItemRow* Row = Stack ? Data.Find<FOWGItemRow>(Data.Items, Stack->Item) : nullptr;
+	return Row ? GetCategoryColor(Row->Category) : FLinearColor(0.12f, 0.12f, 0.14f);
+}
+
+FText SOWGInventoryMenu::GetEquipmentText(EOWGEquipSlot Slot) const
+{
+	const UOWGInventoryComponent* Inventory = GetInventory();
+	const int32 Index = int32(Slot);
+	const bool bWorn = Inventory && Inventory->GetEquipment().IsValidIndex(Index) && Inventory->GetEquipment()[Index].Count > 0;
+	return FText::FromString(FString::Printf(TEXT("%s: %s"), GetSlotName(Slot),
+		bWorn ? *GetItemName(Inventory->GetEquipment()[Index].Item) : TEXT("leer")));
+}
+
+FText SOWGInventoryMenu::GetSummaryText() const
+{
+	const UOWGInventoryComponent* Inventory = GetInventory();
+	if (!Inventory)
+	{
+		return FText::GetEmpty();
+	}
+	const int32 Armor = Inventory->SumEquipped([](const FOWGItemRow& Row) { return Row.Armor; });
+	const int32 Warmth = Inventory->SumEquipped([](const FOWGItemRow& Row) { return Row.Warmth; });
+	return FText::FromString(FString::Printf(TEXT("Gewicht %.0f / %.0f kg%s     Rüstung %d %%     Wärme %d Grad     Schaden %d"),
+		Inventory->GetWeight(), Inventory->GetCarryLimit(), Inventory->GetWeight() > Inventory->GetCarryLimit() ? TEXT(" ÜBERLADEN") : TEXT(""),
+		Armor, Warmth, Inventory->GetAttackDamage()));
+}
+
+FText SOWGInventoryMenu::GetSelectedText() const
+{
+	const FOWGItemStack* Stack = GetSelected();
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGItemRow* Row = Stack ? Data.Find<FOWGItemRow>(Data.Items, Stack->Item) : nullptr;
+	if (!Row)
+	{
+		return FText::FromString(TEXT("Klick wählt aus, zweiter Klick auf ein anderes Feld verschiebt dorthin."));
+	}
+	FString Text = FString::Printf(TEXT("%s: %.1f kg"), *Row->DisplayName, Row->Weight * Stack->Count);
+	auto Add = [&](int32 Value, const TCHAR* Format)
+	{
+		if (Value != 0)
+		{
+			Text += FString::Printf(TEXT(",  %s %d"), Format, Value);
+		}
+	};
+	Add(Row->Food, TEXT("Essen"));
+	Add(Row->Water, TEXT("Wasser"));
+	Add(Row->Damage, TEXT("Schaden"));
+	Add(Row->Armor, TEXT("Rüstung"));
+	Add(Row->Warmth, TEXT("Wärme"));
+	Add(Stack->SpoilIn / 60, TEXT("haltbar in Minuten:"));
+	return FText::FromString(Text);
+}
+
+FSlateColor SOWGInventoryMenu::GetRecipeColor(FName Recipe) const
+{
+	const UOWGInventoryComponent* Inventory = GetInventory();
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGRecipeRow* Row = Data.Find<FOWGRecipeRow>(Data.Recipes, Recipe);
+	return Inventory && Inventory->HasItems(Row->Ingredients) ? AvailableColor : MissingColor;
+}
+
+// ---------------------------------------------------------------- Aktionen
+
+FReply SOWGInventoryMenu::ClickSlot(int32 Slot)
+{
+	if (GetSelected() && Slot != Selected && Player.IsValid())
+	{
+		Player->ServerMoveSlot(Selected, Slot);
+		Selected = INDEX_NONE;
+	}
+	else
+	{
+		Selected = Slot == Selected ? INDEX_NONE : Slot;
+	}
+	return FReply::Handled();
+}
+
+FReply SOWGInventoryMenu::UseSelected()
+{
+	const FOWGItemStack* Stack = GetSelected();
+	if (Stack && Player.IsValid())
+	{
+		Player->ServerUseItem(Stack->Item);
+	}
+	return FReply::Handled();
+}
+
+FReply SOWGInventoryMenu::DropSelected()
+{
+	const FOWGItemStack* Stack = GetSelected();
+	if (Stack && Player.IsValid())
+	{
+		Player->ServerDropItem(Stack->Item);
+		Selected = INDEX_NONE;
+	}
+	return FReply::Handled();
+}
+
+FReply SOWGInventoryMenu::Unequip(EOWGEquipSlot Slot)
+{
+	if (Player.IsValid())
+	{
+		Player->ServerUnequip(Slot);
+	}
+	return FReply::Handled();
+}
+
+FReply SOWGInventoryMenu::Craft(FName Recipe)
+{
+	if (Player.IsValid())
+	{
+		Player->ServerCraft(Recipe);
+	}
+	return FReply::Handled();
+}
+
+FReply SOWGInventoryMenu::Close()
+{
+	OnClose.ExecuteIfBound();
+	return FReply::Handled();
+}

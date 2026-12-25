@@ -40,6 +40,15 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Der Server prüft Reichweite, Zeitpunkt und Ausdauer. Fertigkeiten, die durch Benutzen steigen, sind noch zu besprechen.
 - Reihenfolge: erst wenn der aktuelle Stand mit der echten Engine baut und ein Client verbunden war.
 
+## Bauen, Inventar, Menüs (Code da)
+- **Wie in Valheim.** Bauteile rasten an Ecken und Kanten benachbarter Teile ein, Alt schaltet das um. Drehung in 22,5-Grad-Schritten.
+  Vorschau: blau eingerastet, grün frei, rot nicht erlaubt. Der Server prüft Platz, Abstand, Halt und Hindernisse selbst.
+- **Sichtbar ist nur, was man kann:** Epoche und Stufe passen, und alle Materialien hatte man schon einmal in der Hand.
+  Neu Freigeschaltetes wird gemeldet. Das Wissen bleibt nach dem Tod.
+- Tab Inventar, Ausrüstung und Handwerk. B Baumenü mit Kategorien. J Aufgaben, Gruppe, Diplomatie. M Karte.
+- Offen: Bilder für Gegenstände und Bauteile (bis dahin Farben), Ziehen mit der Maus statt zwei Klicks, Statik wie in Valheim
+  (Teile brauchen Halt und stürzen sonst ein), Hammer als Bauwerkzeug.
+
 ## Fortschritt
 - Weiter kommt man, wenn bestimmte Dinge erfüllt sind, nicht nach Zeit. Eine Stufe darf Tage oder Wochen dauern.
   Die Bedingungen stehen in `Quests.json` (Mengen sind ein erster Entwurf, beim Testen anpassen):

@@ -27,6 +27,8 @@ private:
 	void ShowEvents(const TArray<FString>& Lines);
 	void ShowGameMenu();
 	void ShowMap();
+	void ShowInventory();
+	void ShowBuildMenu();
 	void ShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);
 	void Notify(const FString& Message);
 	void HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type Type, const FString& Error);

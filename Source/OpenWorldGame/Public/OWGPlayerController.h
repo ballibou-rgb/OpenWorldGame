@@ -39,6 +39,10 @@ struct FOWGProgress
 
 	UPROPERTY()
 	TArray<uint8> Explored;
+
+	/** Gegenstaende und Gattungen, die der Charakter schon einmal hatte */
+	UPROPERTY()
+	TArray<FName> KnownItems;
 };
 
 /**
@@ -57,6 +61,8 @@ public:
 	/** Eigene Epoche und Stufe oder gelernt. Gilt auf Server und Client gleich. */
 	bool KnowsRecipe(FName Id, const FOWGRecipeRow& Row) const;
 	bool CanUse(FName Epoch, int32 Stage) const;
+	/** Alle Materialien schon einmal gehabt. Vorher bleibt ein Rezept oder Bauteil im Menue unsichtbar. */
+	bool HasSeenAll(const TMap<FName, int32>& Materials) const;
 
 	// --- Server -> Client
 	UFUNCTION(Client, Reliable)
@@ -89,6 +95,14 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerUseItem(FName Item);
 
+	/** Tauscht zwei Plaetze im Inventar oder legt gleiche Ware zusammen. */
+	UFUNCTION(Server, Reliable)
+	void ServerMoveSlot(int32 From, int32 To);
+
+	/** Legt einen Stapel als Beute auf den Boden. */
+	UFUNCTION(Server, Reliable)
+	void ServerDropItem(FName Item);
+
 	/** Legt ein Teil ab. Angelegt wird mit ServerUseItem. */
 	UFUNCTION(Server, Reliable)
 	void ServerUnequip(EOWGEquipSlot Slot);
@@ -97,7 +111,7 @@ public:
 	void ServerCraft(FName Recipe);
 
 	UFUNCTION(Server, Reliable)
-	void ServerBuild(FName Buildable, uint8 Rotation);
+	void ServerBuild(FName Buildable, FVector Location, uint8 Rotation);
 
 	/** Absteigen oder vom Boot gehen */
 	UFUNCTION(Server, Reliable)
@@ -149,12 +163,16 @@ public:
 	FSimpleMulticastDelegate OnEnterWorld;
 	FSimpleMulticastDelegate OnToggleMenu;
 	FSimpleMulticastDelegate OnToggleMap;
+	FSimpleMulticastDelegate OnToggleBuildMenu;
+	FSimpleMulticastDelegate OnToggleInventory;
 
 	/** Nur Client: gewaehlter Platz im Inventar */
 	int32 SelectedSlot = 0;
 	/** Nur Client: Bauteil, das gerade platziert wird, sonst None */
 	FName PendingBuildable;
 	uint8 PendingRotation = 0;
+	/** Umschalten mit Alt */
+	bool bSnapping = true;
 
 	virtual void AcknowledgePossession(APawn* P) override;
 	virtual void PawnLeavingGame() override;

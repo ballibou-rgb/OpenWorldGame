@@ -198,6 +198,9 @@ void AOWGCharacter::CreateInput()
 	DismountAction = MakeAction(EInputActionValueType::Boolean);
 	SneakAction = MakeAction(EInputActionValueType::Boolean);
 	MapAction = MakeAction(EInputActionValueType::Boolean);
+	BuildMenuAction = MakeAction(EInputActionValueType::Boolean);
+	InventoryAction = MakeAction(EInputActionValueType::Boolean);
+	SnapAction = MakeAction(EInputActionValueType::Boolean);
 	RotateAction = MakeAction(EInputActionValueType::Boolean);
 	CancelAction = MakeAction(EInputActionValueType::Boolean);
 
@@ -229,7 +232,11 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(PreviousItemAction, EKeys::MouseScrollUp);
 	InputMapping->MapKey(UseAction, EKeys::F);
 	InputMapping->MapKey(DemolishAction, EKeys::X);
-	InputMapping->MapKey(MenuAction, EKeys::Tab);
+	InputMapping->MapKey(MenuAction, EKeys::J);
+	InputMapping->MapKey(InventoryAction, EKeys::Tab);
+	InputMapping->MapKey(InventoryAction, EKeys::I);
+	InputMapping->MapKey(BuildMenuAction, EKeys::B);
+	InputMapping->MapKey(SnapAction, EKeys::LeftAlt);
 	InputMapping->MapKey(DismountAction, EKeys::C);
 	InputMapping->MapKey(SneakAction, EKeys::LeftControl);
 	InputMapping->MapKey(MapAction, EKeys::M);
@@ -267,6 +274,9 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(DemolishAction, ETriggerEvent::Started, this, &AOWGCharacter::Demolish);
 	Input->BindAction(MenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMenu);
 	Input->BindAction(MapAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMap);
+	Input->BindAction(BuildMenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleBuildMenu);
+	Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleInventory);
+	Input->BindAction(SnapAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleSnapping);
 	Input->BindAction(DismountAction, ETriggerEvent::Started, this, &AOWGCharacter::Dismount);
 	Input->BindAction(SneakAction, ETriggerEvent::Started, this, &AOWGCharacter::StartSneaking);
 	Input->BindAction(SneakAction, ETriggerEvent::Completed, this, &AOWGCharacter::StopSneaking);
@@ -309,11 +319,25 @@ void AOWGCharacter::ChangeSelection(int32 Step)
 
 void AOWGCharacter::SelectNextItem()
 {
+	// Im Baumodus dreht das Mausrad das Teil.
+	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	if (Player && !Player->PendingBuildable.IsNone())
+	{
+		TurnPreview(1);
+		return;
+	}
 	ChangeSelection(1);
 }
 
 void AOWGCharacter::SelectPreviousItem()
 {
+	// Im Baumodus dreht das Mausrad das Teil.
+	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	if (Player && !Player->PendingBuildable.IsNone())
+	{
+		TurnPreview(-1);
+		return;
+	}
 	ChangeSelection(-1);
 }
 
@@ -341,6 +365,30 @@ void AOWGCharacter::ToggleMenu()
 	}
 }
 
+void AOWGCharacter::ToggleBuildMenu()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->OnToggleBuildMenu.Broadcast();
+	}
+}
+
+void AOWGCharacter::ToggleInventory()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->OnToggleInventory.Broadcast();
+	}
+}
+
+void AOWGCharacter::ToggleSnapping()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->bSnapping = !Player->bSnapping;
+	}
+}
+
 void AOWGCharacter::ToggleMap()
 {
 	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
@@ -355,7 +403,13 @@ void AOWGCharacter::RequestInteract()
 	AOWGPlayerController* Player = GetController<AOWGPlayerController>();
 	if (Player && !Player->PendingBuildable.IsNone())
 	{
-		Player->ServerBuild(Player->PendingBuildable, Player->PendingRotation);
+		// Genau das setzen, was die Vorschau zeigt. Der Server prueft den Platz noch einmal.
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		if (const FOWGBuildableRow* Row = Data.Find<FOWGBuildableRow>(Data.Buildables, Player->PendingBuildable))
+		{
+			const FOWGPlacement Placement = FOWGPlacement::Aim(*this, *Row, Player->PendingRotation, Player->bSnapping);
+			Player->ServerBuild(Player->PendingBuildable, Placement.Location, Player->PendingRotation);
+		}
 		return;
 	}
 	ServerInteract(GetSelectedItem());
@@ -379,12 +433,18 @@ void AOWGCharacter::StopSneaking()
 	UnCrouch();
 }
 
-void AOWGCharacter::RotatePreview()
+void AOWGCharacter::TurnPreview(int32 Steps)
 {
 	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
 	{
-		Player->PendingRotation = uint8((Player->PendingRotation + 1) % 4);
+		constexpr int32 Full = FOWGPlacement::RotationSteps;
+		Player->PendingRotation = uint8((Player->PendingRotation + Steps + Full) % Full);
 	}
+}
+
+void AOWGCharacter::RotatePreview()
+{
+	TurnPreview(FOWGPlacement::RotationSteps / 4); // 90 Grad
 }
 
 void AOWGCharacter::CancelPreview()
@@ -406,7 +466,7 @@ void AOWGCharacter::UpdatePreview()
 		return;
 	}
 
-	const FOWGPlacement Placement = FOWGPlacement::Compute(*this, *Row, Player->PendingRotation);
+	const FOWGPlacement Placement = FOWGPlacement::Aim(*this, *Row, Player->PendingRotation, Player->bSnapping);
 	PreviewMesh->SetWorldLocationAndRotation(
 		Placement.Location + FVector(0.0, 0.0, Row->SizeZ * 50.0 + 1.0), FRotator(0.0, Placement.Yaw, 0.0));
 	PreviewMesh->SetWorldScale3D(FVector(Row->SizeX, Row->SizeY, Row->SizeZ));
@@ -414,7 +474,8 @@ void AOWGCharacter::UpdatePreview()
 	if (UMaterialInstanceDynamic* Material = PreviewMesh->CreateDynamicMaterialInstance(0))
 	{
 		Material->SetVectorParameterValue(TEXT("Color"),
-			Placement.Problem.IsEmpty() ? FLinearColor(0.1f, 0.8f, 0.2f) : FLinearColor(0.9f, 0.1f, 0.1f));
+			!Placement.Problem.IsEmpty() ? FLinearColor(0.9f, 0.1f, 0.1f)
+			: Placement.bSnapped ? FLinearColor(0.1f, 0.5f, 0.9f) : FLinearColor(0.1f, 0.8f, 0.2f));
 	}
 }
 

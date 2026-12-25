@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 5;
+	constexpr int32 SchemaVersion = 6;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
 	constexpr int32 EquipmentOffset = 1000;
 
@@ -174,6 +174,20 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 5 && !UpgradeToVersion5())
+		{
+			return false;
+		}
+		// Version 6: Was ein Charakter schon kennt
+		return Run(TEXT("CREATE TABLE known_item (character_id TEXT NOT NULL REFERENCES character (id), item TEXT NOT NULL, PRIMARY KEY (character_id, item))"))
+			&& Run(TEXT("PRAGMA user_version = 6"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion5()
+{
+	return Transaction([this]
+	{
 		// Version 5: Startplatz, Bett, Grab und Karte
 		return Run(TEXT("ALTER TABLE character ADD COLUMN has_start INTEGER NOT NULL DEFAULT 0"))
 			&& Run(TEXT("ALTER TABLE character ADD COLUMN start_x REAL NOT NULL DEFAULT 0"))
@@ -184,8 +198,7 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 			&& Run(TEXT("ALTER TABLE character ADD COLUMN grave_x REAL NOT NULL DEFAULT 0"))
 			&& Run(TEXT("ALTER TABLE character ADD COLUMN grave_y REAL NOT NULL DEFAULT 0"))
 			&& Run(TEXT("ALTER TABLE character ADD COLUMN grave_z REAL NOT NULL DEFAULT 0"))
-			&& Run(TEXT("ALTER TABLE character ADD COLUMN explored TEXT NOT NULL DEFAULT ''"))
-			&& Run(TEXT("PRAGMA user_version = 5"));
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN explored TEXT NOT NULL DEFAULT ''"));
 	});
 }
 
@@ -303,6 +316,8 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 		TEXT("SELECT item, count, spoil_in, slot FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
 	FSQLitePreparedStatement Recipes = Prepare(
 		TEXT("SELECT recipe FROM learned_recipe WHERE character_id = ?1"), IdText);
+	FSQLitePreparedStatement Known = Prepare(
+		TEXT("SELECT item FROM known_item WHERE character_id = ?1"), IdText);
 	FSQLitePreparedStatement Quests = Prepare(
 		TEXT("SELECT quest, count FROM quest_progress WHERE character_id = ?1"), IdText);
 	return ReadRows(Items, [&]
@@ -317,6 +332,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 			Stack.Count = ReadInt(Items, 1);
 			Stack.SpoilIn = ReadInt(Items, 2);
 		})
+		&& ReadRows(Known, [&] { Out.KnownItems.Add(ReadName(Known, 0)); })
 		&& ReadRows(Recipes, [&] { Out.LearnedRecipes.Add(ReadName(Recipes, 0)); })
 		&& ReadRows(Quests, [&]
 		{
@@ -387,6 +403,13 @@ bool FOWGWorldDatabase::WriteDetails(const FOWGCharacterRecord& Record)
 		}
 	}
 	// Rezepte und Aufgaben werden nie weniger, Einfuegen oder Ersetzen genuegt.
+	for (const FName Item : Record.KnownItems)
+	{
+		if (!Run(TEXT("INSERT OR IGNORE INTO known_item (character_id, item) VALUES (?1, ?2)"), Id, Item.ToString()))
+		{
+			return false;
+		}
+	}
 	for (const FName Recipe : Record.LearnedRecipes)
 	{
 		if (!Run(TEXT("INSERT OR IGNORE INTO learned_recipe (character_id, recipe) VALUES (?1, ?2)"), Id, Recipe.ToString()))

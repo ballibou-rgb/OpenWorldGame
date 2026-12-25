@@ -29,6 +29,79 @@ namespace
 
 // ---------------------------------------------------------------- Aufgaben
 
+void AOWGGameMode::DiscoverItems(AOWGPlayerController* Player, const AOWGCharacter* Character)
+{
+	constexpr int32 MaxNamed = 4;
+
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	TArray<FName>& Known = Player->ActiveCharacter->KnownItems;
+	TArray<FName> New;
+	auto Discover = [&](FName Item)
+	{
+		if (!Item.IsNone() && !Known.Contains(Item))
+		{
+			Known.Add(Item);
+			New.Add(Item);
+		}
+	};
+	for (const FOWGItemStack& Stack : Character->GetInventory()->GetStacks())
+	{
+		if (const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stack.Item))
+		{
+			Discover(Stack.Item);
+			Discover(Row->Group);
+		}
+	}
+	if (New.IsEmpty())
+	{
+		return;
+	}
+	SyncPlayer(Player);
+
+	// Neu ist, was jetzt vollstaendig bekannt ist und mindestens eins der neuen Materialien braucht.
+	TArray<FString> Unlocked;
+	auto Consider = [&](const FString& Name, const TMap<FName, int32>& Materials)
+	{
+		bool bUsesNew = false;
+		for (const TPair<FName, int32>& Material : Materials)
+		{
+			bUsesNew |= New.Contains(Material.Key);
+		}
+		if (bUsesNew && Player->HasSeenAll(Materials) && !Unlocked.Contains(Name))
+		{
+			Unlocked.Add(Name);
+		}
+	};
+	Data.Recipes->ForeachRow<FOWGRecipeRow>(TEXT("DiscoverItems"), [&](const FName& Id, const FOWGRecipeRow& Row)
+	{
+		if (Player->KnowsRecipe(Id, Row))
+		{
+			Consider(Data.Find<FOWGItemRow>(Data.Items, Row.Output)->DisplayName, Row.Ingredients);
+		}
+	});
+	Data.Buildables->ForeachRow<FOWGBuildableRow>(TEXT("DiscoverItems"), [&](const FName&, const FOWGBuildableRow& Row)
+	{
+		if (Player->CanUse(Row.Epoch, Row.Stage))
+		{
+			Consider(Row.DisplayName, Row.Cost);
+		}
+	});
+	if (Unlocked.IsEmpty())
+	{
+		return;
+	}
+	FString Text = TEXT("Neu: ");
+	for (int32 Index = 0; Index < FMath::Min(Unlocked.Num(), MaxNamed); ++Index)
+	{
+		Text += (Index > 0 ? TEXT(", ") : TEXT("")) + Unlocked[Index];
+	}
+	if (Unlocked.Num() > MaxNamed)
+	{
+		Text += FString::Printf(TEXT(" und %d weitere"), Unlocked.Num() - MaxNamed);
+	}
+	Player->ClientNotify(Text);
+}
+
 bool AOWGGameMode::IsForeignGoods(FName Item, FName Epoch) const
 {
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();

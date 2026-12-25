@@ -5,14 +5,29 @@
 class AOWGCharacter;
 struct FOWGBuildableRow;
 
-/** Wohin ein Bauteil kaeme und was dagegen spricht. Client (Vorschau) und Server (Entscheidung) rechnen gleich. */
+/**
+ * Platzieren von Bauteilen. Der Client zielt und rastet ein (Aim) und schickt nur das Ergebnis.
+ * Der Server vertraut dem nicht, sondern prueft mit denselben Regeln noch einmal (Check).
+ */
 struct OPENWORLDGAME_API FOWGPlacement
 {
+	/** Drehschritte einer vollen Umdrehung, also 22,5 Grad je Schritt */
+	static constexpr int32 RotationSteps = 16;
+
 	FVector Location = FVector::ZeroVector;
 	float Yaw = 0.f;
+	bool bSnapped = false;
 	/** Leer = hier darf gebaut werden */
 	FString Problem;
 
-	/** Rotation zaehlt Vierteldrehungen. */
-	static FOWGPlacement Compute(const AOWGCharacter& Character, const FOWGBuildableRow& Row, uint8 Rotation);
+	/** Nur Client: Platz in Blickrichtung. Mit bSnap rastet das Teil an Kanten und Ecken benachbarter Teile ein. */
+	static FOWGPlacement Aim(const AOWGCharacter& Character, const FOWGBuildableRow& Row, uint8 Rotation, bool bSnap);
+
+	/** Was gegen diesen Platz spricht, leer = nichts */
+	static FString Check(const AOWGCharacter& Character, const FOWGBuildableRow& Row, const FVector& Location, float Yaw);
+
+	/** Einrastpunkte eines Teils im eigenen Koordinatensystem: Ecken unten und oben, bei duennen Teilen deren Mittellinie */
+	static TArray<FVector> GetSnapPoints(const FOWGBuildableRow& Row);
+	/** Ob diese Art Bauteil einrastet und andere an sich einrasten laesst */
+	static bool CanSnap(const FOWGBuildableRow& Row);
 };

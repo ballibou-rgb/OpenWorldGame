@@ -13,8 +13,10 @@
 #include "OWGInventoryComponent.h"
 #include "OWGPlayerController.h"
 #include "OWGVitalsComponent.h"
+#include "SOWGBuildMenu.h"
 #include "SOWGEventMenu.h"
 #include "SOWGGameMenu.h"
+#include "SOWGInventoryMenu.h"
 #include "SOWGMapMenu.h"
 #include "SOWGMenus.h"
 #include "SOWGStorageMenu.h"
@@ -55,6 +57,8 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnNotify.AddUObject(this, &UOWGUISubsystem::Notify);
 	Player->OnShowStorage.AddUObject(this, &UOWGUISubsystem::ShowStorage);
 	Player->OnShowEvents.AddUObject(this, &UOWGUISubsystem::ShowEvents);
+	Player->OnToggleInventory.AddUObject(this, &UOWGUISubsystem::ShowInventory);
+	Player->OnToggleBuildMenu.AddUObject(this, &UOWGUISubsystem::ShowBuildMenu);
 	Player->OnToggleMap.AddUObject(this, &UOWGUISubsystem::ShowMap);
 	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
@@ -100,6 +104,25 @@ void UOWGUISubsystem::ShowStorage(const FString& Title, const TArray<FOWGItemSta
 		.Title(Title)
 		.Contents(Contents)
 		.Own(Own)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
+		true);
+}
+
+void UOWGUISubsystem::ShowInventory()
+{
+	SetWidget(
+		SNew(SOWGInventoryMenu)
+		.Player(Player)
+		.Notice_UObject(this, &UOWGUISubsystem::GetNoticeText)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
+		true);
+}
+
+void UOWGUISubsystem::ShowBuildMenu()
+{
+	SetWidget(
+		SNew(SOWGBuildMenu)
+		.Player(Player)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
 }
@@ -215,18 +238,19 @@ FText UOWGUISubsystem::GetInventoryText() const
 
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const TArray<FOWGItemStack>& Stacks = Inventory->GetStacks();
-	FString Text = Player->PendingBuildable.IsNone()
-		? TEXT("Mausrad: wählen | E/Linksklick: benutzen, angreifen | F: essen, anlegen | X: abreißen | C: absteigen | Strg: schleichen | M: Karte | Tab: Menü\n")
-		: TEXT("Bauen: Linksklick setzt | R dreht | Rechtsklick beendet\n");
+	// Im Spiel nur das Noetigste: gewaehlter Gegenstand und Tasten. Alles andere zeigt das Inventar.
+	const bool bBuilding = !Player->PendingBuildable.IsNone();
+	FString Text = bBuilding
+		? FString::Printf(TEXT("Bauen: Linksklick setzt | Mausrad oder R dreht | Alt: Einrasten %s | Rechtsklick beendet\n"), Player->bSnapping ? TEXT("an") : TEXT("aus"))
+		: FString(TEXT("Tab: Inventar | B: Bauen | J: Aufgaben und Gruppe | M: Karte | E: benutzen, angreifen | F: essen, anlegen | X: abreißen | C: absteigen | Strg: schleichen\n"));
+	if (!bBuilding && Stacks.IsValidIndex(Player->SelectedSlot))
+	{
+		const FOWGItemStack& Stack = Stacks[Player->SelectedSlot];
+		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stack.Item);
+		Text += FString::Printf(TEXT("Gewählt (Mausrad): %d x %s\n"), Stack.Count, Row ? *Row->DisplayName : *Stack.Item.ToString());
+	}
 	Text += FString::Printf(TEXT("Gewicht: %.0f von %.0f kg%s\n"), Inventory->GetWeight(), Inventory->GetCarryLimit(),
 		Inventory->GetWeight() > Inventory->GetCarryLimit() ? TEXT("  ÜBERLADEN") : TEXT(""));
-	for (int32 Slot = 0; Slot < Stacks.Num(); ++Slot)
-	{
-		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stacks[Slot].Item);
-		const FString Spoil = Stacks[Slot].SpoilIn > 0 ? FString::Printf(TEXT(" (%d min)"), Stacks[Slot].SpoilIn / 60) : FString();
-		Text += FString::Printf(TEXT("%s %d x %s%s\n"), Slot == Player->SelectedSlot ? TEXT(">") : TEXT("  "),
-			Stacks[Slot].Count, Row ? *Row->DisplayName : *Stacks[Slot].Item.ToString(), *Spoil);
-	}
 	return FText::FromString(Text);
 }
 

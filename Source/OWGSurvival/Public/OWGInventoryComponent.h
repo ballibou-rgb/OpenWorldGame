@@ -35,6 +35,9 @@ public:
 	int32 CountItem(FName Item) const;
 	bool HasItems(const TMap<FName, int32>& Items) const;
 
+	/** Nur Server. Gleiche Ware wird zusammengelegt, sonst tauschen die Plaetze. Leere Ziele: ans Ende. */
+	void MoveSlot(int32 From, int32 To);
+
 	/** Nur Server. Entfernt alles oder, wenn etwas fehlt, nichts. */
 	bool RemoveItems(const TMap<FName, int32>& Items);
 	/** Nur Server. Tauscht Zutaten gegen ein Ergebnis. Bei Mangel oder vollem Inventar aendert sich nichts. */

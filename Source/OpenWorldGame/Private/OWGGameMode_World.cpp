@@ -295,6 +295,7 @@ void AOWGGameMode::TickSurvival()
 			continue;
 		}
 		UpdateMoveSpeed(Character);
+		DiscoverItems(*It, Character);
 		if (OWGBiomeMap::Explore(It->ActiveCharacter->Explored, Character->GetActorLocation(), OWGSettings::Get(TEXT("MapRevealMeters")) * 100.0))
 		{
 			SyncPlayer(*It);
@@ -1075,6 +1076,39 @@ void AOWGGameMode::UseItem(AOWGPlayerController* Player, FName Item)
 	}
 }
 
+void AOWGGameMode::MoveSlot(AOWGPlayerController* Player, int32 From, int32 To)
+{
+	if (AOWGCharacter* Character = GetActingCharacter(Player))
+	{
+		Character->GetInventory()->MoveSlot(From, To);
+	}
+}
+
+void AOWGGameMode::DropItem(AOWGPlayerController* Player, FName Item)
+{
+	AOWGCharacter* Character = GetActingCharacter(Player);
+	const FOWGItemRow* Row = FindItem(Item);
+	if (!Character || !Row)
+	{
+		return;
+	}
+	TArray<FOWGItemStack>& Stacks = Character->GetInventory()->GetMutableStacks();
+	const int32 Index = Stacks.IndexOfByPredicate([&](const FOWGItemStack& Stack) { return Stack.Item == Item; });
+	if (Index == INDEX_NONE)
+	{
+		return;
+	}
+	const FOWGItemStack Dropped = Stacks[Index];
+	Stacks.RemoveAt(Index);
+	UpdateMoveSpeed(Character);
+	SaveWith(Player, [&]
+	{
+		SpawnLoot(Character->GetActorLocation(), { Dropped }, TEXT("LootSack"), OWGSettings::Get(TEXT("LootLifetimeMinutes")));
+		return true;
+	});
+	Player->ClientNotify(FString::Printf(TEXT("%d x %s abgelegt."), Dropped.Count, *Row->DisplayName));
+}
+
 void AOWGGameMode::Unequip(AOWGPlayerController* Player, EOWGEquipSlot Slot)
 {
 	AOWGCharacter* Character = GetActingCharacter(Player);
@@ -1129,7 +1163,7 @@ void AOWGGameMode::Craft(AOWGPlayerController* Player, FName RecipeId)
 	SavePlayer(Player);
 }
 
-void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, uint8 Rotation)
+void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const FVector& Location, uint8 Rotation)
 {
 	const int64 InitialBurnTime = int64(OWGSettings::Get(TEXT("FireStartMinutes")) * 60.f);
 
@@ -1151,10 +1185,11 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, uint8 
 		Player->ClientNotify(TEXT("Zum Umgraben brauchst du eine Hacke."));
 		return;
 	}
-	const FOWGPlacement Placement = FOWGPlacement::Compute(*Character, *Row, Rotation);
-	if (!Placement.Problem.IsEmpty())
+	const float Yaw = Rotation % FOWGPlacement::RotationSteps * (360.f / FOWGPlacement::RotationSteps);
+	const FString Problem = Location.ContainsNaN() ? FString(TEXT("Ungültiger Platz.")) : FOWGPlacement::Check(*Character, *Row, Location, Yaw);
+	if (!Problem.IsEmpty())
 	{
-		Player->ClientNotify(Placement.Problem);
+		Player->ClientNotify(Problem);
 		return;
 	}
 	if (!Character->GetInventory()->RemoveItems(Row->Cost))
@@ -1169,8 +1204,8 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, uint8 
 	Record.Id = FGuid::NewGuid();
 	Record.Type = BuildableId;
 	Record.Owner = Player->ActiveCharacter->Summary.Id;
-	Record.Location = Placement.Location;
-	Record.Yaw = Placement.Yaw;
+	Record.Location = Location;
+	Record.Yaw = Yaw;
 	Record.Health = Row->Health;
 	Record.FuelUntil = bBurns ? UnixNow() + InitialBurnTime : 0;
 	SpawnBuilding(Record);

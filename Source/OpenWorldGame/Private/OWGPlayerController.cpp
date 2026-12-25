@@ -50,11 +50,24 @@ void AOWGPlayerController::SyncProgress()
 	Progress.bHasGrave = Record.Grave.IsValid();
 	Progress.Grave = Record.GraveLocation;
 	Progress.Explored = Record.Explored;
+	Progress.KnownItems = Record.KnownItems;
 }
 
 bool AOWGPlayerController::CanUse(FName Epoch, int32 Stage) const
 {
 	return (Epoch.IsNone() || Epoch == Progress.Epoch) && Stage <= Progress.Stage;
+}
+
+bool AOWGPlayerController::HasSeenAll(const TMap<FName, int32>& Materials) const
+{
+	for (const TPair<FName, int32>& Material : Materials)
+	{
+		if (!Progress.KnownItems.Contains(Material.Key))
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 bool AOWGPlayerController::KnowsRecipe(FName Id, const FOWGRecipeRow& Row) const
@@ -98,6 +111,16 @@ void AOWGPlayerController::ServerUseItem_Implementation(FName Item)
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->UseItem(this, Item);
 }
 
+void AOWGPlayerController::ServerMoveSlot_Implementation(int32 From, int32 To)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->MoveSlot(this, From, To);
+}
+
+void AOWGPlayerController::ServerDropItem_Implementation(FName Item)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->DropItem(this, Item);
+}
+
 void AOWGPlayerController::ServerUnequip_Implementation(EOWGEquipSlot Slot)
 {
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Unequip(this, Slot);
@@ -108,9 +131,9 @@ void AOWGPlayerController::ServerCraft_Implementation(FName Recipe)
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Craft(this, Recipe);
 }
 
-void AOWGPlayerController::ServerBuild_Implementation(FName Buildable, uint8 Rotation)
+void AOWGPlayerController::ServerBuild_Implementation(FName Buildable, FVector Location, uint8 Rotation)
 {
-	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Build(this, Buildable, Rotation);
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Build(this, Buildable, Location, Rotation);
 }
 
 void AOWGPlayerController::ServerDismount_Implementation()
