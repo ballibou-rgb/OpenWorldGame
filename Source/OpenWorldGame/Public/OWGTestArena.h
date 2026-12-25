@@ -22,6 +22,11 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
+	void ColorTiles();
+
+	/** Karte, fuer die der Boden zuletzt eingefaerbt wurde */
+	int32 ShownRevision = 0;
+
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> Tiles;
 

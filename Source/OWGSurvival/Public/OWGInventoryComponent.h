@@ -16,7 +16,7 @@ class OWGSURVIVAL_API UOWGInventoryComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 MaxSlots = 24;
+	static constexpr int32 MaxSlots = 32;
 
 	UOWGInventoryComponent();
 
@@ -30,6 +30,7 @@ public:
 	/** Nur Server. Fuegt alles hinzu oder, wenn der Platz nicht reicht, nichts. */
 	bool AddItem(FName Item, int32 Count);
 
+	/** Alle Mengenangaben hier duerfen auch eine Gattung nennen, etwa Wood fuer jedes Holz. */
 	int32 CountItem(FName Item) const;
 	bool HasItems(const TMap<FName, int32>& Items) const;
 

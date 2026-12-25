@@ -16,6 +16,16 @@ enum class EOWGWaterType : uint8
 };
 
 UENUM()
+enum class EOWGBiomeLayout : uint8
+{
+	Region,      // zusammenhaengende Flaeche, kalt im Norden, heiss im Sueden
+	Coast,       // wie Region, aber immer am Meer
+	Border,      // Rand der Welt, genau ein Biom
+	RiverSource, // wie Region, dort entspringt der Fluss, genau ein Biom
+	River        // schlaengelt sich von der Quelle zum Meer, genau ein Biom
+};
+
+UENUM()
 enum class EOWGItemCategory : uint8
 {
 	Wood,
@@ -68,12 +78,9 @@ struct OWGDATA_API FOWGBiomeRow : public FTableRowBase
 	UPROPERTY()
 	bool bOpenWater = false;
 
-	/** Lage im Kachelraster der Welt */
+	/** Wo der Weltgenerator das Biom hinlegt */
 	UPROPERTY()
-	int32 TileX = 0;
-
-	UPROPERTY()
-	int32 TileY = 0;
+	EOWGBiomeLayout Layout = EOWGBiomeLayout::Region;
 
 	/** Grad Celsius an einem Fruehlingstag */
 	UPROPERTY()
@@ -93,6 +100,13 @@ struct OWGDATA_API FOWGItemRow : public FTableRowBase
 
 	UPROPERTY()
 	EOWGItemCategory Category = EOWGItemCategory::Wood;
+
+	/**
+	 * Gattung, z. B. ist Beef auch RawMeat. Rezepte duerfen die Gattung verlangen, dann passt jede Sorte.
+	 * Die Gattung ist selbst eine Zeile in Items.json, daher kommt ihr Anzeigename.
+	 */
+	UPROPERTY()
+	FName Group;
 
 	UPROPERTY()
 	int32 MaxStack = 1;
@@ -177,9 +191,9 @@ struct OWGDATA_API FOWGAnimalRow : public FTableRowBase
 	UPROPERTY()
 	FString Color;
 
-	/** Anzahl je Biom-Kachel */
+	/** Anzahl im ganzen Biom */
 	UPROPERTY()
-	int32 PerTile = 0;
+	int32 PerBiome = 0;
 };
 
 USTRUCT()
@@ -244,6 +258,19 @@ struct OWGDATA_API FOWGResourceNodeRow : public FTableRowBase
 	/** Baeume haben eine Krone und fallen um. */
 	UPROPERTY()
 	bool bIsTree = false;
+
+	UPROPERTY()
+	FString CrownMesh;
+
+	UPROPERTY()
+	FString CrownColor;
+
+	/** Krone in Metern */
+	UPROPERTY()
+	float CrownWidth = 0.f;
+
+	UPROPERTY()
+	float CrownHeight = 0.f;
 
 	UPROPERTY()
 	TArray<FName> Biomes;

@@ -10,7 +10,7 @@ STRUCTS = {"Biomes": "FOWGBiomeRow", "Items": "FOWGItemRow", "Animals": "FOWGAni
            "Epochs": "FOWGEpochRow", "ResourceNodes": "FOWGResourceNodeRow",
            "Recipes": "FOWGRecipeRow", "Buildables": "FOWGBuildableRow", "Quests": "FOWGQuestRow"}
 # Tabelle, Feld -> Zieltabelle
-REFERENCES = [("Items", "Biomes", "Biomes"), ("Animals", "Biomes", "Biomes"), ("Animals", "Products", "Items"),
+REFERENCES = [("Items", "Biomes", "Biomes"), ("Items", "Group", "Items"), ("Animals", "Biomes", "Biomes"), ("Animals", "Products", "Items"),
               ("Animals", "Renewables", "Items"), ("Epochs", "StarterItems", "Items"), ("Epochs", "StartBiome", "Biomes"),
               ("ResourceNodes", "DropItem", "Items"), ("ResourceNodes", "Biomes", "Biomes"),
               ("Recipes", "Output", "Items"), ("Recipes", "Ingredients", "Items"), ("Recipes", "Station", "Buildables"),
@@ -48,6 +48,8 @@ def check_progression(epoch):
     built = set()
     for stage in range(1, 4):
         while True:
+            # Wer eine Sorte hat, hat auch ihre Gattung.
+            have |= {row["Group"] for row in tables["Items"] if row["Name"] in have and row["Group"] != "None"}
             before = (len(have), len(built))
             tool_types = {"None"} | {row["ToolType"] for row in tables["Items"] if row["Name"] in have}
             have |= {row["DropItem"] for row in tables["ResourceNodes"] if row["RequiredTool"] in tool_types}
@@ -83,9 +85,15 @@ water = next(row["Biomes"] for row in tables["ResourceNodes"] if row["DropItem"]
 errors += [f"Epochs/{row['Name']}: im Startbiom {row['StartBiome']} gibt es kein Suesswasser"
            for row in tables["Epochs"] if row["StartBiome"] not in water]
 
-tiles = [(row["TileX"], row["TileY"]) for row in tables["Biomes"]]
-if len(set(tiles)) != len(tiles):
-    errors.append("Biomes: zwei Biome liegen auf derselben Kachel")
+group_of = {row["Name"]: row["Group"] for row in tables["Items"]}
+for table, field in (("Recipes", "Ingredients"), ("Buildables", "Cost"), ("Buildables", "RearmCost")):
+    errors += [f"{table}/{row['Name']}: {item} und seine Gattung {group_of[item]} zugleich verlangt"
+               for row in tables[table] for item in row[field] if group_of.get(item) in row[field]]
+
+for layout in ("Border", "River", "RiverSource"):
+    count = sum(row["Layout"] == layout for row in tables["Biomes"])
+    if count != 1:
+        errors.append(f"Biomes: genau ein Biom braucht Layout {layout}, gefunden: {count}")
 
 print("\n".join(errors) or "Daten in Ordnung: " + ", ".join(f"{len(rows)} {n}" for n, rows in tables.items()))
 sys.exit(bool(errors))

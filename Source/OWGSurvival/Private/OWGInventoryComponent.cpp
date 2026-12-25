@@ -4,6 +4,17 @@
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 
+namespace
+{
+	/** Wanted ist ein Gegenstand oder eine Gattung wie RawMeat. */
+	bool Matches(FName Item, FName Wanted)
+	{
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		const FOWGItemRow* Row = Item == Wanted ? nullptr : Data.Find<FOWGItemRow>(Data.Items, Item);
+		return Item == Wanted || (Row && Row->Group == Wanted);
+	}
+}
+
 UOWGInventoryComponent::UOWGInventoryComponent()
 {
 	SetIsReplicatedByDefault(true);
@@ -127,7 +138,7 @@ int32 UOWGInventoryComponent::CountItem(FName Item) const
 	int32 Total = 0;
 	for (const FOWGItemStack& Stack : Stacks)
 	{
-		Total += Stack.Item == Item ? Stack.Count : 0;
+		Total += Matches(Stack.Item, Item) ? Stack.Count : 0;
 	}
 	return Total;
 }
@@ -155,7 +166,7 @@ bool UOWGInventoryComponent::RemoveItems(const TMap<FName, int32>& Items)
 		int32 Remaining = Pair.Value;
 		for (int32 Index = Stacks.Num() - 1; Index >= 0 && Remaining > 0; --Index)
 		{
-			if (Stacks[Index].Item == Pair.Key)
+			if (Matches(Stacks[Index].Item, Pair.Key))
 			{
 				const int32 Taken = FMath::Min(Remaining, Stacks[Index].Count);
 				Stacks[Index].Count -= Taken;

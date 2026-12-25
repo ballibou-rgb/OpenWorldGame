@@ -36,6 +36,10 @@ public:
 	/** true erst nach Ablauf der Vorlaufzeit */
 	bool IsAtWar(const FGuid& First, const FGuid& Second) const;
 
+	/** Nur Server: erzeugt die Karte und teilt den Clients den Code mit. */
+	void SetWorldCode(const FString& Code);
+	const FString& GetWorldCode() const { return WorldCode; }
+
 	// --- Setzt nur der Server
 	UPROPERTY(Replicated)
 	double TimeOffset = 0.0;
@@ -51,4 +55,11 @@ public:
 
 	UPROPERTY(Replicated)
 	TArray<FOWGRelationEntry> Relations;
+
+private:
+	UFUNCTION()
+	void OnRep_WorldCode();
+
+	UPROPERTY(ReplicatedUsing = OnRep_WorldCode)
+	FString WorldCode;
 };

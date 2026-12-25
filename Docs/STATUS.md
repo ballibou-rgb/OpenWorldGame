@@ -1,6 +1,6 @@
 # Projekt-Status
 
-**Beide neu bauen:** Krieg, Türen und Fallen ändern die Verbindung. Der auf `datanet` gebaute Server kennt sie noch nicht.
+**Beide neu bauen:** Weltcode, Krieg, Türen und Fallen ändern die Verbindung. Der auf `datanet` gebaute Server kennt sie noch nicht.
 
 **Aktuell:** Der Linux-Server ist auf `datanet` erfolgreich mit UE 5.8.4 gebaut und gepackt. Er startet dort in unter einer
 Sekunde, lädt alle Spieldaten, legt den Spielstand an und lauscht auf UDP 7777 (`Welt bereit`). Noch offen: sauberes Beenden,
@@ -18,7 +18,7 @@ Der Client ist noch nicht gebaut, seine Module kompilieren und linken aber in de
 | 6. Spielsysteme | siehe unten | ja | nein |
 
 ### Phase 6
-- **Welt:** 18 Biome als Kacheln (2 x 1,6 km), Tag/Nacht, Jahreszeiten, Start je Epoche in einem anderen Biom
+- **Welt:** beim ersten Start aus einem Weltcode erzeugt, 18 Biome auf 2,4 x 2,4 km, 10 Baumarten, Tag/Nacht, Jahreszeiten, Start je Epoche in einem anderen Biom
 - **Überleben:** Leben, Hunger, Durst, Ausdauer, Temperatur mit Kleidung und Feuer, Rauch unter Dächern ohne Kamin
 - **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Bauen im Raster mit Vorschau und Drehen, Abreißen
 - **Ackerbau:** Acker anlegen, düngen, säen (nur im passenden Biom), bewässern, ernten

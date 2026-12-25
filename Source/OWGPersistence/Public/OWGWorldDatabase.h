@@ -55,6 +55,9 @@ public:
 	/** Liefert alle gemerkten Nachrichten der Reihe nach und loescht sie. */
 	bool TakeEvents(const FGuid& CharacterId, TArray<TPair<int64, FString>>& Out);
 
+	bool SaveWorldCode(const FString& Code);
+	/** Out bleibt leer, wenn die Welt noch nie erzeugt wurde. */
+	bool LoadWorldCode(FString& Out);
 	bool SaveWorldTime(double Seconds);
 	bool LoadWorldTime(double& Out);
 
@@ -68,6 +71,7 @@ private:
 	bool CreateSchema();
 	/** Hebt einen aelteren Spielstand auf den aktuellen Aufbau. Bestehende Daten bleiben erhalten. */
 	bool UpgradeSchema(int32 FromVersion);
+	bool UpgradeToVersion2();
 	/** Inventar, gelernte Rezepte und Aufgaben */
 	bool WriteDetails(const FOWGCharacterRecord& Record);
 

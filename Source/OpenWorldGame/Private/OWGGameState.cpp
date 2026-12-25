@@ -2,6 +2,7 @@
 
 #include "Misc/DateTime.h"
 #include "Net/UnrealNetwork.h"
+#include "OWGBiomeMap.h"
 
 void AOWGGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
@@ -11,6 +12,7 @@ void AOWGGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AOWGGameState, DaysPerSeason);
 	DOREPLIFETIME(AOWGGameState, Groups);
 	DOREPLIFETIME(AOWGGameState, Relations);
+	DOREPLIFETIME(AOWGGameState, WorldCode);
 }
 
 double AOWGGameState::GetWorldTime() const
@@ -59,4 +61,15 @@ bool AOWGGameState::IsAtWar(const FGuid& First, const FGuid& Second) const
 {
 	const FOWGRelationEntry* Entry = FindRelation(First, Second);
 	return Entry && Entry->IsWarActive(FDateTime::UtcNow().ToUnixTimestamp());
+}
+
+void AOWGGameState::SetWorldCode(const FString& Code)
+{
+	WorldCode = Code;
+	OnRep_WorldCode();
+}
+
+void AOWGGameState::OnRep_WorldCode()
+{
+	OWGBiomeMap::Generate(WorldCode);
 }

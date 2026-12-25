@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 2;
+	constexpr int32 SchemaVersion = 3;
 
 	FGuid ReadGuid(const FSQLitePreparedStatement& Statement, int32 Column)
 	{
@@ -160,6 +160,21 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 2 && !UpgradeToVersion2())
+		{
+			return false;
+		}
+		// Version 3: Weltcode. Rohstoffe stehen danach woanders, alte Merker gelten nicht mehr.
+		return Run(TEXT("CREATE TABLE world_info (id INTEGER PRIMARY KEY CHECK (id = 1), code TEXT NOT NULL)"))
+			&& Run(TEXT("DELETE FROM depleted_node"))
+			&& Run(TEXT("PRAGMA user_version = 3"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion2()
+{
+	return Transaction([this]
+	{
 		// Version 2: Tueren, Fallen, Kriegsbeginn, Nachrichten
 		return Run(TEXT("ALTER TABLE building ADD COLUMN open INTEGER NOT NULL DEFAULT 0"))
 			&& Run(TEXT("ALTER TABLE building ADD COLUMN armed INTEGER NOT NULL DEFAULT 1"))
@@ -167,8 +182,7 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 			&& Run(TEXT("ALTER TABLE relation ADD COLUMN name_a TEXT NOT NULL DEFAULT ''"))
 			&& Run(TEXT("ALTER TABLE relation ADD COLUMN name_b TEXT NOT NULL DEFAULT ''"))
 			&& Run(TEXT("CREATE TABLE event_log (character_id TEXT NOT NULL, happened_at INTEGER NOT NULL, message TEXT NOT NULL)"))
-			&& Run(TEXT("CREATE INDEX event_log_character ON event_log (character_id)"))
-			&& Run(TEXT("PRAGMA user_version = 2"));
+			&& Run(TEXT("CREATE INDEX event_log_character ON event_log (character_id)"));
 	});
 }
 
@@ -450,6 +464,17 @@ bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
 bool FOWGWorldDatabase::DeleteAnimal(const FGuid& Id)
 {
 	return Run(TEXT("DELETE FROM tamed_animal WHERE id = ?1"), Id.ToString());
+}
+
+bool FOWGWorldDatabase::SaveWorldCode(const FString& Code)
+{
+	return Run(TEXT("INSERT OR REPLACE INTO world_info (id, code) VALUES (1, ?1)"), Code);
+}
+
+bool FOWGWorldDatabase::LoadWorldCode(FString& Out)
+{
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT code FROM world_info"));
+	return ReadRows(Statement, [&] { Statement.GetColumnValueByIndex(0, Out); });
 }
 
 bool FOWGWorldDatabase::SaveWorldTime(double Seconds)

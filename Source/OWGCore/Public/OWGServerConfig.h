@@ -61,6 +61,10 @@ public:
 	UPROPERTY(Config)
 	FString WorldName = TEXT("World");
 
+	/** Nur beim ersten Start einer Welt von Bedeutung. Leer = zufaellige Welt. */
+	UPROPERTY(Config)
+	FString WorldCode;
+
 	/** Leer = Saved/Worlds */
 	UPROPERTY(Config)
 	FString SaveDir;

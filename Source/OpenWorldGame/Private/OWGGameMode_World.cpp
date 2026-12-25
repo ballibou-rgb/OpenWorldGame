@@ -5,8 +5,6 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Math/RandomStream.h"
-#include "Misc/Crc.h"
 #include "Misc/DateTime.h"
 #include "OWGAnimal.h"
 #include "OWGBiomeMap.h"
@@ -21,6 +19,7 @@
 #include "OWGResourceNode.h"
 #include "OWGServerConfig.h"
 #include "OWGVitalsComponent.h"
+#include "OWGWorldGenerator.h"
 #include "TimerManager.h"
 
 namespace
@@ -50,15 +49,13 @@ namespace
 		return Building.IsLit() && (Function == EOWGBuildFunction::OpenFire || Function == EOWGBuildFunction::VentedFire);
 	}
 
-	/** Zufaelliger, aber fuer dieselbe ID immer gleicher Platz auf der Kachel eines Bioms */
-	FVector GetStableLocation(const FString& Id, FName Biome)
+	/** Zufaelliger Platz auf einer Kachel, fuer denselben Random-Stand immer gleich */
+	FVector GetRandomLocation(FOWGWorldRandom& Random, int32 Tile)
 	{
-		const FOWGBiomeRow* Row = OWGBiomeMap::FindBiome(Biome);
-		constexpr float Half = float(OWGBiomeMap::TileSize * 0.5 - 500.0);
-		FRandomStream Random(int32(FCrc::StrCrc32(*Id)));
-		const float X = Random.FRandRange(-Half, Half);
-		const float Y = Random.FRandRange(-Half, Half);
-		return OWGBiomeMap::GetTileCenter(Row->TileX, Row->TileY) + FVector(X, Y, 0.0);
+		constexpr int32 Size = int32(OWGBiomeMap::TileSize) - 600; // etwas Abstand zum Nachbarbiom
+		const int32 X = Random.Next(Size) - Size / 2;
+		const int32 Y = Random.Next(Size) - Size / 2;
+		return OWGBiomeMap::GetTileCenter(Tile) + FVector(double(X), double(Y), 0.0);
 	}
 }
 
@@ -67,10 +64,10 @@ namespace
 FVector AOWGGameMode::GetStartLocation(FName Epoch) const
 {
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
-	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(Data.Find<FOWGEpochRow>(Data.Epochs, Epoch)->StartBiome);
-	const double Spread = OWGBiomeMap::TileSize * 0.3;
-	return OWGBiomeMap::GetTileCenter(Biome->TileX, Biome->TileY)
-		+ FVector(FMath::FRandRange(-Spread, Spread), FMath::FRandRange(-Spread, Spread), 150.0);
+	const TArray<int32> Tiles = OWGBiomeMap::GetTilesOf(Data.Find<FOWGEpochRow>(Data.Epochs, Epoch)->StartBiome);
+	const int32 Tile = Tiles[FMath::RandRange(0, Tiles.Num() - 1)];
+	const double Spread = OWGBiomeMap::TileSize * 0.4;
+	return OWGBiomeMap::GetTileCenter(Tile) + FVector(FMath::FRandRange(-Spread, Spread), FMath::FRandRange(-Spread, Spread), 150.0);
 }
 
 void AOWGGameMode::SpawnResourceNodes()
@@ -78,16 +75,23 @@ void AOWGGameMode::SpawnResourceNodes()
 	TMap<FString, int64> DepletedNodes;
 	Database.LoadDepletedNodes(DepletedNodes);
 	const int64 Now = UnixNow();
+	const FString& WorldCode = GetWorldState()->GetWorldCode();
 
 	UOWGDataSubsystem::Get().ResourceNodes->ForeachRow<FOWGResourceNodeRow>(TEXT("SpawnResourceNodes"),
 		[&](const FName& Type, const FOWGResourceNodeRow& Row)
 	{
-		for (const FName Biome : Row.Biomes)
+		for (int32 Tile = 0; Tile < OWGBiomeMap::TileCount; ++Tile)
 		{
+			if (!Row.Biomes.Contains(OWGBiomeMap::GetBiomeOfTile(Tile)))
+			{
+				continue;
+			}
 			for (int32 Index = 0; Index < Row.PerTile; ++Index)
 			{
-				const FString NodeId = FString::Printf(TEXT("%s.%s.%d"), *Biome.ToString(), *Type.ToString(), Index);
-				const FTransform Transform(GetStableLocation(NodeId, Biome));
+				// Jeder Platz haengt nur von Weltcode und ID ab. Neue Rohstoffe verschieben deshalb keine vorhandenen.
+				const FString NodeId = FString::Printf(TEXT("%d.%s.%d"), Tile, *Type.ToString(), Index);
+				FOWGWorldRandom Random(WorldCode + TEXT("/") + NodeId);
+				const FTransform Transform(GetRandomLocation(Random, Tile));
 
 				// Zeitstempel statt Timer im Spielstand: Rohstoffe wachsen auch nach, waehrend der Server aus ist.
 				const int64* DepletedAt = DepletedNodes.Find(NodeId);
@@ -188,15 +192,18 @@ void AOWGGameMode::ScheduleAnimalRespawn(const AOWGAnimal* Animal)
 
 void AOWGGameMode::SpawnAnimals()
 {
+	const FString& WorldCode = GetWorldState()->GetWorldCode();
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	Data.Animals->ForeachRow<FOWGAnimalRow>(TEXT("SpawnAnimals"), [&](const FName& Type, const FOWGAnimalRow& Row)
 	{
 		for (const FName Biome : Row.Biomes)
 		{
-			for (int32 Index = 0; Index < Row.PerTile; ++Index)
+			const TArray<int32> Tiles = OWGBiomeMap::GetTilesOf(Biome);
+			for (int32 Index = 0; Index < Row.PerBiome && !Tiles.IsEmpty(); ++Index)
 			{
-				const FString Id = FString::Printf(TEXT("%s.%s.%d"), *Biome.ToString(), *Type.ToString(), Index);
-				SpawnAnimal(Type, GetStableLocation(Id, Biome));
+				FOWGWorldRandom Random(FString::Printf(TEXT("%s/%s.%s.%d"), *WorldCode, *Biome.ToString(), *Type.ToString(), Index));
+				const int32 Tile = Tiles[Random.Next(Tiles.Num())];
+				SpawnAnimal(Type, GetRandomLocation(Random, Tile));
 			}
 		}
 	});
@@ -276,7 +283,7 @@ void AOWGGameMode::TickSurvival()
 		}
 		UpdateMoveSpeed(Character);
 		// Schwimmen kostet mehr Ausdauer, als nachwaechst. Wer nicht mehr kann, ertrinkt.
-		constexpr float SwimStamina = 8.f;
+		constexpr float SwimStamina = 7.f; // reicht bei voller Ausdauer knapp fuer eine Kachel, also einmal ueber den Fluss
 		constexpr float DrownDamage = 5.f;
 		const bool bSwimming = !Character->SailedBoat.IsSet()
 			&& OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()))->bOpenWater;

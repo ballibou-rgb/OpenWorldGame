@@ -21,6 +21,16 @@ Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spie
 - Stein hält normale Waffen fast ganz ab, dafür braucht es Belagerungsgerät. Heute sind Mauern viel zu schwach.
 - Angriffsprotokoll beim Einloggen.
 
+## Welt (Code da)
+- Jeder Server erzeugt seine Welt beim ersten Start einmalig und behält sie für immer. Ohne Vorgabe ist sie zufällig.
+- **Weltcode:** steht im Server-Log und im Spielstand, z. B. `K7QM-4XWT`. Mit demselben Code (`WORLD_CODE` beim allerersten Start)
+  entsteht dieselbe Welt noch einmal. Eigene Wörter wie `MIDGARD` gehen auch.
+- Gleicher Code heißt gleiche Welt nur bei gleicher Spielversion. Neue Biome ändern die Karte, neue Rohstoffe oder Tiere kommen
+  dazu, ohne vorhandene zu verschieben. **Änderungen an `OWGWorldGenerator` oder `Biomes.json` verändern bestehende Welten.**
+- 12 x 12 Kacheln zu 200 m, ringsum Meer, Norden kalt, Süden heiß, ein Fluss vom Gebirge zum Meer. Der Boden ist noch flach.
+- Jedes Biom hat eigene Bäume, Rohstoffe und Tiere, jedes Tier eigene Beute. Rezepte dürfen eine Gattung verlangen
+  (`Group` in `Items.json`), z. B. `Wood` für jedes Holz oder `RawMeat` für jedes Fleisch.
+
 ## Grafik
 - Der Stil ist offen. Vorschlag: realistische Landschaft, Figuren, Tiere und Gebäude leicht vereinfacht.
 - Gesucht werden kostenlose Quellen (Fab, Megascans, Quaternius, KayKit, Kenney, Poly Haven). Lizenz je Paket notieren.

@@ -66,6 +66,8 @@ private:
 	bool IsHostingWorld() const;
 	void ShutdownWithError(const FString& Reason);
 	void StartWorld();
+	/** Laedt den gespeicherten Weltcode oder legt beim ersten Start einen fest. */
+	bool PrepareWorldCode();
 	void SendCharacters(AOWGPlayerController* Player, const FString& Message = FString());
 	void UpdateRecord(AOWGPlayerController* Player);
 	void SaveAll();

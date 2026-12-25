@@ -6,13 +6,14 @@
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
-#include "UObject/ConstructorHelpers.h"
 
 AOWGResourceNode::AOWGResourceNode()
 {
 	bReplicates = true;
 	// Rohstoffe aendern sich selten: ruhend kosten sie den Server keine Netzwerkzeit.
 	NetDormancy = DORM_DormantAll;
+	// Es gibt Tausende davon: Einmal pro Sekunde pruefen genuegt, Aenderungen gehen mit ForceNetUpdate sofort raus.
+	SetNetUpdateFrequency(1.f);
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 
@@ -25,10 +26,8 @@ AOWGResourceNode::AOWGResourceNode()
 	// WorldStatic, damit die Objektsuche des Servers den Rohstoff findet
 	Trunk->SetCollisionProfileName(TEXT("BlockAll"));
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cone(TEXT("/Engine/BasicShapes/Cone.Cone"));
 	Crown = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Crown"));
 	Crown->SetupAttachment(Pivot);
-	Crown->SetStaticMesh(Cone.Object);
 	Crown->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Crown->SetVisibility(false);
 }
@@ -73,6 +72,7 @@ void AOWGResourceNode::SetDepleted(bool bNewDepleted)
 	Health = bDepleted ? 0 : GetRow()->Health;
 	ShowDepleted(/*bAnimate*/ true);
 	FlushNetDormancy();
+	ForceNetUpdate();
 }
 
 void AOWGResourceNode::OnRep_NodeType()
@@ -90,11 +90,11 @@ void AOWGResourceNode::OnRep_NodeType()
 
 	if (Row->bIsTree)
 	{
-		constexpr float CrownWidth = 3.5f;
-		constexpr float CrownHeight = 5.f;
+		// Die Krone sitzt etwas ueber dem Stammende, damit sie ihn umschliesst.
+		Crown->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Row->CrownMesh));
 		Crown->SetVisibility(true);
-		Crown->SetRelativeScale3D(FVector(CrownWidth, CrownWidth, CrownHeight));
-		Crown->SetRelativeLocation(FVector(0.f, 0.f, (Row->Height + CrownHeight * 0.3f) * 100.f));
+		Crown->SetRelativeScale3D(FVector(Row->CrownWidth, Row->CrownWidth, Row->CrownHeight));
+		Crown->SetRelativeLocation(FVector(0.f, 0.f, (Row->Height + Row->CrownHeight * 0.3f) * 100.f));
 	}
 
 	if (GetNetMode() != NM_DedicatedServer)
@@ -105,7 +105,7 @@ void AOWGResourceNode::OnRep_NodeType()
 		}
 		if (UMaterialInstanceDynamic* Material = Crown->CreateAndSetMaterialInstanceDynamic(0))
 		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.05f, 0.2f, 0.05f));
+			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Row->CrownColor)));
 		}
 	}
 }

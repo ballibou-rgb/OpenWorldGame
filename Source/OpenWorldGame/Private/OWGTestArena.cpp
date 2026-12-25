@@ -25,12 +25,12 @@ AOWGTestArena::AOWGTestArena()
 	using namespace OWGBiomeMap;
 
 	// Der Wuerfel ist 1 m gross. Die Oberkante des Bodens liegt auf Z = 0.
-	for (int32 Index = 0; Index < TilesX * TilesY; ++Index)
+	for (int32 Index = 0; Index < TileCount; ++Index)
 	{
 		UStaticMeshComponent* Tile = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Tile%d"), Index));
 		Tile->SetupAttachment(RootComponent);
 		Tile->SetStaticMesh(Cube.Object);
-		Tile->SetRelativeLocation(GetTileCenter(Index % TilesX, Index / TilesX) - FVector(0.0, 0.0, 50.0));
+		Tile->SetRelativeLocation(GetTileCenter(Index) - FVector(0.0, 0.0, 50.0));
 		Tile->SetRelativeScale3D(FVector(TileSize / 100.0, TileSize / 100.0, 1.0));
 		Tile->SetCollisionProfileName(TEXT("BlockAll"));
 		Tiles.Add(Tile);
@@ -69,13 +69,15 @@ void AOWGTestArena::BeginPlay()
 	if (GetNetMode() == NM_DedicatedServer)
 	{
 		SetActorTickEnabled(false);
-		return;
 	}
+}
 
-	for (UStaticMeshComponent* Tile : Tiles)
+void AOWGTestArena::ColorTiles()
+{
+	for (int32 Index = 0; Index < Tiles.Num(); ++Index)
 	{
-		const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Tile->GetComponentLocation()));
-		UMaterialInstanceDynamic* Material = Tile->CreateAndSetMaterialInstanceDynamic(0);
+		const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeOfTile(Index));
+		UMaterialInstanceDynamic* Material = Tiles[Index]->CreateDynamicMaterialInstance(0);
 		if (Biome && Material)
 		{
 			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(Biome->Color)));
@@ -86,6 +88,12 @@ void AOWGTestArena::BeginPlay()
 void AOWGTestArena::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// Der Weltcode kann vor oder nach dem Boden ankommen.
+	if (ShownRevision != OWGBiomeMap::GetRevision())
+	{
+		ShownRevision = OWGBiomeMap::GetRevision();
+		ColorTiles();
+	}
 	if (const AOWGGameState* State = GetWorld()->GetGameState<AOWGGameState>())
 	{
 		// 6 Uhr: Sonne am Horizont, 12 Uhr: im Zenit, nachts unter dem Boden

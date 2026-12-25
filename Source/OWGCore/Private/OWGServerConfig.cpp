@@ -36,6 +36,7 @@ bool UOWGServerConfig::ApplyCommandLine(FString& OutError)
 	FParse::Value(CommandLine, TEXT("OWGResourceMultiplier="), ResourceMultiplier);
 	FParse::Value(CommandLine, TEXT("OWGWorld="), WorldName);
 	FParse::Value(CommandLine, TEXT("OWGSaveDir="), SaveDir);
+	FParse::Value(CommandLine, TEXT("OWGWorldCode="), WorldCode);
 
 	FParse::Value(CommandLine, TEXT("OWGDayMinutes="), DayMinutes);
 	FParse::Value(CommandLine, TEXT("OWGDaysPerSeason="), DaysPerSeason);

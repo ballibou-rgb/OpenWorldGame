@@ -19,6 +19,7 @@
 #include "OWGServerConfig.h"
 #include "OWGTestArena.h"
 #include "OWGVitalsComponent.h"
+#include "OWGWorldGenerator.h"
 #include "TimerManager.h"
 
 namespace
@@ -121,7 +122,7 @@ void AOWGGameMode::StartPlay()
 			Database.Close();
 			ShutdownWithError(TEXT("Spielstand laesst sich nicht oeffnen"));
 		}
-		else
+		else if (PrepareWorldCode())
 		{
 			StartWorld();
 			UE_LOG(LogOWG, Display, TEXT("Welt bereit: Epochen=%s, MaxSpieler=%d, Spielstand=%s"),
@@ -130,6 +131,43 @@ void AOWGGameMode::StartPlay()
 		}
 	}
 	Super::StartPlay();
+}
+
+bool AOWGGameMode::PrepareWorldCode()
+{
+	const FString Wanted = OWGWorldGenerator::NormalizeCode(GetDefault<UOWGServerConfig>()->WorldCode);
+	if (!Wanted.IsEmpty() && !OWGWorldGenerator::IsValidCode(Wanted))
+	{
+		ShutdownWithError(FString::Printf(TEXT("Weltcode '%s' ist ungueltig: 3 bis 32 Zeichen, nur A-Z, 0-9 und Bindestrich"), *Wanted));
+		return false;
+	}
+
+	FString Code;
+	if (!Database.LoadWorldCode(Code))
+	{
+		ShutdownWithError(TEXT("Weltcode laesst sich nicht lesen"));
+		return false;
+	}
+	if (Code.IsEmpty())
+	{
+		Code = Wanted.IsEmpty() ? OWGWorldGenerator::MakeCode() : Wanted;
+		if (!Database.SaveWorldCode(Code))
+		{
+			ShutdownWithError(TEXT("Weltcode laesst sich nicht speichern"));
+			return false;
+		}
+		UE_LOG(LogOWG, Display, TEXT("Neue Welt erzeugt, Weltcode: %s"), *Code);
+	}
+	else
+	{
+		UE_LOG(LogOWG, Display, TEXT("Vorhandene Welt geladen, Weltcode: %s"), *Code);
+		if (!Wanted.IsEmpty() && Wanted != Code)
+		{
+			UE_LOG(LogOWG, Warning, TEXT("Weltcode %s wird ignoriert: Eine Welt bleibt immer dieselbe. Fuer eine neue einen anderen Weltnamen waehlen."), *Wanted);
+		}
+	}
+	GetWorldState()->SetWorldCode(Code);
+	return true;
 }
 
 void AOWGGameMode::StartWorld()

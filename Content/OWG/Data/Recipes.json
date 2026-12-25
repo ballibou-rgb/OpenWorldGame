@@ -1,21 +1,14 @@
 [
+	{"Name": "Plank", "Output": "Plank", "Count": 4, "Ingredients": {"Wood": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
+	{"Name": "Charcoal", "Output": "Charcoal", "Count": 4, "Ingredients": {"Wood": 4}, "Station": "Campfire", "Epoch": "None", "Stage": 1},
 	{"Name": "Hoe", "Output": "Hoe", "Count": 1, "Ingredients": {"Pebble": 4, "Bark": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
 	{"Name": "WoodenSpear", "Output": "WoodenSpear", "Count": 1, "Ingredients": {"Flint": 2, "Bark": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
 	{"Name": "Rope", "Output": "Rope", "Count": 2, "Ingredients": {"Bast": 4}, "Station": "None", "Epoch": "None", "Stage": 1},
 	{"Name": "RopeFromFlax", "Output": "Rope", "Count": 2, "Ingredients": {"Flax": 4}, "Station": "None", "Epoch": "None", "Stage": 1},
 	{"Name": "RopeFromReed", "Output": "Rope", "Count": 2, "Ingredients": {"Reed": 6}, "Station": "None", "Epoch": "None", "Stage": 1},
-	{"Name": "PlankFromSoftwood", "Output": "Plank", "Count": 4, "Ingredients": {"Softwood": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
-	{"Name": "PlankFromHardwood", "Output": "Plank", "Count": 4, "Ingredients": {"Hardwood": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
-	{"Name": "PlankFromCypressWood", "Output": "Plank", "Count": 4, "Ingredients": {"CypressWood": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
-	{"Name": "PlankFromAshWood", "Output": "Plank", "Count": 4, "Ingredients": {"AshWood": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
-	{"Name": "PlankFromBirchWood", "Output": "Plank", "Count": 4, "Ingredients": {"BirchWood": 2}, "Station": "None", "Epoch": "None", "Stage": 1},
 	{"Name": "Cloth", "Output": "Cloth", "Count": 2, "Ingredients": {"Flax": 5}, "Station": "Workbench", "Epoch": "None", "Stage": 1},
 	{"Name": "ClothFromWool", "Output": "Cloth", "Count": 2, "Ingredients": {"Wool": 4}, "Station": "Workbench", "Epoch": "None", "Stage": 1},
 	{"Name": "Leather", "Output": "Leather", "Count": 2, "Ingredients": {"Hide": 2, "Bark": 3}, "Station": "Workbench", "Epoch": "None", "Stage": 1},
-	{"Name": "CharcoalFromHardwood", "Output": "Charcoal", "Count": 4, "Ingredients": {"Hardwood": 4}, "Station": "Campfire", "Epoch": "None", "Stage": 1},
-	{"Name": "CharcoalFromSoftwood", "Output": "Charcoal", "Count": 4, "Ingredients": {"Softwood": 4}, "Station": "Campfire", "Epoch": "None", "Stage": 1},
-	{"Name": "CharcoalFromBirchWood", "Output": "Charcoal", "Count": 4, "Ingredients": {"BirchWood": 4}, "Station": "Campfire", "Epoch": "None", "Stage": 1},
-	{"Name": "CharcoalFromCypressWood", "Output": "Charcoal", "Count": 4, "Ingredients": {"CypressWood": 4}, "Station": "Campfire", "Epoch": "None", "Stage": 1},
 	{"Name": "Ash", "Output": "Ash", "Count": 2, "Ingredients": {"Bark": 6}, "Station": "Campfire", "Epoch": "None", "Stage": 1},
 	{"Name": "RoastMeat", "Output": "RoastMeat", "Count": 1, "Ingredients": {"RawMeat": 1}, "Station": "Campfire", "Epoch": "None", "Stage": 1},
 	{"Name": "RoastFish", "Output": "RoastFish", "Count": 1, "Ingredients": {"RawFish": 1}, "Station": "Campfire", "Epoch": "None", "Stage": 1},
@@ -49,5 +42,6 @@
 	{"Name": "Mead", "Output": "Mead", "Count": 3, "Ingredients": {"Honey": 3, "FreshWater": 2}, "Station": "Workbench", "Epoch": "Norse", "Stage": 2},
 	{"Name": "ClinkerPlanks", "Output": "ClinkerPlanks", "Count": 4, "Ingredients": {"Plank": 6, "Tar": 2, "IronIngot": 1}, "Station": "Workbench", "Epoch": "Norse", "Stage": 2},
 	{"Name": "NorseSword", "Output": "NorseSword", "Count": 1, "Ingredients": {"IronIngot": 3, "Leather": 1}, "Station": "Workbench", "Epoch": "Norse", "Stage": 2},
-	{"Name": "ChainMail", "Output": "ChainMail", "Count": 1, "Ingredients": {"IronIngot": 9, "Leather": 3}, "Station": "Workbench", "Epoch": "Norse", "Stage": 3}
+	{"Name": "ChainMail", "Output": "ChainMail", "Count": 1, "Ingredients": {"IronIngot": 9, "Leather": 3}, "Station": "Workbench", "Epoch": "Norse", "Stage": 3},
+	{"Name": "DragonArmor", "Output": "DragonArmor", "Count": 1, "Ingredients": {"DragonScale": 4, "Leather": 6}, "Station": "Workbench", "Epoch": "None", "Stage": 1}
 ]

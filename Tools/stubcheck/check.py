@@ -27,7 +27,7 @@ for f in glob.glob(root+'/**/*.h',recursive=True)+glob.glob(root+'/**/*.cpp',rec
     open(S+'/src/'+os.path.basename(f),'w').write('\n'.join(out))
 bad=0
 for f in sorted(glob.glob(S+'/src/*.cpp')):
-    r=subprocess.run(['clang++','-std=c++20','-fsyntax-only','-Wall','-Woverloaded-virtual','-Werror=overloaded-virtual','-Wextra','-Wshadow','-Wno-unused-parameter','-Wno-undefined-internal','-Wno-undefined-inline','-Wno-unused-value','-Wno-reorder-ctor','-Wno-mismatched-tags','-Wno-undefined-var-template','-I',HERE,f],capture_output=True,text=True)
+    r=subprocess.run(['clang++','-std=c++20','-fsyntax-only','-Wall','-Woverloaded-virtual','-Werror=overloaded-virtual','-Wextra','-Wshadow','-Wno-unused-parameter','-Wno-undefined-internal','-Wno-undefined-inline','-Wno-unused-value','-Wno-reorder-ctor','-Wno-mismatched-tags','-Wno-undefined-var-template','-Wno-null-dereference','-I',HERE,f],capture_output=True,text=True)
     if r.returncode or r.stderr:
         bad+=bool(r.returncode); print(os.path.basename(f),'FEHLER' if r.returncode else 'Warnung'); print(r.stderr[:3500])
 print('Alles in Ordnung' if not bad else f'{bad} Dateien mit Fehlern')

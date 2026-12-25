@@ -16,6 +16,7 @@ ARGS=(-log -port="$PORT" -LOG="Server-$PORT.log"
 [ -z "${EPOCH:-}" ]       || ARGS+=(-OWGEpoch="$EPOCH")
 [ -z "${MAX_PLAYERS:-}" ] || ARGS+=(-OWGMaxPlayers="$MAX_PLAYERS")
 [ -z "${RESOURCE_MULTIPLIER:-}" ] || ARGS+=(-OWGResourceMultiplier="$RESOURCE_MULTIPLIER")
+[ -z "${WORLD_CODE:-}" ]      || ARGS+=(-OWGWorldCode="$WORLD_CODE")
 [ -z "${PVP:-}" ]             || ARGS+=(-OWGPvp="$PVP")
 [ -z "${WAR_DELAY_MINUTES:-}" ] || ARGS+=(-OWGWarDelayMinutes="$WAR_DELAY_MINUTES")
 [ -z "${DAY_MINUTES:-}" ]     || ARGS+=(-OWGDayMinutes="$DAY_MINUTES")
