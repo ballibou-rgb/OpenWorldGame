@@ -42,4 +42,12 @@ fi
 echo $$ > "$cg/cgroup.procs"
 grep -q "owg-build.$$" /proc/self/cgroup || [ -n "${CGROUP_ROOT:-}" ] || fail "Der Befehl ist nicht in der begrenzten Gruppe."
 
-exec setpriv --reuid "$user" --regid "$group" --init-groups "$@"
+# Root-Rechte abgeben. Mit Python statt setpriv, das Gentoo nicht immer mitinstalliert.
+exec python3 -I -c '
+import os, pwd, sys
+uid, gid = int(sys.argv[1]), int(sys.argv[2])
+os.initgroups(pwd.getpwuid(uid).pw_name, gid)
+os.setgid(gid)
+os.setuid(uid)
+os.execvp(sys.argv[3], sys.argv[3:])
+' "$user" "$group" "$@"

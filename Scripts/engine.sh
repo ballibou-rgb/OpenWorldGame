@@ -31,7 +31,7 @@ level() {
 }
 
 cmd_check() {
-  local cmd parent disk ram swap out
+  local cmd parent disk ram swap out libs
   if [ "$(id -u)" -eq 0 ]; then bad "Als root gestartet, bitte normalen Benutzer verwenden"; fi
 
   if [ "$(uname -m)" = x86_64 ]; then ok "Architektur: x86_64"
@@ -75,11 +75,13 @@ cmd_check() {
   if getconf GNU_LIBC_VERSION >/dev/null 2>&1; then ok "C-Bibliothek: $(getconf GNU_LIBC_VERSION)"
   else bad "Keine glibc gefunden. Mit musl laeuft Unreal nicht."; fi
 
-  for cmd in git curl python3 xz unzip ssh setpriv ionice findmnt; do
+  for cmd in git curl python3 xz unzip ssh ionice findmnt; do
     if command -v "$cmd" >/dev/null; then ok "Programm: $cmd"
     else bad "Programm fehlt: $cmd (Pakete: siehe Docs/LINUX.md)"; fi
   done
-  if ! ldconfig -p 2>/dev/null | grep -q libicuuc && ! /sbin/ldconfig -p 2>/dev/null | grep -q libicuuc; then
+  # Erst ganz einlesen: Mit pipefail wuerde "ldconfig | grep -q" auch bei einem Treffer manchmal scheitern.
+  libs="$(PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null || true)"
+  if ! grep -q libicuuc <<<"$libs"; then
     warn "Bibliothek ICU nicht gefunden, die Build-Werkzeuge brauchen sie moeglicherweise (siehe Docs/LINUX.md)"
   fi
 
