@@ -44,6 +44,15 @@ venv/bin/python -c "import torch; print(torch.cuda.get_device_name(0))"
 
 Erfolg: Die letzte Zeile zeigt `NVIDIA GeForce RTX 2060`.
 
+### Ältere Karten (GTX 9xx und 10xx) oder Treiber 550
+Die Pakete `cu128` und `cu130` laufen auf diesen Karten nicht mehr, auch nicht mit neuem Treiber. Meldung ohne diesen Schritt:
+`The NVIDIA driver on your system is too old`. Hier gehört `cu126` hinein, Treiber 550 darf bleiben:
+
+```bash
+venv/bin/pip uninstall -y torch torchvision torchaudio
+venv/bin/pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126
+```
+
 ## 3. Modell laden
 SDXL Base 1.0, etwa 7 GB, Lizenz CreativeML Open RAIL++-M (kommerzielle Nutzung erlaubt, mit Nutzungsregeln).
 
