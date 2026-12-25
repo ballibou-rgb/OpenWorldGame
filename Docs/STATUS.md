@@ -39,4 +39,5 @@ Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
 - Figuren, Bäume und Felsen sind Grundformen als Platzhalter.
 - Biome, Tiere und Stufen existieren nur als Daten, noch ohne Spielmechanik.
 - Noch nicht begonnen: Hunger/Durst/Temperatur, Kampf, Bauen, Ackerbau, Tag/Nacht, Diplomatie, Quests, große Karte
-- Rechner zum Bauen: Der WebServer (3,8 GB RAM) reicht nur zum Betrieb des Prototyps
+- Es gibt keinen passenden PC: Gebaut wird mit `Scripts/cloud-build.sh` auf einem Mietserver. Zum Spielen und für
+  Grafiken fehlt noch ein Rechner mit Grafikkarte. Der WebServer (3,8 GB RAM) reicht nur zum Betrieb des Prototyps.
