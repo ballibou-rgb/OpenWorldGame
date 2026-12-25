@@ -11,7 +11,7 @@ case "${1:-}" in
   *) echo "Aufruf: $0 server|client" >&2; exit 2 ;;
 esac
 
-echo "Baue mit $OWG_JOBS Aufgaben gleichzeitig ($RAM_GB GB RAM)"
+echo "Baue mit $OWG_JOBS Aufgaben gleichzeitig ($RAM_GB GB RAM frei)"
 LOG="$ROOT/Dist/build-$1.log"
 mkdir -p "$ROOT/Dist"
 if ! run_ue "$UE_DIR/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
