@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"servers": [
+		{
+			"name": "Testserver datanet",
+			"description": "Erster Prototyp, nur im eigenen Netz erreichbar",
+			"address": "10.10.1.1",
+			"port": 7777,
+			"mode": "War",
+			"warDelayMinutes": 30,
+			"epochs": "Mixed",
+			"maxPlayers": 16,
+			"resourceMultiplier": 1.0,
+			"region": "DE"
+		}
+	]
+}

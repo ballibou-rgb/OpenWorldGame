@@ -30,8 +30,8 @@ template<class T> std::remove_reference_t<T>&& MoveTemp(T&& t){return static_cas
 namespace ESearchCase{enum Type{IgnoreCase};}
 struct FName; struct FStringView{};
 template<class T> struct TArray{ int32 Num()const{return 0;} bool IsEmpty()const; bool IsValidIndex(int32)const; T& operator[](int32); const T& operator[](int32)const; T& AddDefaulted_GetRef(); int32 Add(const T&); T& Add_GetRef(const T&); void Append(const TArray&); void Reset(); T* begin();T* end(); TArray(); TArray(std::initializer_list<T>); bool Contains(const T&)const; void RemoveAt(int32); int32 Remove(const T&); template<class P> T* FindByPredicate(P){return 0;} template<class P> const T* FindByPredicate(P)const{return 0;} template<class P> bool ContainsByPredicate(P)const{return false;} template<class P> int32 RemoveAll(P){return 0;} const T* begin()const; const T* end()const; };
-struct FString{ FString(); FString(const TCHAR*); template<class...A> static FString Printf(const TCHAR* f,const A&...){ static_assert((std::is_trivially_copyable_v<A>&&...)); return {};} const TCHAR* operator*()const; bool IsEmpty()const; int32 Len()const; bool Equals(const FString&,ESearchCase::Type)const; FString TrimStartAndEnd()const; void Reset(); FString& operator+=(const FString&); const TCHAR* begin()const;const TCHAR*end()const; };
-FString operator/(const FString&,const TCHAR*);FString operator/(const FString&,const FString&);FString operator+(const FString&,const TCHAR*); bool operator==(const FString&,const FString&);
+struct FString{ FString(); FString(const TCHAR*); template<class...A> static FString Printf(const TCHAR* f,const A&...){ static_assert((std::is_trivially_copyable_v<A>&&...)); return {};} const TCHAR* operator*()const; bool IsEmpty()const; int32 Len()const; bool Equals(const FString&,ESearchCase::Type)const; FString TrimStartAndEnd()const; FString Left(int32)const; void Reset(); FString& operator+=(const FString&); const TCHAR* begin()const;const TCHAR*end()const; };
+FString operator/(const FString&,const TCHAR*);FString operator/(const FString&,const FString&);FString operator+(const FString&,const TCHAR*); bool operator==(const FString&,const FString&); FString operator+(const TCHAR*,const FString&);
 struct FName{ FName(); FName(const TCHAR*); FString ToString()const; bool operator==(const FName&)const; bool operator==(const TCHAR*)const; bool IsNone()const; };
 struct FText{ static FText FromString(const FString&); static FText GetEmpty(); FString ToString()const; };
 template<class K,class V> struct TPair{K Key;V Value;}; template<class T> struct TSet{TSet();void Add(const T&);TSet(std::initializer_list<T>);bool Contains(const T&)const;}; template<class K,class V> struct TMap{ V& FindOrAdd(const K&); TMap(); TMap(std::initializer_list<TPair<K,V>>); const V* Find(const K&)const; int32 Remove(const K&); V FindRef(const K&)const; bool Contains(const K&)const; TPair<K,V>*begin();TPair<K,V>*end();const TPair<K,V>*begin()const;const TPair<K,V>*end()const;  V& Add(const K&,const V&); V* Find(const K&); };
@@ -114,8 +114,8 @@ struct UInputMappingContext:UObject{FEnhancedActionKeyMapping& MapKey(const UInp
 struct UEnhancedInputComponent:UInputComponent{ template<class U,class V> void BindAction(const UInputAction*,ETriggerEvent,U*,void(V::*)()); template<class U,class V> void BindAction(const UInputAction*,ETriggerEvent,U*,void(V::*)(const FInputActionValue&)); };
 struct UEnhancedInputLocalPlayerSubsystem:USubsystem{void AddMappingContext(const UInputMappingContext*,int32);};
 // Slate
-struct SWidget{}; template<class T> struct TSharedPtr; template<class T> struct TSharedRef{ template<class U,class=std::enable_if_t<std::is_convertible_v<U*,T*>>> TSharedRef(const TSharedRef<U>&); TSharedRef(const TSharedRef&); T* operator->()const; };
-template<class T> struct TSharedPtr{ TSharedPtr(); TSharedPtr(std::nullptr_t); template<class U,class=std::enable_if_t<std::is_convertible_v<U*,T*>>> TSharedPtr(const TSharedRef<U>&); explicit operator bool()const; bool operator!()const; T* operator->()const; TSharedRef<T> ToSharedRef()const; };
+struct SWidget{}; enum class ESPMode{NotThreadSafe,ThreadSafe}; template<class T,ESPMode=ESPMode::ThreadSafe> struct TSharedPtr; template<class T,ESPMode=ESPMode::ThreadSafe> struct TSharedRef{ template<class U,class=std::enable_if_t<std::is_convertible_v<U*,T*>>> TSharedRef(const TSharedRef<U>&); TSharedRef(const TSharedRef&); T* operator->()const; };
+template<class T,ESPMode> struct TSharedPtr{ TSharedPtr(); TSharedPtr(std::nullptr_t); template<class U,class=std::enable_if_t<std::is_convertible_v<U*,T*>>> TSharedPtr(const TSharedRef<U>&); explicit operator bool()const; bool operator!()const; T* operator->()const; T& operator*()const; bool IsValid()const; TSharedRef<T> ToSharedRef()const; };
 struct UGameViewportClient:UObject{ void AddViewportWidgetContent(TSharedRef<SWidget>,int32=0); void RemoveViewportWidgetContent(TSharedRef<SWidget>); };
 struct ULocalPlayer:UObject{ TObjectPtr<UGameViewportClient> ViewportClient; template<class T> static T* GetSubsystem(const ULocalPlayer*); };
 struct ULocalPlayerSubsystem:USubsystem{ virtual void PlayerControllerChanged(APlayerController*){} template<class T=ULocalPlayer> T* GetLocalPlayer()const; };
@@ -132,7 +132,7 @@ struct STextBlock:SWidget{ struct FArguments{typedef FArguments Self; ARG(FText,
 struct SEditableTextBox:SWidget{ struct FArguments{typedef FArguments Self; ARG(FText,Text) ARG(FText,HintText)}; FText GetText()const; };
 struct SButton:SWidget{ struct FArguments{typedef FArguments Self; template<class U,class...P,class...A> Self& OnClicked(U*,FReply(U::*)(P...),A...); Self& operator[](const TSharedRef<SWidget>&);}; };
 struct SBorder:SWidget{ struct FArguments{typedef FArguments Self; ARG(const FSlateBrush*,BorderImage) ARG(FLinearColor,BorderBackgroundColor) ARG(EHorizontalAlignment,HAlign) ARG(EVerticalAlignment,VAlign) Self& operator[](const TSharedRef<SWidget>&);}; };
-struct SVerticalBox:SWidget{ struct FArguments{typedef FArguments Self; ARG(EVisibility,Visibility) Self& operator+(FSlotArgs&);}; static FSlotArgs& Slot(); FSlotArgs& AddSlot(); };
+struct SVerticalBox:SWidget{ void ClearChildren(); struct FArguments{typedef FArguments Self; ARG(EVisibility,Visibility) Self& operator+(FSlotArgs&);}; static FSlotArgs& Slot(); FSlotArgs& AddSlot(); };
 struct SHorizontalBox:SWidget{ struct FArguments{typedef FArguments Self; Self& operator+(FSlotArgs&);}; static FSlotArgs& Slot(); FSlotArgs& AddSlot(); }; typedef SHorizontalBox SScrollBox;
 template<class T> struct TDecl{ TSharedRef<T> operator<<=(const typename T::FArguments&)const; }; template<class T> TDecl<T> MkDecl(TSharedPtr<T>&);
 #define SNew(T,...) TDecl<T>()<<=typename_##T()
@@ -153,3 +153,12 @@ B(uint8)B(int32)B(int64)B(float)B(double)B(const TCHAR*)B(const FString&)B(FName
 #undef B
 bool GetColumnValueByIndex(int32,int32&)const;bool GetColumnValueByIndex(int32,int64&)const;bool GetColumnValueByIndex(int32,double&)const;bool GetColumnValueByIndex(int32,FString&)const; };
 template<class T> struct TFunction; template<class R,class...A> struct TFunction<R(A...)>{ TFunction(); TFunction(std::nullptr_t); template<class F,class=std::enable_if_t<std::is_invocable_r_v<R,F,A...>>> TFunction(F&&){} explicit operator bool()const; bool operator!()const; R operator()(A...)const; };
+struct FJsonObject; struct FJsonValue{ bool TryGetObject(const TSharedPtr<FJsonObject>*&)const; };
+struct FJsonObject{ bool TryGetStringField(const TCHAR*,FString&)const; bool TryGetNumberField(const TCHAR*,int32&)const; bool TryGetArrayField(const TCHAR*,const TArray<TSharedPtr<FJsonValue>>*&)const; };
+template<class C=TCHAR> struct TJsonReader{}; template<class C=TCHAR> struct TJsonReaderFactory{ static TSharedRef<TJsonReader<C>> Create(const FString&); };
+struct FJsonSerializer{ static bool Deserialize(const TSharedRef<TJsonReader<>>&,TSharedPtr<FJsonObject>&); };
+struct IHttpResponse{ int32 GetResponseCode()const; const TArray<uint8>& GetContent()const; FString GetContentAsString()const; }; struct IHttpRequest;
+typedef TSharedPtr<IHttpRequest,ESPMode::ThreadSafe> FHttpRequestPtr; typedef TSharedPtr<IHttpResponse,ESPMode::ThreadSafe> FHttpResponsePtr;
+struct FHttpRequestCompleteDelegate{ template<class U> void BindSP(U*,void(U::*)(FHttpRequestPtr,FHttpResponsePtr,bool)); };
+struct IHttpRequest{ void SetURL(const FString&); void SetVerb(const FString&); void SetTimeout(float); FHttpRequestCompleteDelegate& OnProcessRequestComplete(); bool ProcessRequest(); };
+struct FHttpModule{ static FHttpModule& Get(); TSharedRef<IHttpRequest,ESPMode::ThreadSafe> CreateRequest(); };

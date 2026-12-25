@@ -1,13 +1,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Interfaces/IHttpRequest.h"
 #include "OWGTypes.h"
 #include "Widgets/SCompoundWidget.h"
 
 class AOWGPlayerController;
 class SEditableTextBox;
+class SVerticalBox;
+struct FOWGServerInfo;
 
-/** Eingabe der Server-Adresse */
+/** Auswahl aus der Serverliste oder Eingabe einer Adresse von Hand */
 class SOWGConnectMenu : public SCompoundWidget
 {
 public:
@@ -20,9 +23,16 @@ public:
 
 private:
 	FReply Connect();
+	FReply ConnectTo(FString Target);
+	FReply LoadList();
+	void HandleListLoaded(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
+	void ShowServers(const TArray<FOWGServerInfo>& Servers);
+	/** Ersetzt die Liste durch eine einzelne Zeile. */
+	void ShowListMessage(const FString& Text);
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	TSharedPtr<SEditableTextBox> Address;
+	TSharedPtr<SVerticalBox> ServerBox;
 };
 
 /** Vorhandene Charaktere waehlen oder einen neuen erstellen */

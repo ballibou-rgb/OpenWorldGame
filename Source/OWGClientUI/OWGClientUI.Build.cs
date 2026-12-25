@@ -6,6 +6,6 @@ public class OWGClientUI : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "OWGCore" });
-		PrivateDependencyModuleNames.AddRange(new[] { "InputCore", "Slate", "SlateCore", "OWGData", "OWGSurvival", "OWGWorld", "OpenWorldGame" });
+		PrivateDependencyModuleNames.AddRange(new[] { "InputCore", "HTTP", "Json", "Slate", "SlateCore", "OWGData", "OWGSurvival", "OWGWorld", "OpenWorldGame" });
 	}
 }

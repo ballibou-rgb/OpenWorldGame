@@ -1,8 +1,12 @@
 #include "SOWGMenus.h"
 
+#include "HttpModule.h"
+#include "Interfaces/IHttpResponse.h"
+#include "OWGClientConfig.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGPlayerController.h"
+#include "OWGServerList.h"
 #include "OWGSlateHelpers.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
@@ -47,19 +51,95 @@ void SOWGConnectMenu::Construct(const FArguments& InArgs)
 	Player = InArgs._Player;
 
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
-	AddRow(Box, MakeText(TEXT("Mit Server verbinden"), 24));
+	AddRow(Box, MakeText(TEXT("Server wählen"), 24));
 	if (!InArgs._Message.IsEmpty())
 	{
 		AddRow(Box, MakeText(InArgs._Message, 14));
 	}
+	AddRow(Box, SAssignNew(ServerBox, SVerticalBox));
+	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGConnectMenu::LoadList)[MakeText(TEXT("Liste neu laden"), 12)]);
+	AddRow(Box, MakeText(TEXT("Oder Adresse eingeben"), 16));
 	AddRow(Box, SAssignNew(Address, SEditableTextBox).Text(FText::FromString(TEXT("127.0.0.1:7777"))));
 	AddRow(Box, SNew(SButton).OnClicked(this, &SOWGConnectMenu::Connect)[MakeText(TEXT("Verbinden"), 16)]);
 	ChildSlot[MakeScreen(Box)];
+
+	LoadList();
+}
+
+FReply SOWGConnectMenu::LoadList()
+{
+	const FString Url = UOWGClientConfig::GetServerListUrl();
+	if (Url.IsEmpty())
+	{
+		ShowListMessage(TEXT("Keine Serverliste eingestellt."));
+		return FReply::Handled();
+	}
+
+	ShowListMessage(TEXT("Serverliste wird geladen ..."));
+	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request = FHttpModule::Get().CreateRequest();
+	Request->SetURL(Url);
+	Request->SetVerb(TEXT("GET"));
+	Request->SetTimeout(10.f);
+	Request->OnProcessRequestComplete().BindSP(this, &SOWGConnectMenu::HandleListLoaded);
+	Request->ProcessRequest();
+	return FReply::Handled();
+}
+
+void SOWGConnectMenu::HandleListLoaded(FHttpRequestPtr, FHttpResponsePtr Response, bool bConnected)
+{
+	constexpr int32 MaxBytes = 1024 * 1024;
+	TArray<FOWGServerInfo> Servers;
+	if (!bConnected || !Response.IsValid() || Response->GetResponseCode() != 200)
+	{
+		ShowListMessage(TEXT("Die Serverliste ist gerade nicht erreichbar."));
+	}
+	else if (Response->GetContent().Num() > MaxBytes || !OWGServerList::Parse(Response->GetContentAsString(), Servers))
+	{
+		ShowListMessage(TEXT("Die Serverliste ist fehlerhaft."));
+	}
+	else if (Servers.IsEmpty())
+	{
+		ShowListMessage(TEXT("Zurzeit sind keine Server eingetragen."));
+	}
+	else
+	{
+		ShowServers(Servers);
+	}
+}
+
+void SOWGConnectMenu::ShowListMessage(const FString& Text)
+{
+	ServerBox->ClearChildren();
+	AddRow(ServerBox.ToSharedRef(), MakeText(Text, 14));
+}
+
+void SOWGConnectMenu::ShowServers(const TArray<FOWGServerInfo>& Servers)
+{
+	ServerBox->ClearChildren();
+	for (const FOWGServerInfo& Server : Servers)
+	{
+		const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox);
+		AddRow(Lines, MakeText(Server.Name, 16), 2.f);
+		if (!Server.Details.IsEmpty())
+		{
+			AddRow(Lines, MakeText(Server.Details, 11), 1.f);
+		}
+		if (!Server.Description.IsEmpty())
+		{
+			AddRow(Lines, MakeText(Server.Description, 11), 1.f);
+		}
+		const FString Target = FString::Printf(TEXT("%s:%d"), *Server.Address, Server.Port);
+		AddRow(ServerBox.ToSharedRef(), SNew(SButton).OnClicked(this, &SOWGConnectMenu::ConnectTo, Target)[Lines], 3.f);
+	}
 }
 
 FReply SOWGConnectMenu::Connect()
 {
-	const FString Target = Address->GetText().ToString().TrimStartAndEnd();
+	return ConnectTo(Address->GetText().ToString().TrimStartAndEnd());
+}
+
+FReply SOWGConnectMenu::ConnectTo(FString Target)
+{
 	if (Player.IsValid() && !Target.IsEmpty())
 	{
 		Player->ClientTravel(Target, TRAVEL_Absolute);
