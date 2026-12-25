@@ -267,6 +267,9 @@ FReply SOWGSettingsMenu::ShowControls()
 	AddChoice(Box, TEXT("Maus hoch und runter umkehren"),
 		[] { return FString(UOWGPlayerSettings::Get().bInvertMouseY ? TEXT("An") : TEXT("Aus")); },
 		[](int32) { UOWGPlayerSettings::Get().bInvertMouseY = !UOWGPlayerSettings::Get().bInvertMouseY; });
+	AddChoice(Box, TEXT("Bildrate und Ping anzeigen (F10)"),
+		[] { return FString(UOWGPlayerSettings::Get().bShowStats ? TEXT("An") : TEXT("Aus")); },
+		[](int32) { UOWGPlayerSettings::Get().bShowStats = !UOWGPlayerSettings::Get().bShowStats; });
 	AddPlayerSlider(Box, TEXT("Sichtfeld"), 60.f, 120.f, 1.f, TEXT(" Grad"), Settings.FieldOfView);
 	Content->SetContent(Box);
 	return FReply::Handled();

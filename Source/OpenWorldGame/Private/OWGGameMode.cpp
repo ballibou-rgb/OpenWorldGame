@@ -5,6 +5,7 @@
 #include "GameFramework/GameSession.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/SecureHash.h"
@@ -212,6 +213,18 @@ void AOWGGameMode::StartWorld()
 	Timers.SetTimer(SpoilageTimer, this, &AOWGGameMode::TickSpoilage, 60.f, /*bLoop*/ true);
 	ReadServerMessage();
 	Timers.SetTimer(MessageTimer, this, &AOWGGameMode::ReadServerMessage, 5.f, /*bLoop*/ true);
+	Timers.SetTimer(MeasureTimer, this, &AOWGGameMode::MeasureTicks, 2.f, /*bLoop*/ true);
+}
+
+void AOWGGameMode::MeasureTicks()
+{
+	const double Now = FPlatformTime::Seconds();
+	if (MeasuredTime > 0.0 && Now > MeasuredTime)
+	{
+		GetWorldState()->ServerTicks = FMath::RoundToInt32(double(GFrameCounter - MeasuredFrame) / (Now - MeasuredTime));
+	}
+	MeasuredFrame = GFrameCounter;
+	MeasuredTime = Now;
 }
 
 void AOWGGameMode::ReadServerMessage()

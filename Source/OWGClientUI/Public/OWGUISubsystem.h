@@ -65,6 +65,9 @@ private:
 	FText GetNoticeText() const;
 	/** Die letzten Zeilen, beim Schreiben auch aeltere */
 	FText GetChatText() const;
+	/** Bildrate, Ping, Serverleistung. Leer, wenn abgeschaltet. */
+	FText GetStatsText() const;
+	void ToggleStats();
 	/** Nachricht des Betreibers, leer ohne Server */
 	FText GetServerMessage() const;
 	/** Dieselbe Nachricht, aber nur kurz nach dem Betreten der Welt oder einer Aenderung */
@@ -89,6 +92,8 @@ private:
 	TArray<FChatLine> ChatLines;
 	EOWGChatChannel ChatChannel = EOWGChatChannel::World;
 	bool bTyping = false;
+	/** Geglaettete Dauer eines Bildes in Sekunden, damit die Anzeige nicht zappelt */
+	mutable double FrameSeconds = 0.0;
 	/** Merken sich beim Zeichnen, seit wann die Nachricht zu sehen ist. */
 	mutable FString ShownServerMessage;
 	mutable double ServerMessageTime = 0.0;

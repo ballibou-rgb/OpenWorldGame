@@ -36,6 +36,10 @@ public:
 	UPROPERTY(Config)
 	bool bInvertMouseY = false;
 
+	/** Bildrate, Ping und Serverleistung oben links (F10) */
+	UPROPERTY(Config)
+	bool bShowStats = false;
+
 	/** Sichtfeld in Grad */
 	UPROPERTY(Config)
 	float FieldOfView = 90.f;

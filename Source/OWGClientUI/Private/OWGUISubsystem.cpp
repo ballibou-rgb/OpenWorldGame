@@ -6,6 +6,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerState.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
 #include "OWGBiomeMap.h"
@@ -77,6 +78,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnChat.AddUObject(this, &UOWGUISubsystem::AddChatLine);
 	Player->OnOpenChat.AddUObject(this, &UOWGUISubsystem::ShowChat);
 	Player->OnShowPlayers.AddUObject(this, &UOWGUISubsystem::ShowPlayers);
+	Player->OnToggleStats.AddUObject(this, &UOWGUISubsystem::ToggleStats);
 	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
 	ApplyPlayerSettings();
@@ -275,7 +277,30 @@ TSharedRef<SWidget> UOWGUISubsystem::MakeHud()
 		.Hand(Bind(&UOWGUISubsystem::GetInventoryText))
 		.ServerMessage(Bind(&UOWGUISubsystem::GetNewServerMessage))
 		.Notice(Bind(&UOWGUISubsystem::GetNoticeText))
-		.Chat(Bind(&UOWGUISubsystem::GetChatText));
+		.Chat(Bind(&UOWGUISubsystem::GetChatText))
+		.Stats(Bind(&UOWGUISubsystem::GetStatsText));
+}
+
+void UOWGUISubsystem::ToggleStats()
+{
+	UOWGPlayerSettings& Settings = UOWGPlayerSettings::Get();
+	Settings.bShowStats = !Settings.bShowStats;
+	Settings.SaveConfig();
+}
+
+FText UOWGUISubsystem::GetStatsText() const
+{
+	const double Frame = FApp::GetDeltaTime();
+	FrameSeconds = FrameSeconds > 0.0 ? FrameSeconds + (Frame - FrameSeconds) * 0.05 : Frame;
+	const AOWGGameState* State = Player.IsValid() ? Player->GetWorld()->GetGameState<AOWGGameState>() : nullptr;
+	if (!UOWGPlayerSettings::Get().bShowStats || !State || FrameSeconds <= 0.0)
+	{
+		return FText::GetEmpty();
+	}
+	const APlayerState* Self = Player->PlayerState;
+	return FText::FromString(FString::Printf(TEXT("%d FPS  (%.1f ms)\nPing %d ms\nServer %d pro Sekunde\n%d online"),
+		FMath::RoundToInt32(1.0 / FrameSeconds), FrameSeconds * 1000.0,
+		Self ? FMath::RoundToInt32(Self->GetPingInMilliseconds()) : 0, State->ServerTicks, State->PlayerArray.Num()));
 }
 
 void UOWGUISubsystem::ShowChat(EOWGChatChannel Channel)

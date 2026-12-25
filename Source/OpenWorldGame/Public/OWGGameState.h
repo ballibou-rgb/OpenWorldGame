@@ -70,6 +70,10 @@ public:
 	UPROPERTY(Replicated)
 	FString ServerMessage;
 
+	/** Wie oft der Server gerade pro Sekunde rechnet. Weniger als NetServerMaxTickRate heisst: ueberlastet. */
+	UPROPERTY(Replicated)
+	int32 ServerTicks = 0;
+
 private:
 	UFUNCTION()
 	void OnRep_WorldCode();

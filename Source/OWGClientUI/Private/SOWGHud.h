@@ -39,6 +39,7 @@ public:
 		/** Nachricht des Betreibers, oben in der Mitte. Leer = keine Tafel. */
 		SLATE_ARGUMENT(TFunction<FText()>, ServerMessage)
 		SLATE_ARGUMENT(TFunction<FText()>, Chat)
+		SLATE_ARGUMENT(TFunction<FText()>, Stats)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);

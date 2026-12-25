@@ -131,6 +131,7 @@ private:
 	void TickSpoilage();
 	/** Uebernimmt die Nachricht des Betreibers aus ihrer Datei. */
 	void ReadServerMessage();
+	void MeasureTicks();
 	float GetFeltTemperature(const AOWGCharacter* Character) const;
 	bool IsUnderRoof(const AOWGCharacter* Character) const;
 	bool IsBuildingNear(const FVector& Location, double Distance, TFunctionRef<bool(const AOWGBuilding&)> Filter) const;
@@ -283,6 +284,9 @@ private:
 	FTimerHandle BuildingTimer;
 	FTimerHandle SpoilageTimer;
 	FTimerHandle MessageTimer;
+	FTimerHandle MeasureTimer;
+	uint64 MeasuredFrame = 0;
+	double MeasuredTime = 0.0;
 
 	UPROPERTY()
 	TArray<TObjectPtr<AOWGBuilding>> Buildings;

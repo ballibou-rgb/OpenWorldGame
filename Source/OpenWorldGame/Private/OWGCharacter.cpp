@@ -203,6 +203,7 @@ void AOWGCharacter::CreateInput()
 	WorldChatAction = MakeAction(EInputActionValueType::Boolean);
 	AllyChatAction = MakeAction(EInputActionValueType::Boolean);
 	PlayersAction = MakeAction(EInputActionValueType::Boolean);
+	StatsAction = MakeAction(EInputActionValueType::Boolean);
 	BuildMenuAction = MakeAction(EInputActionValueType::Boolean);
 	InventoryAction = MakeAction(EInputActionValueType::Boolean);
 	SnapAction = MakeAction(EInputActionValueType::Boolean);
@@ -252,6 +253,7 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(WorldChatAction, EKeys::Enter);
 	InputMapping->MapKey(AllyChatAction, EKeys::V);
 	InputMapping->MapKey(PlayersAction, EKeys::P);
+	InputMapping->MapKey(StatsAction, EKeys::F10);
 	InputMapping->MapKey(RotateAction, EKeys::R);
 	InputMapping->MapKey(CancelAction, EKeys::RightMouseButton);
 }
@@ -290,6 +292,7 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(WorldChatAction, ETriggerEvent::Started, this, &AOWGCharacter::OpenWorldChat);
 	Input->BindAction(AllyChatAction, ETriggerEvent::Started, this, &AOWGCharacter::OpenAllyChat);
 	Input->BindAction(PlayersAction, ETriggerEvent::Started, this, &AOWGCharacter::RequestPlayers);
+	Input->BindAction(StatsAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleStats);
 	Input->BindAction(BuildMenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleBuildMenu);
 	Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleInventory);
 	Input->BindAction(SnapAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleSnapping);
@@ -450,6 +453,14 @@ void AOWGCharacter::RequestPlayers()
 	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
 	{
 		Player->ServerRequestPlayers();
+	}
+}
+
+void AOWGCharacter::ToggleStats()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->OnToggleStats.Broadcast();
 	}
 }
 

@@ -245,6 +245,7 @@ public:
 	FSimpleMulticastDelegate OnToggleMenu;
 	FSimpleMulticastDelegate OnToggleMap;
 	FSimpleMulticastDelegate OnTogglePause;
+	FSimpleMulticastDelegate OnToggleStats;
 	FSimpleMulticastDelegate OnToggleBuildMenu;
 	FSimpleMulticastDelegate OnToggleInventory;
 
