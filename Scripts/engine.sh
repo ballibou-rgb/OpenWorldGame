@@ -9,7 +9,6 @@ UE_TAG="${UE_TAG:-5.8.4-release}"
 UE_REPO="${UE_REPO:-git@github.com:EpicGames/UnrealEngine.git}"
 
 MIN_DISK_GB=200; GOOD_DISK_GB=300
-MIN_RAM_GB=15;   GOOD_RAM_GB=31   # 16/32-GB-Maschinen melden etwas weniger
 
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}"
@@ -51,15 +50,17 @@ cmd_check() {
     bad "$parent ist mit 'noexec' eingehaengt, dort kann die Engine nicht laufen"
   else ok "Speicherort: $UE_DIR"; fi
 
-  ram="$(awk '/^MemTotal/{print int($2/1048576)}' /proc/meminfo)"
-  swap="$(awk '/^SwapTotal/{print int($2/1048576)}' /proc/meminfo)"
-  level "$ram" "$MIN_RAM_GB" "$GOOD_RAM_GB" "Arbeitsspeicher"
-  if [ "$ram" -lt "$GOOD_RAM_GB" ] && [ "$swap" -lt 16 ]; then
-    warn "Swap: $swap GB (bei wenig RAM mindestens 16 GB einrichten)"
+  if [ "$LIMIT_MB" -lt "$MIN_LIMIT_MB" ]; then
+    bad "Gerade frei: $RAM_MB MB RAM, das reicht nicht einmal fuer eine Aufgabe"
+  else
+    ok "Gerade frei: $RAM_MB MB RAM. Der Build nutzt hoechstens $LIMIT_MB MB und $OWG_JOBS Aufgabe(n) gleichzeitig"
   fi
-
-  if [ "$RAM_GB" -lt "$MIN_FREE_GB" ]; then bad "Gerade frei: $RAM_GB GB RAM (mindestens $MIN_FREE_GB GB)"
-  else ok "Gerade frei: $RAM_GB GB RAM, der Build nutzt hoechstens $((RAM_GB - RESERVE_GB)) GB und $OWG_JOBS Aufgaben"; fi
+  if [ $((LIMIT_MB + LIMIT_SWAP_MB)) -lt "$WANTED_MB" ]; then
+    warn "RAM und Auslagerung fuer den Build: $((LIMIT_MB + LIMIT_SWAP_MB)) MB. Unter $WANTED_MB MB koennen grosse Schritte abbrechen."
+    echo "           Abhilfe: Scripts/add-swap.sh"
+  else
+    ok "RAM und Auslagerung fuer den Build: $((LIMIT_MB + LIMIT_SWAP_MB)) MB"
+  fi
   if ram_limit_works; then ok "RAM-Grenze greift"
   else bad "RAM-Grenze greift nicht (als normaler Benutzer direkt per SSH angemeldet?)"; fi
 

@@ -10,8 +10,8 @@ OUT="$ROOT/Dist"
 
 [ "$(id -u)" -eq 0 ] || { echo "Bitte als root ausfuehren." >&2; exit 1; }
 command -v docker >/dev/null || { echo "Docker fehlt: apt install -y docker.io" >&2; exit 1; }
-ram="$(awk '/^MemTotal/{print int($2/1048576)}' /proc/meminfo)"
-[ "$ram" -ge 15 ] || { echo "Nur $ram GB RAM, noetig sind mindestens 16 GB." >&2; exit 1; }
+. "$ROOT/Scripts/env.sh"
+[ "$LIMIT_MB" -ge "$MIN_LIMIT_MB" ] || { echo "Nur $RAM_MB MB RAM frei, das reicht nicht." >&2; exit 1; }
 
 echo "=== 1/3 Engine laden ($IMAGE)"
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -25,11 +25,9 @@ mkdir -p "$WORK" "$OUT"
 rm -rf "$WORK"/{Config,Content,Scripts,Source,Dist}
 git -C "$ROOT" archive HEAD | tar -x -C "$WORK"
 chown -R 1000:1000 "$WORK"
-# Der Container bekommt eine feste RAM-Grenze, 4 GB bleiben fuer den Rest des Systems.
-free_gb="$(awk '/^MemAvailable/{print int($2/1048576)}' /proc/meminfo)"
-[ "$free_gb" -ge 14 ] || { echo "Nur $free_gb GB RAM frei, noetig sind mindestens 14 GB." >&2; exit 1; }
-limit="$((free_gb - 4))g"
-in_container() { docker run --rm --memory "$limit" --memory-swap "$limit" -e OWG_LIMITED_OUTSIDE=1 -v "$WORK:/project" -w /project "$IMAGE" bash -c "$1"; }
+# Der Container bekommt feste Grenzen, der Rest bleibt fuer das System.
+in_container() { docker run --rm --memory "${LIMIT_MB}m" --memory-swap "$((LIMIT_MB + LIMIT_SWAP_MB))m" --cpu-shares 200 \
+  -e OWG_LIMITED_OUTSIDE=1 -e OWG_JOBS="$OWG_JOBS" -v "$WORK:/project" -w /project "$IMAGE" bash -c "$1"; }
 in_container 'UE_DIR=/home/ue4/UnrealEngine Scripts/build.sh server' 2>&1 | tee "$OUT/build.log"
 
 echo "=== 3/3 Probestart (60 Sekunden)"
