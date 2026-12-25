@@ -1,6 +1,6 @@
 # Projekt-Status
 
-**Aktuell:** Der Code für den Vertical Slice (Phase 1 bis 5) ist geschrieben, aber noch nie mit der
+**Aktuell:** Der Code für den Vertical Slice und die Spielsysteme (Phase 6) ist geschrieben, aber noch nie mit der
 Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
 
 ## Phasen
@@ -11,6 +11,15 @@ Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
 | 3. Charakterwahl | Schlüssel, mehrere Charaktere, Epoche, Geschlecht | ja | nein |
 | 4. Interaktion | Rohstoffe abbauen, Werkzeuge, Inventar | ja | nein |
 | 5. Persistenz | SQLite, Autosave, Nachwachsen, mehrere Instanzen | ja | nein |
+| 6. Spielsysteme | siehe unten | ja | nein |
+
+### Phase 6
+- **Welt:** 18 Biome als Kacheln (2 x 1,6 km), Tag/Nacht, Jahreszeiten, Start je Epoche in einem anderen Biom
+- **Überleben:** Leben, Hunger, Durst, Ausdauer, Temperatur mit Kleidung und Feuer, Rauch unter Dächern ohne Kamin
+- **Handwerk und Bauen:** Rezepte und Bauteile je Epoche und Stufe, Bauen im Raster, Abreißen
+- **Ackerbau:** Acker anlegen, düngen, säen (nur im passenden Biom), bewässern, ernten
+- **Tiere:** Flucht, Jagd, Zähmen, regelmäßige Erträge, 4 Bosse
+- **Gesellschaft:** Aufgaben mit Stufenaufstieg, Gegenstände geben, Rezepte lehren, Gruppen, Diplomatie, PvP-Regeln
 
 ## Module
 `OWGCore` ← `OWGData` ← `OWGSurvival`, `OWGWorld`, dazu `OWGPersistence` ← `OpenWorldGame` ← `OWGClientUI` (nicht im Server)
@@ -27,6 +36,9 @@ Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
 4. Einer fällt einen Baum (E oder linke Maustaste): Beide sehen ihn fallen, das Holz landet im Inventar.
 5. Server mit Strg+C beenden und neu starten: Position, Inventar und der gefällte Baum sind unverändert.
 
+## Speicherort
+`echo 'OWG_BASE=/media/raid1/owg' > Scripts/local.env` legt Engine und Zwischenspeicher auf eine andere Platte.
+
 ## Entscheidungen
 - Engine: UE 5.8.4, eingefroren bis zum Ende des Vertical Slice
 - Modul- und Klassenpräfix: `OWG`
@@ -37,7 +49,8 @@ Unreal Engine kompiliert oder gestartet. Nächster Schritt ist der erste Build.
 - **Key-System:** Jeder wohlgeformte Schlüssel gilt als Account, und er geht unverschlüsselt über die Leitung.
   Vor einem öffentlichen Server braucht es den zentralen Key-Dienst und Verschlüsselung.
 - Figuren, Bäume und Felsen sind Grundformen als Platzhalter.
-- Biome, Tiere und Stufen existieren nur als Daten, noch ohne Spielmechanik.
-- Noch nicht begonnen: Hunger/Durst/Temperatur, Kampf, Bauen, Ackerbau, Tag/Nacht, Diplomatie, Quests, große Karte
+- Zahlen (Schaden, Hunger, Kosten, Wachstum) sind geschätzt und noch nie ausbalanciert worden.
+- Noch nicht begonnen: Reiten, Wagen und fahrende Schiffe, Schwimmen, Lagerkisten, Verderb, Ausrüstung anlegen
+  (es zählt das Beste im Inventar), Bauvorschau, Geschichte, echte Landschaft mit World Partition, Ton
 - Es gibt keinen passenden PC: Gebaut wird mit `Scripts/cloud-build.sh` auf einem Mietserver. Zum Spielen und für
   Grafiken fehlt noch ein Rechner mit Grafikkarte. Der WebServer (3,8 GB RAM) reicht nur zum Betrieb des Prototyps.

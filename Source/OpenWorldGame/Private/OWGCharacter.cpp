@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/DamageEvents.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -22,7 +23,9 @@
 #include "OWGDataSubsystem.h"
 #include "OWGGameMode.h"
 #include "OWGInventoryComponent.h"
+#include "OWGPlayerController.h"
 #include "OWGTypes.h"
+#include "OWGVitalsComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 AOWGCharacter::AOWGCharacter()
@@ -30,6 +33,7 @@ AOWGCharacter::AOWGCharacter()
 	SpawnCollisionHandlingMethod = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	GetCapsuleComponent()->InitCapsuleSize(40.f, 90.f);
 	Inventory = CreateDefaultSubobject<UOWGInventoryComponent>(TEXT("Inventory"));
+	Vitals = CreateDefaultSubobject<UOWGVitalsComponent>(TEXT("Vitals"));
 
 	// Die Figur dreht sich in Laufrichtung, die Kamera folgt der Maus.
 	bUseControllerRotationYaw = false;
@@ -100,14 +104,21 @@ void AOWGCharacter::OnRep_Appearance()
 
 void AOWGCharacter::CreateInput()
 {
-	MoveAction = NewObject<UInputAction>(this);
-	MoveAction->ValueType = EInputActionValueType::Axis2D;
-	LookAction = NewObject<UInputAction>(this);
-	LookAction->ValueType = EInputActionValueType::Axis2D;
-	JumpAction = NewObject<UInputAction>(this);
-	JumpAction->ValueType = EInputActionValueType::Boolean;
-	InteractAction = NewObject<UInputAction>(this);
-	InteractAction->ValueType = EInputActionValueType::Boolean;
+	auto MakeAction = [this](EInputActionValueType Type)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = Type;
+		return Action;
+	};
+	MoveAction = MakeAction(EInputActionValueType::Axis2D);
+	LookAction = MakeAction(EInputActionValueType::Axis2D);
+	JumpAction = MakeAction(EInputActionValueType::Boolean);
+	InteractAction = MakeAction(EInputActionValueType::Boolean);
+	NextItemAction = MakeAction(EInputActionValueType::Boolean);
+	PreviousItemAction = MakeAction(EInputActionValueType::Boolean);
+	UseAction = MakeAction(EInputActionValueType::Boolean);
+	DemolishAction = MakeAction(EInputActionValueType::Boolean);
+	MenuAction = MakeAction(EInputActionValueType::Boolean);
 
 	InputMapping = NewObject<UInputMappingContext>(this);
 
@@ -133,6 +144,11 @@ void AOWGCharacter::CreateInput()
 	InputMapping->MapKey(JumpAction, EKeys::SpaceBar);
 	InputMapping->MapKey(InteractAction, EKeys::E);
 	InputMapping->MapKey(InteractAction, EKeys::LeftMouseButton);
+	InputMapping->MapKey(NextItemAction, EKeys::MouseScrollDown);
+	InputMapping->MapKey(PreviousItemAction, EKeys::MouseScrollUp);
+	InputMapping->MapKey(UseAction, EKeys::F);
+	InputMapping->MapKey(DemolishAction, EKeys::X);
+	InputMapping->MapKey(MenuAction, EKeys::Tab);
 }
 
 void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -159,6 +175,11 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
 	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AOWGCharacter::RequestInteract);
+	Input->BindAction(NextItemAction, ETriggerEvent::Started, this, &AOWGCharacter::SelectNextItem);
+	Input->BindAction(PreviousItemAction, ETriggerEvent::Started, this, &AOWGCharacter::SelectPreviousItem);
+	Input->BindAction(UseAction, ETriggerEvent::Started, this, &AOWGCharacter::UseSelectedItem);
+	Input->BindAction(DemolishAction, ETriggerEvent::Started, this, &AOWGCharacter::Demolish);
+	Input->BindAction(MenuAction, ETriggerEvent::Started, this, &AOWGCharacter::ToggleMenu);
 }
 
 void AOWGCharacter::Move(const FInputActionValue& Value)
@@ -177,12 +198,73 @@ void AOWGCharacter::Look(const FInputActionValue& Value)
 	AddControllerPitchInput(-Delta.Y);
 }
 
-void AOWGCharacter::RequestInteract()
+FName AOWGCharacter::GetSelectedItem() const
 {
-	ServerInteract();
+	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	const TArray<FOWGItemStack>& Stacks = Inventory->GetStacks();
+	return Player && Stacks.IsValidIndex(Player->SelectedSlot) ? Stacks[Player->SelectedSlot].Item : FName();
 }
 
-void AOWGCharacter::ServerInteract_Implementation()
+void AOWGCharacter::ChangeSelection(int32 Step)
 {
-	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Interact(this);
+	AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	const int32 Count = Inventory->GetStacks().Num();
+	if (Player && Count > 0)
+	{
+		Player->SelectedSlot = (Player->SelectedSlot + Step + Count) % Count;
+	}
+}
+
+void AOWGCharacter::SelectNextItem()
+{
+	ChangeSelection(1);
+}
+
+void AOWGCharacter::SelectPreviousItem()
+{
+	ChangeSelection(-1);
+}
+
+void AOWGCharacter::UseSelectedItem()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->ServerUseItem(GetSelectedItem());
+	}
+}
+
+void AOWGCharacter::Demolish()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->ServerDemolish();
+	}
+}
+
+void AOWGCharacter::ToggleMenu()
+{
+	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
+	{
+		Player->OnToggleMenu.Broadcast();
+	}
+}
+
+void AOWGCharacter::RequestInteract()
+{
+	ServerInteract(GetSelectedItem());
+}
+
+void AOWGCharacter::ServerInteract_Implementation(FName SelectedItem)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Interact(this, SelectedItem);
+}
+
+float AOWGCharacter::TakeDamage(float Damage, const FDamageEvent&, AController*, AActor*)
+{
+	// Absichtlich ohne Super: Leben und Ruestung verwaltet der GameMode.
+	if (AOWGGameMode* GameMode = GetWorld()->GetAuthGameMode<AOWGGameMode>())
+	{
+		GameMode->DamagePlayer(this, Damage);
+	}
+	return Damage;
 }

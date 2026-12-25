@@ -2,10 +2,10 @@
 # Prueft den Linux-Buildserver, holt den UE5-Quellcode und baut die Engine.
 # Aufruf: Scripts/engine.sh check|fetch|build|verify
 set -euo pipefail
+. "$(cd "$(dirname "$0")" && pwd)/env.sh"
 
 # Engine-Version des Projekts. Nur bewusst und fuer alle gemeinsam aendern.
 UE_TAG="${UE_TAG:-5.8.4-release}"
-UE_DIR="${UE_DIR:-$HOME/UnrealEngine}"
 UE_REPO="${UE_REPO:-git@github.com:EpicGames/UnrealEngine.git}"
 
 MIN_DISK_GB=200; GOOD_DISK_GB=300
@@ -45,6 +45,12 @@ cmd_check() {
   if [ -d "$UE_DIR/.git" ]; then ok "Frei bei $UE_DIR: $disk GB (Quellcode schon vorhanden)"
   else level "$disk" "$MIN_DISK_GB" "$GOOD_DISK_GB" "Frei fuer $UE_DIR"; fi
 
+  # Manche Datenplatten sind so eingehaengt, dass dort keine Programme starten duerfen.
+  if [ ! -w "$parent" ]; then bad "Keine Schreibrechte in $parent fuer Benutzer $(id -un)"
+  elif findmnt -no OPTIONS -T "$parent" 2>/dev/null | grep -qw noexec; then
+    bad "$parent ist mit 'noexec' eingehaengt, dort kann die Engine nicht laufen"
+  else ok "Speicherort: $UE_DIR"; fi
+
   ram="$(awk '/^MemTotal/{print int($2/1048576)}' /proc/meminfo)"
   swap="$(awk '/^SwapTotal/{print int($2/1048576)}' /proc/meminfo)"
   level "$ram" "$MIN_RAM_GB" "$GOOD_RAM_GB" "Arbeitsspeicher"
@@ -79,11 +85,12 @@ cmd_fetch() {
       die "$UE_DIR enthaelt nicht $UE_TAG. Bitte pruefen oder UE_DIR anders setzen."
     echo "Quellcode $UE_TAG ist schon da."
   else
+    mkdir -p "$(dirname "$UE_DIR")"
     git clone --depth 1 --branch "$UE_TAG" "$UE_REPO" "$UE_DIR"
   fi
   cd "$UE_DIR"
-  ./Setup.sh
-  ./GenerateProjectFiles.sh
+  run_ue ./Setup.sh
+  run_ue ./GenerateProjectFiles.sh
   echo "Fertig. Weiter mit: Scripts/engine.sh build"
 }
 
@@ -93,7 +100,7 @@ cmd_build() {
   [ -x "$build" ] || die "Engine fehlt in $UE_DIR. Zuerst: Scripts/engine.sh fetch"
   for target in ShaderCompileWorker UnrealPak UnrealEditor; do
     echo "=== $target ==="
-    "$build" "$target" Linux Development -WaitMutex
+    run_ue "$build" "$target" Linux Development -WaitMutex
   done
   cmd_verify
 }

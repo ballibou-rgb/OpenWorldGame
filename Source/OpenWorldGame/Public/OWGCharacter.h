@@ -7,6 +7,7 @@
 class UInputAction;
 class UInputMappingContext;
 class UOWGInventoryComponent;
+class UOWGVitalsComponent;
 class UStaticMeshComponent;
 struct FInputActionValue;
 struct FOWGCharacterSummary;
@@ -29,6 +30,9 @@ public:
 	void SetIdentity(const FOWGCharacterSummary& Summary);
 
 	UOWGInventoryComponent* GetInventory() const { return Inventory; }
+	UOWGVitalsComponent* GetVitals() const { return Vitals; }
+
+	virtual float TakeDamage(float Damage, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
 	/** Nur Server: begrenzt, wie schnell ein Spieler zuschlagen kann */
 	double LastInteractTime = -1.0;
@@ -41,10 +45,17 @@ private:
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void RequestInteract();
+	void SelectNextItem();
+	void SelectPreviousItem();
+	void UseSelectedItem();
+	void Demolish();
+	void ToggleMenu();
+	FName GetSelectedItem() const;
+	void ChangeSelection(int32 Step);
 
 	/** Ohne Ziel: Was getroffen wird, bestimmt allein der Server. */
 	UFUNCTION(Server, Reliable)
-	void ServerInteract();
+	void ServerInteract(FName SelectedItem);
 
 	UFUNCTION()
 	void OnRep_Appearance();
@@ -57,6 +68,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UOWGInventoryComponent> Inventory;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UOWGVitalsComponent> Vitals;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Body;
@@ -75,4 +89,19 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> NextItemAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> PreviousItemAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> UseAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> DemolishAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> MenuAction;
 };

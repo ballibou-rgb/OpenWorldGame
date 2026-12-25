@@ -6,10 +6,14 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/PlatformTime.h"
+#include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGGameState.h"
 #include "OWGInventoryComponent.h"
 #include "OWGPlayerController.h"
+#include "OWGVitalsComponent.h"
+#include "SOWGGameMenu.h"
 #include "SOWGMenus.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SBoxPanel.h"
@@ -45,6 +49,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnShowCharacters.AddUObject(this, &UOWGUISubsystem::ShowCharacters);
 	Player->OnEnterWorld.AddUObject(this, &UOWGUISubsystem::ShowHud);
 	Player->OnNotify.AddUObject(this, &UOWGUISubsystem::Notify);
+	Player->OnToggleMenu.AddUObject(this, &UOWGUISubsystem::ShowGameMenu);
 
 	// Ohne Server gibt es nichts zu spielen, also nach einem fragen.
 	if (Player->GetNetMode() == NM_Standalone)
@@ -70,12 +75,28 @@ void UOWGUISubsystem::ShowCharacters(
 	SetWidget(SNew(SOWGCharacterMenu).Player(Player).Characters(Characters).Epochs(Epochs).Message(Message), true);
 }
 
+void UOWGUISubsystem::ShowGameMenu()
+{
+	SetWidget(
+		SNew(SOWGGameMenu)
+		.Player(Player)
+		.Notice_UObject(this, &UOWGUISubsystem::GetNoticeText)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
+		true);
+}
+
 void UOWGUISubsystem::ShowHud()
 {
 	const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Regular", 14);
 	SetWidget(
 		SNew(SVerticalBox)
 		.Visibility(EVisibility::HitTestInvisible)
+		+ SVerticalBox::Slot()
+		.AutoHeight()
+		.Padding(20.f)
+		[
+			SNew(STextBlock).Font(Font).Text_UObject(this, &UOWGUISubsystem::GetStatusText)
+		]
 		+ SVerticalBox::Slot()
 		.AutoHeight()
 		.Padding(20.f)
@@ -143,11 +164,36 @@ FText UOWGUISubsystem::GetInventoryText() const
 	}
 
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
-	FString Text = TEXT("Inventar   [E oder linke Maustaste: abbauen]\n");
-	for (const FOWGItemStack& Stack : Inventory->GetStacks())
+	const TArray<FOWGItemStack>& Stacks = Inventory->GetStacks();
+	FString Text = TEXT("Mausrad: wählen | E/Linksklick: benutzen, angreifen | F: essen | X: abreißen | Tab: Menü\n");
+	for (int32 Slot = 0; Slot < Stacks.Num(); ++Slot)
 	{
-		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stack.Item);
-		Text += FString::Printf(TEXT("%d x %s\n"), Stack.Count, Row ? *Row->DisplayName : *Stack.Item.ToString());
+		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stacks[Slot].Item);
+		Text += FString::Printf(TEXT("%s %d x %s\n"), Slot == Player->SelectedSlot ? TEXT(">") : TEXT("  "),
+			Stacks[Slot].Count, Row ? *Row->DisplayName : *Stacks[Slot].Item.ToString());
 	}
 	return FText::FromString(Text);
+}
+
+FText UOWGUISubsystem::GetStatusText() const
+{
+	const APawn* Pawn = Player.IsValid() ? Player->GetPawn() : nullptr;
+	const UOWGVitalsComponent* Component = Pawn ? Pawn->FindComponentByClass<UOWGVitalsComponent>() : nullptr;
+	const AOWGGameState* State = Pawn ? Pawn->GetWorld()->GetGameState<AOWGGameState>() : nullptr;
+	if (!Component || !State)
+	{
+		return FText::GetEmpty();
+	}
+
+	static const TCHAR* SeasonNames[] = { TEXT("Frühling"), TEXT("Sommer"), TEXT("Herbst"), TEXT("Winter") };
+	const FOWGVitals& Vitals = Component->GetVitals();
+	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Pawn->GetActorLocation()));
+	const float Hour = State->GetHour();
+	return FText::FromString(FString::Printf(
+		TEXT("Leben %d   Essen %d   Wasser %d   Ausdauer %d   %d °C%s\n%s, Tag %d, %s, %02d:%02d Uhr"),
+		FMath::CeilToInt32(Vitals.Health), FMath::CeilToInt32(Vitals.Food), FMath::CeilToInt32(Vitals.Water),
+		FMath::CeilToInt32(Vitals.Stamina), FMath::RoundToInt32(Component->GetTemperature()),
+		Component->IsInSmoke() ? TEXT("   RAUCH!") : TEXT(""),
+		Biome ? *Biome->DisplayName : TEXT("?"), State->GetDay(), SeasonNames[uint8(State->GetSeason())],
+		int32(Hour), int32(Hour * 60.f) % 60));
 }

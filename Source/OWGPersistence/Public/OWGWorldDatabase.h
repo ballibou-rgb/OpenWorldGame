@@ -26,16 +26,40 @@ public:
 	bool CreateCharacter(const FString& Account, const FOWGCharacterRecord& Record);
 	bool SaveCharacter(const FOWGCharacterRecord& Record);
 
-	/** Speichert Ernte und abgebauten Rohstoff gemeinsam, damit ein Absturz nichts verdoppelt. */
-	bool SaveHarvest(const FOWGCharacterRecord& Record, const FString& NodeId, int64 DepletedAt);
+	bool SaveDepletedNode(const FString& NodeId, int64 DepletedAt);
 	bool LoadDepletedNodes(TMap<FString, int64>& Out);
 	bool DeleteDepletedNode(const FString& NodeId);
 
+	bool SaveBuilding(const FOWGBuildingRecord& Record);
+	bool LoadBuildings(TArray<FOWGBuildingRecord>& Out);
+	bool DeleteBuilding(const FGuid& Id);
+
+	bool SaveAnimal(const FOWGTamedAnimalRecord& Record);
+	bool LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out);
+	bool DeleteAnimal(const FGuid& Id);
+
+	bool SaveGroup(const FOWGGroup& Group);
+	bool LoadGroups(TArray<FOWGGroup>& Out);
+	/** Loescht auch alle Verhaeltnisse der Gruppe. */
+	bool DeleteGroup(const FGuid& Id);
+	/** Charakter -> Gruppe, auch fuer Spieler, die gerade offline sind */
+	bool LoadMemberships(TMap<FGuid, FGuid>& Out);
+	bool SaveRelation(const FOWGRelationEntry& Entry);
+	bool LoadRelations(TArray<FOWGRelationEntry>& Out);
+
+	bool SaveWorldTime(double Seconds);
+	bool LoadWorldTime(double& Out);
+
+	/**
+	 * Fasst mehrere Aenderungen zusammen: Entweder werden alle gespeichert oder keine.
+	 * So kann ein Absturz nichts verdoppeln, etwa Holz im Inventar bei noch stehendem Baum. Darf verschachtelt werden.
+	 */
+	bool Transaction(TFunctionRef<bool()> Body);
+
 private:
 	bool CreateSchema();
-	bool Transaction(TFunctionRef<bool()> Body);
-	bool WriteCharacter(const FOWGCharacterRecord& Record);
-	bool WriteInventory(const FOWGCharacterRecord& Record);
+	/** Inventar, gelernte Rezepte und Aufgaben */
+	bool WriteDetails(const FOWGCharacterRecord& Record);
 
 	template <typename... ArgTypes>
 	FSQLitePreparedStatement Prepare(const TCHAR* Sql, const ArgTypes&... Args);
@@ -45,4 +69,5 @@ private:
 	bool ReadRows(FSQLitePreparedStatement& Statement, TFunctionRef<void()> OnRow);
 
 	FSQLiteDatabase Database;
+	int32 TransactionDepth = 0;
 };

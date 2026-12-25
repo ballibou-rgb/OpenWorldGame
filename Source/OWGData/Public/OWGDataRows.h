@@ -26,7 +26,11 @@ enum class EOWGItemCategory : uint8
 	Crop,
 	Alchemy,
 	AnimalProduct,
-	Tool
+	Tool,
+	Material,
+	Food,
+	Weapon,
+	Clothing
 };
 
 UENUM()
@@ -34,7 +38,8 @@ enum class EOWGToolType : uint8
 {
 	None,
 	Axe,
-	Pickaxe
+	Pickaxe,
+	Hoe
 };
 
 UENUM()
@@ -44,7 +49,8 @@ enum class EOWGAnimalCategory : uint8
 	Transport,
 	Game,
 	Predator,
-	Aquatic
+	Aquatic,
+	Boss
 };
 
 USTRUCT()
@@ -57,6 +63,20 @@ struct OWGDATA_API FOWGBiomeRow : public FTableRowBase
 
 	UPROPERTY()
 	EOWGWaterType WaterType = EOWGWaterType::None;
+
+	/** Lage im Kachelraster der Welt */
+	UPROPERTY()
+	int32 TileX = 0;
+
+	UPROPERTY()
+	int32 TileY = 0;
+
+	/** Grad Celsius an einem Fruehlingstag */
+	UPROPERTY()
+	float Temperature = 15.f;
+
+	UPROPERTY()
+	FString Color;
 };
 
 USTRUCT()
@@ -86,6 +106,27 @@ struct OWGDATA_API FOWGItemRow : public FTableRowBase
 	/** Schaden pro Schlag an passenden Rohstoffen */
 	UPROPERTY()
 	int32 ToolPower = 0;
+
+	UPROPERTY()
+	int32 Food = 0;
+
+	UPROPERTY()
+	int32 Water = 0;
+
+	UPROPERTY()
+	int32 Damage = 0;
+
+	/** Prozent weniger Schaden */
+	UPROPERTY()
+	int32 Armor = 0;
+
+	/** Schutz vor Kaelte in Grad */
+	UPROPERTY()
+	int32 Warmth = 0;
+
+	/** Groesser 0: laesst sich auf einem Acker anbauen, aber nur in den Biomen aus Biomes. */
+	UPROPERTY()
+	int32 GrowMinutes = 0;
 };
 
 USTRUCT()
@@ -107,6 +148,30 @@ struct OWGDATA_API FOWGAnimalRow : public FTableRowBase
 
 	UPROPERTY()
 	TArray<FName> Products;
+
+	/** Was ein gezaehmtes Tier regelmaessig liefert */
+	UPROPERTY()
+	TArray<FName> Renewables;
+
+	UPROPERTY()
+	int32 Health = 1;
+
+	UPROPERTY()
+	int32 Damage = 0;
+
+	UPROPERTY()
+	float Speed = 0.f;
+
+	/** Hoehe in Metern */
+	UPROPERTY()
+	float Size = 1.f;
+
+	UPROPERTY()
+	FString Color;
+
+	/** Anzahl je Biom-Kachel */
+	UPROPERTY()
+	int32 PerTile = 0;
 };
 
 USTRUCT()
@@ -122,6 +187,9 @@ struct OWGDATA_API FOWGEpochRow : public FTableRowBase
 
 	UPROPERTY()
 	TArray<FName> StarterItems;
+
+	UPROPERTY()
+	FName StartBiome;
 
 	/** Hex-Farbe der Platzhalterfigur */
 	UPROPERTY()
@@ -169,7 +237,125 @@ struct OWGDATA_API FOWGResourceNodeRow : public FTableRowBase
 	UPROPERTY()
 	bool bIsTree = false;
 
-	/** Anzahl in der Testwelt */
 	UPROPERTY()
-	int32 ArenaCount = 0;
+	TArray<FName> Biomes;
+
+	/** Anzahl je Biom-Kachel */
+	UPROPERTY()
+	int32 PerTile = 0;
+};
+
+USTRUCT()
+struct OWGDATA_API FOWGRecipeRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName Output;
+
+	UPROPERTY()
+	int32 Count = 1;
+
+	UPROPERTY()
+	TMap<FName, int32> Ingredients;
+
+	/** Bauteil, das in der Naehe stehen muss, oder None */
+	UPROPERTY()
+	FName Station;
+
+	/** Nur diese Epoche beherrscht das Rezept von selbst, andere muessen es lernen. None = alle. */
+	UPROPERTY()
+	FName Epoch;
+
+	UPROPERTY()
+	int32 Stage = 1;
+};
+
+UENUM()
+enum class EOWGBuildFunction : uint8
+{
+	Structure,
+	OpenFire,   // waermt, raucht unter einem Dach
+	VentedFire, // waermt ohne Rauch
+	Light,
+	Station,
+	Field
+};
+
+USTRUCT()
+struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString DisplayName;
+
+	UPROPERTY()
+	TMap<FName, int32> Cost;
+
+	/** Groesse in Metern */
+	UPROPERTY()
+	float SizeX = 1.f;
+
+	UPROPERTY()
+	float SizeY = 1.f;
+
+	UPROPERTY()
+	float SizeZ = 1.f;
+
+	UPROPERTY()
+	FString Mesh;
+
+	UPROPERTY()
+	FString Color;
+
+	UPROPERTY()
+	EOWGBuildFunction Function = EOWGBuildFunction::Structure;
+
+	/** None = alle Epochen */
+	UPROPERTY()
+	FName Epoch;
+
+	UPROPERTY()
+	int32 Stage = 1;
+
+	UPROPERTY()
+	int32 Health = 100;
+};
+
+UENUM()
+enum class EOWGQuestType : uint8
+{
+	Gather,
+	Craft,
+	Build,
+	Harvest,
+	Tame,
+	Hunt
+};
+
+USTRUCT()
+struct OWGDATA_API FOWGQuestRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName Epoch;
+
+	/** Sind alle Aufgaben einer Stufe erledigt, steigt der Charakter auf. */
+	UPROPERTY()
+	int32 Stage = 1;
+
+	UPROPERTY()
+	FString Description;
+
+	UPROPERTY()
+	EOWGQuestType Type = EOWGQuestType::Gather;
+
+	/** ID aus Items, Buildables oder Animals. Bei Hunt zaehlt "Boss" fuer jeden Boss. */
+	UPROPERTY()
+	FName Target;
+
+	UPROPERTY()
+	int32 Count = 1;
 };

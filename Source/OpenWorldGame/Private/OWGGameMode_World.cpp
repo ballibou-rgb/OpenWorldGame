@@ -1,0 +1,882 @@
+#include "OWGGameMode.h"
+
+#include "Engine/HitResult.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Math/RandomStream.h"
+#include "Misc/Crc.h"
+#include "Misc/DateTime.h"
+#include "OWGAnimal.h"
+#include "OWGBiomeMap.h"
+#include "OWGBuilding.h"
+#include "OWGCharacter.h"
+#include "OWGDataRows.h"
+#include "OWGDataSubsystem.h"
+#include "OWGGameState.h"
+#include "OWGInventoryComponent.h"
+#include "OWGPlayerController.h"
+#include "OWGResourceNode.h"
+#include "OWGServerConfig.h"
+#include "OWGTestArena.h"
+#include "OWGVitalsComponent.h"
+#include "TimerManager.h"
+
+namespace
+{
+	constexpr float FireRadius = 600.f;
+
+	int64 UnixNow()
+	{
+		return FDateTime::UtcNow().ToUnixTimestamp();
+	}
+
+	const FOWGItemRow* FindItem(FName Item)
+	{
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		return Data.Find<FOWGItemRow>(Data.Items, Item);
+	}
+
+	bool IsFuel(FName Item, const FOWGItemRow& Row)
+	{
+		static const TSet<FName> Fuels = { TEXT("Charcoal"), TEXT("Coal"), TEXT("Peat"), TEXT("Resin"), TEXT("TrainOil"), TEXT("OliveOil") };
+		return Row.Category == EOWGItemCategory::Wood || Fuels.Contains(Item);
+	}
+
+	bool IsFire(const AOWGBuilding& Building)
+	{
+		const EOWGBuildFunction Function = Building.GetRow()->Function;
+		return Building.IsLit() && (Function == EOWGBuildFunction::OpenFire || Function == EOWGBuildFunction::VentedFire);
+	}
+
+	/** Zufaelliger, aber fuer dieselbe ID immer gleicher Platz auf der Kachel eines Bioms */
+	FVector GetStableLocation(const FString& Id, FName Biome)
+	{
+		const FOWGBiomeRow* Row = OWGBiomeMap::FindBiome(Biome);
+		constexpr float Half = float(OWGBiomeMap::TileSize * 0.5 - 500.0);
+		FRandomStream Random(int32(FCrc::StrCrc32(*Id)));
+		const float X = Random.FRandRange(-Half, Half);
+		const float Y = Random.FRandRange(-Half, Half);
+		return OWGBiomeMap::GetTileCenter(Row->TileX, Row->TileY) + FVector(X, Y, 0.0);
+	}
+}
+
+// ---------------------------------------------------------------- Welt fuellen
+
+FVector AOWGGameMode::GetStartLocation(FName Epoch) const
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(Data.Find<FOWGEpochRow>(Data.Epochs, Epoch)->StartBiome);
+	const double Spread = OWGBiomeMap::TileSize * 0.3;
+	return OWGBiomeMap::GetTileCenter(Biome->TileX, Biome->TileY)
+		+ FVector(FMath::FRandRange(-Spread, Spread), FMath::FRandRange(-Spread, Spread), 150.0);
+}
+
+void AOWGGameMode::SpawnResourceNodes()
+{
+	TMap<FString, int64> DepletedNodes;
+	Database.LoadDepletedNodes(DepletedNodes);
+	const int64 Now = UnixNow();
+
+	UOWGDataSubsystem::Get().ResourceNodes->ForeachRow<FOWGResourceNodeRow>(TEXT("SpawnResourceNodes"),
+		[&](const FName& Type, const FOWGResourceNodeRow& Row)
+	{
+		for (const FName Biome : Row.Biomes)
+		{
+			for (int32 Index = 0; Index < Row.PerTile; ++Index)
+			{
+				const FString NodeId = FString::Printf(TEXT("%s.%s.%d"), *Biome.ToString(), *Type.ToString(), Index);
+				const FTransform Transform(GetStableLocation(NodeId, Biome));
+
+				// Zeitstempel statt Timer im Spielstand: Rohstoffe wachsen auch nach, waehrend der Server aus ist.
+				const int64* DepletedAt = DepletedNodes.Find(NodeId);
+				const int64 Remaining = DepletedAt ? *DepletedAt + Row.RespawnSeconds - Now : 0;
+				if (DepletedAt && Remaining <= 0)
+				{
+					Database.DeleteDepletedNode(NodeId);
+				}
+
+				AOWGResourceNode* Node = GetWorld()->SpawnActorDeferred<AOWGResourceNode>(
+					AOWGResourceNode::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				Node->InitNode(NodeId, Type, Remaining > 0);
+				Node->FinishSpawning(Transform);
+				if (Remaining > 0)
+				{
+					ScheduleRespawn(Node, float(Remaining));
+				}
+			}
+		}
+	});
+}
+
+void AOWGGameMode::ScheduleRespawn(AOWGResourceNode* Node, float Seconds)
+{
+	FTimerHandle Timer;
+	GetWorldTimerManager().SetTimer(
+		Timer, FTimerDelegate::CreateUObject(this, &AOWGGameMode::RespawnNode, Node), FMath::Max(Seconds, 1.f), /*bLoop*/ false);
+}
+
+void AOWGGameMode::RespawnNode(AOWGResourceNode* Node)
+{
+	if (!IsValid(Node))
+	{
+		return;
+	}
+	// Nicht mitten in ein Haus wachsen, das inzwischen dort steht
+	if (IsBuildingNear(Node->GetActorLocation(), 500.0, [](const AOWGBuilding&) { return true; }))
+	{
+		ScheduleRespawn(Node, 600.f);
+		return;
+	}
+	Node->SetDepleted(false);
+	Database.DeleteDepletedNode(Node->GetNodeId());
+}
+
+AOWGBuilding* AOWGGameMode::SpawnBuilding(const FOWGBuildingRecord& Record)
+{
+	const FTransform Transform(FRotator(0.0, Record.Yaw, 0.0), Record.Location);
+	AOWGBuilding* Building = GetWorld()->SpawnActorDeferred<AOWGBuilding>(
+		AOWGBuilding::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	Building->InitBuilding(Record);
+	Building->FinishSpawning(Transform);
+	Buildings.Add(Building);
+	return Building;
+}
+
+void AOWGGameMode::SpawnBuildings()
+{
+	TArray<FOWGBuildingRecord> Records;
+	Database.LoadBuildings(Records);
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	for (const FOWGBuildingRecord& Record : Records)
+	{
+		// Bauteile, die ein Update aus den Daten entfernt hat, bleiben in der Datenbank, erscheinen aber nicht.
+		if (Data.Find<FOWGBuildableRow>(Data.Buildables, Record.Type))
+		{
+			SpawnBuilding(Record);
+		}
+	}
+}
+
+AOWGAnimal* AOWGGameMode::SpawnAnimal(FName Type, const FVector& Home)
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const float Size = Data.Find<FOWGAnimalRow>(Data.Animals, Type)->Size;
+	const FTransform Transform(FVector(Home.X, Home.Y, FMath::Max(Home.Z, Size * 50.0 + 5.0)));
+	AOWGAnimal* Animal = GetWorld()->SpawnActorDeferred<AOWGAnimal>(AOWGAnimal::StaticClass(), Transform, nullptr, nullptr,
+		ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	Animal->InitAnimal(Type);
+	Animal->Home = Home;
+	Animal->FinishSpawning(Transform);
+	return Animal;
+}
+
+void AOWGGameMode::RespawnAnimal(FName Type, FVector Home)
+{
+	SpawnAnimal(Type, Home);
+}
+
+void AOWGGameMode::ScheduleAnimalRespawn(const AOWGAnimal* Animal)
+{
+	const bool bBoss = Animal->GetRow()->Category == EOWGAnimalCategory::Boss;
+	FTimerHandle Timer;
+	GetWorldTimerManager().SetTimer(Timer,
+		FTimerDelegate::CreateUObject(this, &AOWGGameMode::RespawnAnimal, Animal->GetType(), Animal->Home),
+		bBoss ? 3600.f : 600.f, /*bLoop*/ false);
+}
+
+void AOWGGameMode::SpawnAnimals()
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	Data.Animals->ForeachRow<FOWGAnimalRow>(TEXT("SpawnAnimals"), [&](const FName& Type, const FOWGAnimalRow& Row)
+	{
+		for (const FName Biome : Row.Biomes)
+		{
+			for (int32 Index = 0; Index < Row.PerTile; ++Index)
+			{
+				const FString Id = FString::Printf(TEXT("%s.%s.%d"), *Biome.ToString(), *Type.ToString(), Index);
+				SpawnAnimal(Type, GetStableLocation(Id, Biome));
+			}
+		}
+	});
+
+	TArray<FOWGTamedAnimalRecord> Tamed;
+	Database.LoadAnimals(Tamed);
+	for (const FOWGTamedAnimalRecord& Record : Tamed)
+	{
+		if (Data.Find<FOWGAnimalRow>(Data.Animals, Record.Type))
+		{
+			AOWGAnimal* Animal = SpawnAnimal(Record.Type, Record.Location);
+			Animal->TamedId = Record.Id;
+			Animal->OwnerCharacter = Record.Owner;
+			Animal->ProductReadyAt = Record.ProductReadyAt;
+		}
+	}
+}
+
+// ---------------------------------------------------------------- Ueberleben
+
+bool AOWGGameMode::IsBuildingNear(const FVector& Location, double Distance, TFunctionRef<bool(const AOWGBuilding&)> Filter) const
+{
+	for (const AOWGBuilding* Building : Buildings)
+	{
+		if (FVector::Dist(Building->GetActorLocation(), Location) < Distance && Filter(*Building))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool AOWGGameMode::IsUnderRoof(const AOWGCharacter* Character) const
+{
+	const FVector Start = Character->GetActorLocation();
+	FHitResult Hit;
+	return GetWorld()->LineTraceSingleByObjectType(Hit, Start, Start + FVector(0.0, 0.0, 1500.0),
+			FCollisionObjectQueryParams(ECC_WorldStatic))
+		&& Cast<AOWGBuilding>(Hit.GetActor()) != nullptr;
+}
+
+float AOWGGameMode::GetFeltTemperature(const AOWGCharacter* Character) const
+{
+	constexpr float SeasonOffsets[] = { 0.f, 8.f, 0.f, -12.f };
+	constexpr float NightOffset = -6.f;
+	constexpr float FireWarmth = 18.f;
+	constexpr float ComfortTemperature = 12.f;
+
+	const AOWGGameState* State = GetWorldState();
+	const FVector Location = Character->GetActorLocation();
+	float Temperature = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location))->Temperature;
+	Temperature += SeasonOffsets[uint8(State->GetSeason())] + (State->IsNight() ? NightOffset : 0.f);
+	if (IsBuildingNear(Location, FireRadius, IsFire))
+	{
+		Temperature += FireWarmth;
+	}
+
+	// Kleidung hilft gegen Kaelte, macht bei Waerme aber nicht zusaetzlich heiss.
+	const int32 Warmth = Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Warmth; });
+	return Temperature < ComfortTemperature ? FMath::Min(Temperature + Warmth, ComfortTemperature) : Temperature;
+}
+
+void AOWGGameMode::TickSurvival()
+{
+	for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
+	{
+		AOWGCharacter* Character = It->GetPawn<AOWGCharacter>();
+		if (!Character)
+		{
+			continue;
+		}
+		const bool bInSmoke = IsUnderRoof(Character)
+			&& IsBuildingNear(Character->GetActorLocation(), FireRadius, [](const AOWGBuilding& Building)
+			{
+				return Building.IsLit() && Building.GetRow()->Function == EOWGBuildFunction::OpenFire;
+			});
+		Character->GetVitals()->TickSecond(GetFeltTemperature(Character), bInSmoke);
+		if (Character->GetVitals()->IsDead())
+		{
+			KillPlayer(*It, Character);
+		}
+	}
+}
+
+void AOWGGameMode::TickBuildings()
+{
+	for (AOWGBuilding* Building : Buildings)
+	{
+		Building->UpdateTimedState();
+	}
+}
+
+void AOWGGameMode::DamagePlayer(AOWGCharacter* Character, float Damage)
+{
+	AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
+	if (!Player || !Player->ActiveCharacter.IsSet())
+	{
+		return;
+	}
+	const int32 Armor = Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Armor; });
+	Character->GetVitals()->ApplyDamage(Damage * (100 - Armor) / 100.f);
+	if (Character->GetVitals()->IsDead())
+	{
+		KillPlayer(Player, Character);
+	}
+}
+
+void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Character)
+{
+	FOWGVitals Vitals;
+	Vitals.Food = 50.f;
+	Vitals.Water = 50.f;
+	Character->GetVitals()->SetVitals(Vitals);
+	Character->TeleportTo(GetStartLocation(Player->ActiveCharacter->Summary.Epoch), FRotator::ZeroRotator);
+	Player->ClientNotify(TEXT("Du bist gestorben und erwachst in deiner Heimat."));
+	SavePlayer(Player);
+}
+
+// ---------------------------------------------------------------- Interaktion
+
+int32 AOWGGameMode::ScaleYield(float Count) const
+{
+	return FMath::Max(1, FMath::RoundToInt32(Count * GetDefault<UOWGServerConfig>()->ResourceMultiplier));
+}
+
+AActor* AOWGGameMode::FindTarget(const AOWGCharacter* Character) const
+{
+	constexpr float Range = 220.f;
+	const FGuid& Self = Character->GetController<AOWGPlayerController>()->ActiveCharacter->Summary.Id;
+	const FVector Origin = Character->GetActorLocation();
+
+	FCollisionObjectQueryParams ObjectTypes(ECC_WorldStatic);
+	ObjectTypes.AddObjectTypesToQuery(ECC_Pawn);
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(Character);
+	TArray<FOverlapResult> Overlaps;
+	GetWorld()->OverlapMultiByObjectType(
+		Overlaps, Origin, FQuat::Identity, ObjectTypes, FCollisionShape::MakeSphere(Range), Params);
+
+	auto IsInteractive = [&](AActor* Actor)
+	{
+		if (const AOWGResourceNode* Node = Cast<AOWGResourceNode>(Actor))
+		{
+			return !Node->IsDepleted();
+		}
+		if (const AOWGBuilding* Building = Cast<AOWGBuilding>(Actor))
+		{
+			const EOWGBuildFunction Function = Building->GetRow()->Function;
+			return (Function != EOWGBuildFunction::Structure && Function != EOWGBuildFunction::Station)
+				|| CanHarm(Self, Building->GetRecord().Owner);
+		}
+		if (const AOWGCharacter* Other = Cast<AOWGCharacter>(Actor))
+		{
+			const AOWGPlayerController* OtherPlayer = Other->GetController<AOWGPlayerController>();
+			return OtherPlayer && OtherPlayer->ActiveCharacter.IsSet() && CanHarm(Self, OtherPlayer->ActiveCharacter->Summary.Id);
+		}
+		return Cast<AOWGAnimal>(Actor) != nullptr;
+	};
+
+	AActor* Best = nullptr;
+	double BestDistance = TNumericLimits<double>::Max();
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Actor = Overlap.GetActor();
+		const FVector Offset = Actor ? Actor->GetActorLocation() - Origin : FVector::ZeroVector;
+		const double Distance = Offset.Size2D();
+		// Nur, was ungefaehr vor der Figur steht. Auf einem Acker darf man auch mitten drin stehen.
+		const bool bInFront = Distance < 50.0
+			|| FVector::DotProduct(Offset.GetSafeNormal2D(), Character->GetActorForwardVector()) > 0.3;
+		if (Actor && bInFront && Distance < BestDistance && IsInteractive(Actor))
+		{
+			Best = Actor;
+			BestDistance = Distance;
+		}
+	}
+	return Best;
+}
+
+void AOWGGameMode::Interact(AOWGCharacter* Character, FName SelectedItem)
+{
+	constexpr double Interval = 0.6;
+	constexpr float StaminaCost = 5.f;
+
+	AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!Player || !Player->ActiveCharacter.IsSet() || Now - Character->LastInteractTime < Interval)
+	{
+		return;
+	}
+	Character->LastInteractTime = Now;
+
+	const FName Item = Character->GetInventory()->CountItem(SelectedItem) > 0 ? SelectedItem : FName();
+	AActor* Target = FindTarget(Character);
+	if (Target && !Character->GetVitals()->SpendStamina(StaminaCost))
+	{
+		Player->ClientNotify(TEXT("Du bist erschöpft."));
+		return;
+	}
+
+	if (AOWGResourceNode* Node = Cast<AOWGResourceNode>(Target))
+	{
+		HarvestNode(Player, Character, Node);
+	}
+	else if (AOWGAnimal* Animal = Cast<AOWGAnimal>(Target))
+	{
+		InteractWithAnimal(Player, Character, Animal, Item);
+	}
+	else if (AOWGBuilding* Building = Cast<AOWGBuilding>(Target))
+	{
+		InteractWithBuilding(Player, Character, Building, Item);
+	}
+	else if (AOWGCharacter* Victim = Cast<AOWGCharacter>(Target))
+	{
+		const int32 Damage = FMath::Max(5, Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Damage; }));
+		Victim->GetController<AOWGPlayerController>()->ClientNotify(
+			FString::Printf(TEXT("%s greift dich an!"), *Player->ActiveCharacter->Summary.Name));
+		DamagePlayer(Victim, float(Damage));
+	}
+	else
+	{
+		// Nichts vor der Figur: In einem Suesswasser-Biom trinkt sie.
+		const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()));
+		if (Biome->WaterType == EOWGWaterType::Fresh)
+		{
+			Character->GetVitals()->Eat(0, 25);
+			Player->ClientNotify(TEXT("Du trinkst."));
+		}
+		else if (Biome->WaterType == EOWGWaterType::Salt)
+		{
+			Player->ClientNotify(TEXT("Salzwasser kannst du nicht trinken."));
+		}
+	}
+}
+
+void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGResourceNode* Node)
+{
+	const FOWGResourceNodeRow* Row = Node->GetRow();
+	UOWGInventoryComponent* Inventory = Character->GetInventory();
+	const int32 Damage = Row->RequiredTool == EOWGToolType::None ? 1 : Inventory->GetToolPower(Row->RequiredTool);
+	if (Damage <= 0)
+	{
+		Player->ClientNotify(TEXT("Dafür fehlt dir das passende Werkzeug."));
+		return;
+	}
+	if (Damage < Node->GetHealth())
+	{
+		Node->ApplyDamage(Damage);
+		Player->ClientNotify(FString::Printf(TEXT("%s: %d / %d"), *Row->DisplayName, Node->GetHealth(), Row->Health));
+		return;
+	}
+
+	const int32 Count = ScaleYield(float(Row->DropCount));
+	if (!Inventory->AddItem(Row->DropItem, Count))
+	{
+		Player->ClientNotify(TEXT("Dein Inventar ist voll."));
+		return;
+	}
+	Node->SetDepleted(true);
+	ScheduleRespawn(Node, float(Row->RespawnSeconds));
+	Player->ClientNotify(FString::Printf(TEXT("+%d %s"), Count, *FindItem(Row->DropItem)->DisplayName));
+	AddProgress(Player, EOWGQuestType::Gather, Row->DropItem, Count);
+	SaveWith(Player, [&] { return Database.SaveDepletedNode(Node->GetNodeId(), UnixNow()); });
+}
+
+void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building, FName Item)
+{
+	const FGuid& Self = Player->ActiveCharacter->Summary.Id;
+	if (CanHarm(Self, Building->GetRecord().Owner))
+	{
+		AttackBuilding(Player, Building, FMath::Max(5, Character->GetInventory()->GetBest([](const FOWGItemRow& Row) { return Row.Damage; })));
+		return;
+	}
+	if (Building->GetRow()->Function == EOWGBuildFunction::Field)
+	{
+		InteractWithField(Player, Character, Building, Item);
+		return;
+	}
+
+	// Feuer und Lampen nachfuellen
+	constexpr int64 SecondsPerFuel = 300;
+	constexpr int64 MaxBurnTime = 4 * 3600;
+	const FOWGItemRow* ItemRow = FindItem(Item);
+	if (!ItemRow || !IsFuel(Item, *ItemRow))
+	{
+		Player->ClientNotify(TEXT("Wähle Holz, Kohle oder Öl zum Nachlegen."));
+		return;
+	}
+	FOWGBuildingRecord Record = Building->GetRecord();
+	const int64 Now = UnixNow();
+	if (Record.FuelUntil - Now > MaxBurnTime - SecondsPerFuel)
+	{
+		Player->ClientNotify(TEXT("Mehr Brennstoff passt nicht hinein."));
+		return;
+	}
+	Character->GetInventory()->RemoveItems({ { Item, 1 } });
+	Record.FuelUntil = FMath::Max(Record.FuelUntil, Now) + SecondsPerFuel;
+	Building->SetRecord(Record);
+	Player->ClientNotify(FString::Printf(TEXT("Brennt noch %d Minuten."), int32((Record.FuelUntil - Now) / 60)));
+	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
+}
+
+void AOWGGameMode::InteractWithField(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Field, FName Item)
+{
+	constexpr float BaseYield = 6.f;
+	constexpr float FertilizerBonus = 1.5f;
+	constexpr double WateringSpeedup = 0.6;
+
+	UOWGInventoryComponent* Inventory = Character->GetInventory();
+	FOWGBuildingRecord Record = Field->GetRecord();
+	const int64 Now = UnixNow();
+	if (!AreFriends(Player->ActiveCharacter->Summary.Id, Record.Owner))
+	{
+		Player->ClientNotify(TEXT("Dieser Acker gehört jemand anderem."));
+		return;
+	}
+
+	if (Record.Crop.IsNone())
+	{
+		const FOWGItemRow* Row = FindItem(Item);
+		const bool bFertilizer = Item == TEXT("Manure") || Item == TEXT("Compost") || Item == TEXT("Ash");
+		if (bFertilizer && !Record.bFertilized)
+		{
+			Record.bFertilized = true;
+			Player->ClientNotify(TEXT("Der Acker ist gedüngt."));
+		}
+		else if (Row && Row->GrowMinutes > 0)
+		{
+			const FName Biome = OWGBiomeMap::GetBiomeAt(Record.Location);
+			if (!Row->Biomes.Contains(Biome))
+			{
+				Player->ClientNotify(FString::Printf(TEXT("%s wächst in diesem Biom nicht."), *Row->DisplayName));
+				return;
+			}
+			if (GetWorldState()->GetSeason() == EOWGSeason::Winter)
+			{
+				Player->ClientNotify(TEXT("Im Winter kannst du nicht säen."));
+				return;
+			}
+			Record.Crop = Item;
+			Record.RipeAt = Now + int64(Row->GrowMinutes) * 60;
+			Player->ClientNotify(FString::Printf(TEXT("%s gesät, reif in %d Minuten."), *Row->DisplayName, Row->GrowMinutes));
+		}
+		else
+		{
+			Player->ClientNotify(TEXT("Wähle Saatgut oder Dünger (Mist, Kompost, Asche)."));
+			return;
+		}
+		Inventory->RemoveItems({ { Item, 1 } });
+	}
+	else if (Record.RipeAt > Now)
+	{
+		if (Record.bWatered || !Inventory->RemoveItems({ { TEXT("FreshWater"), 1 } }))
+		{
+			const TCHAR* Hint = Record.bWatered ? TEXT("") : TEXT(" Mit Süßwasser geht es schneller.");
+			Player->ClientNotify(FString::Printf(TEXT("Reif in %d Minuten.%s"), int32((Record.RipeAt - Now) / 60 + 1), Hint));
+			return;
+		}
+		Record.bWatered = true;
+		Record.RipeAt = Now + int64((Record.RipeAt - Now) * WateringSpeedup);
+		Player->ClientNotify(TEXT("Du bewässerst den Acker."));
+	}
+	else
+	{
+		const FName Crop = Record.Crop;
+		const int32 Count = ScaleYield(BaseYield * (Record.bFertilized ? FertilizerBonus : 1.f));
+		if (!Inventory->AddItem(Crop, Count))
+		{
+			Player->ClientNotify(TEXT("Dein Inventar ist voll."));
+			return;
+		}
+		Record.Crop = FName();
+		Record.RipeAt = 0;
+		Record.bFertilized = false;
+		Record.bWatered = false;
+		Player->ClientNotify(FString::Printf(TEXT("Geerntet: +%d %s"), Count, *FindItem(Crop)->DisplayName));
+		AddProgress(Player, EOWGQuestType::Harvest, Crop, Count);
+	}
+
+	Field->SetRecord(Record);
+	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
+}
+
+void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal, FName Item)
+{
+	constexpr int64 ProductInterval = 900;
+	constexpr float TameChance = 0.35f;
+
+	const FGuid& Self = Player->ActiveCharacter->Summary.Id;
+	const FOWGAnimalRow* Row = Animal->GetRow();
+	UOWGInventoryComponent* Inventory = Character->GetInventory();
+	const int64 Now = UnixNow();
+
+	auto SaveAnimal = [&]
+	{
+		FOWGTamedAnimalRecord Record;
+		Record.Id = Animal->TamedId;
+		Record.Type = Animal->GetType();
+		Record.Owner = Animal->OwnerCharacter;
+		Record.Location = Animal->Home;
+		Record.ProductReadyAt = Animal->ProductReadyAt;
+		return Database.SaveAnimal(Record);
+	};
+
+	if (Animal->IsTamed() && !CanHarm(Self, Animal->OwnerCharacter))
+	{
+		if (!AreFriends(Self, Animal->OwnerCharacter) || Row->Renewables.IsEmpty())
+		{
+			Player->ClientNotify(FString::Printf(TEXT("%s (zahm)"), *Row->DisplayName));
+			return;
+		}
+		if (Now < Animal->ProductReadyAt)
+		{
+			Player->ClientNotify(FString::Printf(TEXT("%s liefert in %d Minuten wieder etwas."),
+				*Row->DisplayName, int32((Animal->ProductReadyAt - Now) / 60 + 1)));
+			return;
+		}
+		for (const FName Product : Row->Renewables)
+		{
+			Inventory->AddItem(Product, ScaleYield(2.f));
+		}
+		Animal->ProductReadyAt = Now + ProductInterval;
+		Player->ClientNotify(FString::Printf(TEXT("%s versorgt und Erträge eingesammelt."), *Row->DisplayName));
+		SaveWith(Player, SaveAnimal);
+		return;
+	}
+
+	const FOWGItemRow* ItemRow = FindItem(Item);
+	if (!Animal->IsTamed() && Row->bTameable && ItemRow && ItemRow->Food > 0)
+	{
+		Inventory->RemoveItems({ { Item, 1 } });
+		if (FMath::FRand() > TameChance)
+		{
+			Player->ClientNotify(FString::Printf(TEXT("%s frisst, bleibt aber scheu."), *Row->DisplayName));
+			return;
+		}
+		ScheduleAnimalRespawn(Animal);
+		Animal->TamedId = FGuid::NewGuid();
+		Animal->OwnerCharacter = Self;
+		Animal->Home = Animal->GetActorLocation();
+		Animal->ProductReadyAt = Now + ProductInterval;
+		Player->ClientNotify(FString::Printf(TEXT("%s ist jetzt zahm."), *Row->DisplayName));
+		AddProgress(Player, EOWGQuestType::Tame, Animal->GetType(), 1);
+		SaveWith(Player, SaveAnimal);
+		return;
+	}
+
+	const int32 Damage = FMath::Max(5, Inventory->GetBest([](const FOWGItemRow& Weapon) { return Weapon.Damage; }));
+	if (!Animal->ApplyHit(Damage))
+	{
+		Player->ClientNotify(FString::Printf(TEXT("%s: %d / %d"), *Row->DisplayName, Animal->GetHealth(), Row->Health));
+		return;
+	}
+
+	for (const FName Product : Row->Products)
+	{
+		// Was nicht mehr ins Inventar passt, bleibt liegen und verdirbt.
+		Inventory->AddItem(Product, ScaleYield(FMath::Max(1.f, Row->Size * 2.f)));
+	}
+	Player->ClientNotify(FString::Printf(TEXT("%s erlegt."), *Row->DisplayName));
+	AddProgress(Player, EOWGQuestType::Hunt, Animal->GetType(), 1);
+	if (Row->Category == EOWGAnimalCategory::Boss)
+	{
+		AddProgress(Player, EOWGQuestType::Hunt, TEXT("Boss"), 1);
+	}
+
+	const FGuid TamedId = Animal->TamedId;
+	if (!TamedId.IsValid())
+	{
+		ScheduleAnimalRespawn(Animal);
+	}
+	Animal->Destroy();
+	SaveWith(Player, [&] { return !TamedId.IsValid() || Database.DeleteAnimal(TamedId); });
+}
+
+// ---------------------------------------------------------------- Handwerk und Bauen
+
+void AOWGGameMode::UseItem(AOWGPlayerController* Player, FName Item)
+{
+	AOWGCharacter* Character = GetActingCharacter(Player);
+	const FOWGItemRow* Row = FindItem(Item);
+	if (!Character || !Row)
+	{
+		return;
+	}
+	if (Row->Food <= 0 && Row->Water <= 0)
+	{
+		Player->ClientNotify(FString::Printf(TEXT("%s kannst du nicht essen oder trinken."), *Row->DisplayName));
+		return;
+	}
+	if (Character->GetInventory()->RemoveItems({ { Item, 1 } }))
+	{
+		Character->GetVitals()->Eat(Row->Food, Row->Water);
+	}
+}
+
+void AOWGGameMode::Craft(AOWGPlayerController* Player, FName RecipeId)
+{
+	constexpr double StationRange = 600.0;
+
+	AOWGCharacter* Character = GetActingCharacter(Player);
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGRecipeRow* Recipe = Data.Find<FOWGRecipeRow>(Data.Recipes, RecipeId);
+	if (!Character || !Recipe)
+	{
+		return;
+	}
+	if (!Player->KnowsRecipe(RecipeId, *Recipe))
+	{
+		Player->ClientNotify(TEXT("Dieses Rezept kennst du nicht."));
+		return;
+	}
+
+	if (!Recipe->Station.IsNone())
+	{
+		const FOWGBuildableRow* Station = Data.Find<FOWGBuildableRow>(Data.Buildables, Recipe->Station);
+		const bool bNeedsFire = Station->Function == EOWGBuildFunction::OpenFire;
+		const bool bFound = IsBuildingNear(Character->GetActorLocation(), StationRange, [&](const AOWGBuilding& Building)
+		{
+			// Am Kamin laesst sich genauso kochen wie am Lagerfeuer.
+			return bNeedsFire ? IsFire(Building) : Building.GetRecord().Type == Recipe->Station;
+		});
+		if (!bFound)
+		{
+			Player->ClientNotify(FString::Printf(TEXT("Dafür brauchst du in der Nähe: %s%s"),
+				*Station->DisplayName, bNeedsFire ? TEXT(" (brennend)") : TEXT("")));
+			return;
+		}
+	}
+
+	if (!Character->GetInventory()->Exchange(Recipe->Ingredients, Recipe->Output, Recipe->Count))
+	{
+		Player->ClientNotify(TEXT("Dir fehlen Zutaten oder Platz im Inventar."));
+		return;
+	}
+	Player->ClientNotify(FString::Printf(TEXT("Hergestellt: %d x %s"), Recipe->Count, *FindItem(Recipe->Output)->DisplayName));
+	AddProgress(Player, EOWGQuestType::Craft, Recipe->Output, Recipe->Count);
+	SavePlayer(Player);
+}
+
+void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId)
+{
+	constexpr double Grid = 50.0;
+	constexpr int64 InitialBurnTime = 900;
+
+	AOWGCharacter* Character = GetActingCharacter(Player);
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGBuildableRow* Row = Data.Find<FOWGBuildableRow>(Data.Buildables, BuildableId);
+	if (!Character || !Row)
+	{
+		return;
+	}
+	if (!Player->CanUse(Row->Epoch, Row->Stage))
+	{
+		Player->ClientNotify(TEXT("Das kannst du noch nicht bauen."));
+		return;
+	}
+
+	// Vor die Figur, eingerastet auf Raster und 90 Grad, damit Teile buendig aneinander passen
+	const FVector Forward = Character->GetActorForwardVector();
+	const FVector Wanted = Character->GetActorLocation() + Forward * (150.0 + FMath::Max(Row->SizeX, Row->SizeY) * 50.0);
+	const double X = FMath::GridSnap(Wanted.X, Grid);
+	const double Y = FMath::GridSnap(Wanted.Y, Grid);
+	const float Yaw = float(FMath::GridSnap(Forward.Rotation().Yaw + 90.0, 90.0));
+
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(Character);
+	FHitResult Ground;
+	if (!GetWorld()->LineTraceSingleByObjectType(Ground, FVector(X, Y, Character->GetActorLocation().Z + 500.0),
+		FVector(X, Y, -200.0), FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	{
+		Player->ClientNotify(TEXT("Hier ist kein Boden."));
+		return;
+	}
+	const FVector Location(X, Y, Ground.ImpactPoint.Z);
+
+	const bool bOnGround = Cast<AOWGTestArena>(Ground.GetActor()) != nullptr;
+	if (Row->Function == EOWGBuildFunction::Field)
+	{
+		if (Character->GetInventory()->GetToolPower(EOWGToolType::Hoe) <= 0)
+		{
+			Player->ClientNotify(TEXT("Zum Umgraben brauchst du eine Hacke."));
+			return;
+		}
+		if (!bOnGround || OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location))->WaterType == EOWGWaterType::Salt)
+		{
+			Player->ClientNotify(TEXT("Hier lässt sich kein Acker anlegen."));
+			return;
+		}
+	}
+
+	// Etwas kleiner pruefen, damit Teile einander beruehren duerfen
+	const FVector HalfSize = FVector(Row->SizeX, Row->SizeY, Row->SizeZ) * 50.0;
+	const FVector Center = Location + FVector(0.0, 0.0, HalfSize.Z + 3.0);
+	FCollisionObjectQueryParams Obstacles(ECC_WorldStatic);
+	Obstacles.AddObjectTypesToQuery(ECC_Pawn);
+	if (GetWorld()->OverlapAnyTestByObjectType(Center, FRotator(0.0, Yaw, 0.0).Quaternion(), Obstacles,
+		FCollisionShape::MakeBox(FVector(HalfSize.X * 0.88, HalfSize.Y * 0.88, FMath::Max(HalfSize.Z - 2.0, 1.0)))))
+	{
+		Player->ClientNotify(TEXT("Hier steht etwas im Weg. Rode erst Bäume und Felsen."));
+		return;
+	}
+	if (!Character->GetInventory()->RemoveItems(Row->Cost))
+	{
+		Player->ClientNotify(TEXT("Dir fehlt Baumaterial."));
+		return;
+	}
+
+	const bool bBurns = Row->Function == EOWGBuildFunction::OpenFire || Row->Function == EOWGBuildFunction::VentedFire
+		|| Row->Function == EOWGBuildFunction::Light;
+	FOWGBuildingRecord Record;
+	Record.Id = FGuid::NewGuid();
+	Record.Type = BuildableId;
+	Record.Owner = Player->ActiveCharacter->Summary.Id;
+	Record.Location = Location;
+	Record.Yaw = Yaw;
+	Record.Health = Row->Health;
+	Record.FuelUntil = bBurns ? UnixNow() + InitialBurnTime : 0;
+	SpawnBuilding(Record);
+	Player->ClientNotify(FString::Printf(TEXT("Gebaut: %s"), *Row->DisplayName));
+	AddProgress(Player, EOWGQuestType::Build, BuildableId, 1);
+	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
+}
+
+void AOWGGameMode::RemoveBuilding(AOWGBuilding* Building)
+{
+	Buildings.Remove(Building);
+	Building->Destroy();
+}
+
+void AOWGGameMode::AttackBuilding(AOWGPlayerController* Player, AOWGBuilding* Building, int32 Damage)
+{
+	FOWGBuildingRecord Record = Building->GetRecord();
+	Record.Health -= Damage;
+	if (Record.Health > 0)
+	{
+		Building->SetRecord(Record);
+		Player->ClientNotify(FString::Printf(TEXT("%s: %d / %d"), *Building->GetRow()->DisplayName, Record.Health, Building->GetRow()->Health));
+		Database.SaveBuilding(Record);
+		return;
+	}
+	Player->ClientNotify(FString::Printf(TEXT("%s zerstört."), *Building->GetRow()->DisplayName));
+	RemoveBuilding(Building);
+	Database.DeleteBuilding(Record.Id);
+}
+
+void AOWGGameMode::Demolish(AOWGPlayerController* Player)
+{
+	constexpr double Range = 500.0;
+
+	AOWGCharacter* Character = GetActingCharacter(Player);
+	if (!Character)
+	{
+		return;
+	}
+	AOWGBuilding* Nearest = nullptr;
+	double NearestDistance = Range;
+	for (AOWGBuilding* Building : Buildings)
+	{
+		const FVector Offset = Building->GetActorLocation() - Character->GetActorLocation();
+		const bool bInFront = FVector::DotProduct(Offset.GetSafeNormal2D(), Character->GetActorForwardVector()) > 0.3;
+		if (bInFront && Offset.Size() < NearestDistance && Building->GetRecord().Owner == Player->ActiveCharacter->Summary.Id)
+		{
+			Nearest = Building;
+			NearestDistance = Offset.Size();
+		}
+	}
+	if (!Nearest)
+	{
+		Player->ClientNotify(TEXT("Hier steht nichts, das dir gehört."));
+		return;
+	}
+
+	for (const TPair<FName, int32>& Cost : Nearest->GetRow()->Cost)
+	{
+		if (Cost.Value / 2 > 0)
+		{
+			Character->GetInventory()->AddItem(Cost.Key, Cost.Value / 2);
+		}
+	}
+	const FGuid Id = Nearest->GetRecord().Id;
+	Player->ClientNotify(FString::Printf(TEXT("%s abgerissen, halbes Material zurück."), *Nearest->GetRow()->DisplayName));
+	RemoveBuilding(Nearest);
+	SaveWith(Player, [&] { return Database.DeleteBuilding(Id); });
+}

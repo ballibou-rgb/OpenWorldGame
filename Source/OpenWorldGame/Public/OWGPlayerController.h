@@ -5,6 +5,28 @@
 #include "OWGTypes.h"
 #include "OWGPlayerController.generated.h"
 
+class AOWGPlayerState;
+struct FOWGRecipeRow;
+
+/** Fortschritt des eigenen Charakters. Andere Spieler bekommen ihn nicht zu sehen. */
+USTRUCT()
+struct FOWGProgress
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName Epoch;
+
+	UPROPERTY()
+	int32 Stage = 1;
+
+	UPROPERTY()
+	TArray<FName> LearnedRecipes;
+
+	UPROPERTY()
+	TArray<FOWGQuestProgress> Quests;
+};
+
 /**
  * Leitung zwischen einem Client und dem Server: Anmeldung, Charakterwahl, Meldungen.
  * Alle Regeln prueft AOWGGameMode, die Oberflaeche haengt sich an die Events.
@@ -15,6 +37,13 @@ class OPENWORLDGAME_API AOWGPlayerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	const FOWGProgress& GetProgress() const { return Progress; }
+	/** Eigene Epoche und Stufe oder gelernt. Gilt auf Server und Client gleich. */
+	bool KnowsRecipe(FName Id, const FOWGRecipeRow& Row) const;
+	bool CanUse(FName Epoch, int32 Stage) const;
+
 	// --- Server -> Client
 	UFUNCTION(Client, Reliable)
 	void ClientRequestKey();
@@ -35,6 +64,41 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerSelectCharacter(FGuid CharacterId);
 
+	UFUNCTION(Server, Reliable)
+	void ServerUseItem(FName Item);
+
+	UFUNCTION(Server, Reliable)
+	void ServerCraft(FName Recipe);
+
+	UFUNCTION(Server, Reliable)
+	void ServerBuild(FName Buildable);
+
+	/** Reisst das naechste eigene Bauteil vor der Figur ab. */
+	UFUNCTION(Server, Reliable)
+	void ServerDemolish();
+
+	UFUNCTION(Server, Reliable)
+	void ServerGive(AOWGPlayerState* Target, FName Item);
+
+	UFUNCTION(Server, Reliable)
+	void ServerTeach(AOWGPlayerState* Target);
+
+	UFUNCTION(Server, Reliable)
+	void ServerCreateGroup(const FString& GroupName);
+
+	UFUNCTION(Server, Reliable)
+	void ServerInvite(AOWGPlayerState* Target);
+
+	UFUNCTION(Server, Reliable)
+	void ServerAcceptInvite();
+
+	UFUNCTION(Server, Reliable)
+	void ServerLeaveGroup();
+
+	/** Krieg gilt sofort, alles andere erst, wenn die Gegenseite dasselbe vorschlaegt. */
+	UFUNCTION(Server, Reliable)
+	void ServerProposeRelation(FGuid OtherGroup, EOWGRelation Relation);
+
 	// --- Events fuer die Oberflaeche, nur auf dem Client
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnShowCharacters, const TArray<FOWGCharacterSummary>&, const TArray<FName>&, const FString&);
 	FOnShowCharacters OnShowCharacters;
@@ -43,6 +107,10 @@ public:
 	FOnNotify OnNotify;
 
 	FSimpleMulticastDelegate OnEnterWorld;
+	FSimpleMulticastDelegate OnToggleMenu;
+
+	/** Nur Client: gewaehlter Platz im Inventar */
+	int32 SelectedSlot = 0;
 
 	virtual void AcknowledgePossession(APawn* P) override;
 	virtual void PawnLeavingGame() override;
@@ -53,4 +121,15 @@ public:
 
 	/** Gesetzt, sobald ein Charakter gewaehlt ist */
 	TOptional<FOWGCharacterRecord> ActiveCharacter;
+
+	/** Uebertraegt Stufe, Rezepte und Aufgaben aus ActiveCharacter zum Client. */
+	void SyncProgress();
+
+	/** Gruppe, die den Spieler eingeladen hat */
+	FGuid PendingInvite;
+	double NextActionTime = 0.0;
+
+private:
+	UPROPERTY(Replicated)
+	FOWGProgress Progress;
 };

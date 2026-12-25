@@ -11,6 +11,14 @@ enum class EOWGEpochMode : uint8
 	Mixed  // alle Epochen auf derselben Karte
 };
 
+UENUM()
+enum class EOWGPvpMode : uint8
+{
+	Off,   // Spieler koennen sich nie verletzen
+	War,   // nur Gruppen, die miteinander im Krieg sind
+	Always // jeder gegen jeden, ausser Verbuendeten und der eigenen Gruppe
+};
+
 /** Einstellungen einer Server-Instanz: Standard aus DefaultGame.ini, Startparameter haben Vorrang. */
 UCLASS(Config = Game, DefaultConfig)
 class OWGCORE_API UOWGServerConfig : public UObject
@@ -31,6 +39,16 @@ public:
 	/** Ertrag beim Abbauen, 1 = normal. */
 	UPROPERTY(Config)
 	float ResourceMultiplier = 1.f;
+
+	UPROPERTY(Config)
+	EOWGPvpMode PvpMode = EOWGPvpMode::War;
+
+	/** Echte Minuten fuer einen Spieltag */
+	UPROPERTY(Config)
+	float DayMinutes = 40.f;
+
+	UPROPERTY(Config)
+	int32 DaysPerSeason = 7;
 
 	UPROPERTY(Config)
 	float AutosaveSeconds = 60.f;

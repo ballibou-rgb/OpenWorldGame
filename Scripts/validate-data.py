@@ -7,10 +7,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 STRUCTS = {"Biomes": "FOWGBiomeRow", "Items": "FOWGItemRow", "Animals": "FOWGAnimalRow",
-           "Epochs": "FOWGEpochRow", "ResourceNodes": "FOWGResourceNodeRow"}
+           "Epochs": "FOWGEpochRow", "ResourceNodes": "FOWGResourceNodeRow",
+           "Recipes": "FOWGRecipeRow", "Buildables": "FOWGBuildableRow", "Quests": "FOWGQuestRow"}
 # Tabelle, Feld -> Zieltabelle
 REFERENCES = [("Items", "Biomes", "Biomes"), ("Animals", "Biomes", "Biomes"), ("Animals", "Products", "Items"),
-              ("Epochs", "StarterItems", "Items"), ("ResourceNodes", "DropItem", "Items")]
+              ("Animals", "Renewables", "Items"), ("Epochs", "StarterItems", "Items"), ("Epochs", "StartBiome", "Biomes"),
+              ("ResourceNodes", "DropItem", "Items"), ("ResourceNodes", "Biomes", "Biomes"),
+              ("Recipes", "Output", "Items"), ("Recipes", "Ingredients", "Items"), ("Recipes", "Station", "Buildables"),
+              ("Recipes", "Epoch", "Epochs"), ("Buildables", "Cost", "Items"), ("Buildables", "Epoch", "Epochs"),
+              ("Quests", "Epoch", "Epochs")]
 
 errors = []
 tables = {name: json.loads((ROOT / f"Content/OWG/Data/{name}.json").read_text("utf-8")) for name in STRUCTS}
@@ -18,7 +23,7 @@ header = (ROOT / "Source/OWGData/Public/OWGDataRows.h").read_text("utf-8")
 
 for name, struct in STRUCTS.items():
     body = re.search(rf"struct \w+ {struct} .*?\n}};", header, re.S).group(0)
-    fields = set(re.findall(r"UPROPERTY\([^\n]*\)\s+[\w<>]+ (\w+)", body)) | {"Name"}
+    fields = set(re.findall(r"UPROPERTY\([^\n]*\)\s+[\w<>, ]+? (\w+)(?: =|;)", body)) | {"Name"}
     ids = [row["Name"] for row in tables[name]]
     errors += [f"{name}: ID doppelt: {i}" for i in set(ids) if ids.count(i) > 1]
     errors += [f"{name}/{row['Name']}: Felder abweichend: {set(row) ^ fields}"
@@ -27,12 +32,48 @@ for name, struct in STRUCTS.items():
 for table, field, target in REFERENCES:
     known = {row["Name"] for row in tables[target]}
     for row in tables[table]:
-        values = row[field] if isinstance(row[field], list) else [row[field]]
-        errors += [f"{table}/{row['Name']}.{field}: unbekannt: {v}" for v in values if v not in known]
+        values = [row[field]] if isinstance(row[field], str) else row[field]
+        errors += [f"{table}/{row['Name']}.{field}: unbekannt: {v}" for v in values if v not in known and v != "None"]
 
 tools = {row["ToolType"] for row in tables["Items"]}
 errors += [f"ResourceNodes/{row['Name']}: kein Werkzeug vom Typ {row['RequiredTool']}"
            for row in tables["ResourceNodes"] if row["RequiredTool"] not in tools]
+
+
+def check_progression(epoch):
+    """Kann ein Solo-Spieler dieser Epoche alle Aufgaben schaffen, ohne je zu handeln?"""
+    usable = lambda row, stage: row["Epoch"] in ("None", epoch["Name"]) and row["Stage"] <= stage
+    have = set(epoch["StarterItems"])
+    built = set()
+    for stage in range(1, 4):
+        while True:
+            before = (len(have), len(built))
+            tool_types = {"None"} | {row["ToolType"] for row in tables["Items"] if row["Name"] in have}
+            have |= {row["DropItem"] for row in tables["ResourceNodes"] if row["RequiredTool"] in tool_types}
+            have |= {item for row in tables["Animals"] for item in row["Products"]}
+            built |= {row["Name"] for row in tables["Buildables"] if usable(row, stage) and set(row["Cost"]) <= have
+                      and (row["Function"] != "Field" or "Hoe" in tool_types)}
+            have |= {row["Output"] for row in tables["Recipes"] if usable(row, stage)
+                     and set(row["Ingredients"]) <= have and row["Station"] in built | {"None"}}
+            if before == (len(have), len(built)):
+                break
+        animals = {row["Name"] for row in tables["Animals"]} | {"Boss"}
+        crops = {row["Name"] for row in tables["Items"] if row["GrowMinutes"] > 0}
+        tameable = {row["Name"] for row in tables["Animals"] if row["bTameable"]}
+        possible = {"Gather": have, "Craft": have, "Build": built, "Harvest": have & crops, "Tame": tameable, "Hunt": animals}
+        quests = [row for row in tables["Quests"] if row["Epoch"] == epoch["Name"] and row["Stage"] == stage]
+        if not quests:
+            errors.append(f"Quests: {epoch['Name']} hat keine Aufgaben fuer Stufe {stage}")
+        errors.extend(f"Quests/{row['Name']}: auf Stufe {stage} allein nicht erreichbar"
+                      for row in quests if row["Target"] not in possible[row["Type"]])
+
+
+for epoch_row in tables["Epochs"]:
+    check_progression(epoch_row)
+
+tiles = [(row["TileX"], row["TileY"]) for row in tables["Biomes"]]
+if len(set(tiles)) != len(tiles):
+    errors.append("Biomes: zwei Biome liegen auf derselben Kachel")
 
 print("\n".join(errors) or "Daten in Ordnung: " + ", ".join(f"{len(rows)} {n}" for n, rows in tables.items()))
 sys.exit(bool(errors))
