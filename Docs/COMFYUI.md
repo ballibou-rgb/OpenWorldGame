@@ -114,6 +114,21 @@ cd ~/OpenWorldGame && Tools/comfyui/generate.py
 
 Das Skript zeigt die Restzeit an. Nach einem Abbruch einfach noch einmal starten, fertige Bilder bleiben erhalten.
 
+## Schnell zu vielen Bildern
+Mit `--fast` rechnet SDXL-Lightning nur 4 statt 30 Schritte. Das spart den größten Teil der Zeit, Einzelheiten sind etwas ungenauer.
+Dafür einmalig 394 MB laden (Lizenz OpenRAIL++ wie SDXL):
+
+```bash
+curl -L --fail -o ~/ComfyUI/models/loras/sdxl_lightning_4step_lora.safetensors https://huggingface.co/ByteDance/SDXL-Lightning/resolve/main/sdxl_lightning_4step_lora.safetensors
+```
+
+```bash
+Tools/comfyui/generate.py --fast
+```
+
+Das Skript merkt sich in `~/owg-bilder/schnell.json`, welche Bilder so entstanden sind. Später ersetzt `Tools/comfyui/generate.py --improve`
+genau diese durch die gute Fassung, auch nur für einzelne: `generate.py Items --only Gladius --improve`. Gute Bilder bleiben unberührt.
+
 ## Einheitlicher Stil der Menüs
 - Der Stil steht nur an einer Stelle: `look` ganz oben in `prompts.json`. Er gilt für alle vier `UI_`-Bereiche.
 - Rahmen und Knöpfe malt nicht die KI. Das Zusatzmodul baut sie aus den `UI_Materials`, dadurch passen Ecken, Dicke und Licht immer

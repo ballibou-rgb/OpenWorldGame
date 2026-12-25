@@ -4,16 +4,20 @@
 generate.py --check                          Prompts gegen die Spieldaten pruefen, ohne ComfyUI
 generate.py Items --limit 5                  die ersten 5 fehlenden Symbole
 generate.py                                  alles, was noch fehlt
+generate.py --fast                           dasselbe in einem Bruchteil der Zeit, etwas ungenauer
+generate.py --improve                        nur die schnellen Bilder spaeter in voller Qualitaet neu rechnen
 generate.py Items --only Gladius --variants 4   4 weitere Versuche fuer ein Symbol
 Texturen kacheln nahtlos und bekommen eine Normal-Map dazu (Name_N.png).
 UI_Parts sind Rahmen, Knoepfe und Leisten. Sie entstehen ohne KI aus den fertigen UI_Materials.
-Vorhandene Bilder werden nie ueberschrieben. Nach einem Abbruch einfach noch einmal starten.
+Vorhandene Bilder werden nie ueberschrieben, ausser schnelle mit --improve. Nach einem Abbruch einfach noch einmal starten.
 """
 import argparse, html, json, re, sys, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent.parent / "Content/OWG/Data"
+# SDXL-Lightning: kommt mit 4 statt 30 Schritten aus und braucht ohne CFG nur den halben Aufwand je Schritt.
+FAST_LORA = "sdxl_lightning_4step_lora.safetensors"
 PART_DEFAULTS = {"brightness": 1.0, "tint": "FFFFFF", "tint_strength": 0.0, "glow": "", "pressed": False, "rivets": False}
 
 
@@ -87,8 +91,12 @@ def workflow(section, text, seed, args):
         "6": {"class_type": "VAEDecode", "inputs": {"samples": ["5", 0], "vae": ["1", 2]}},
         "7": {"class_type": "SaveImage", "inputs": {"images": ["6", 0], "filename_prefix": "owg/bild"}},
     }
+    if args.fast:
+        graph["13"] = {"class_type": "LoraLoaderModelOnly",
+                       "inputs": {"model": ["1", 0], "lora_name": FAST_LORA, "strength_model": 1.0}}
+        graph["5"]["inputs"].update(model=["13", 0], steps=4, cfg=1.0, sampler_name="euler", scheduler="sgm_uniform")
     if section.get("seamless"):
-        graph["8"] = {"class_type": "OWGSeamlessModel", "inputs": {"model": ["1", 0]}}
+        graph["8"] = {"class_type": "OWGSeamlessModel", "inputs": {"model": graph["5"]["inputs"]["model"]}}
         graph["9"] = {"class_type": "SeamlessTilingVAE", "inputs": {"vae": ["1", 2], "tile_x": True, "tile_y": True}}
         graph["5"]["inputs"]["model"] = ["8", 0]
         graph["6"]["inputs"]["vae"] = ["9", 0]
@@ -140,6 +148,12 @@ def variants(folder, name):
     return found
 
 
+def load_fast(out):
+    """Namen der Bilder, die mit --fast entstanden sind, z. B. Items/Gladius.png"""
+    path = out / "schnell.json"
+    return set(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else set()
+
+
 def write_overview(out, prompts):
     parts = ['<!DOCTYPE html><meta charset="utf-8"><title>OWG-Bilder</title><style>body{background:#181818;color:#ddd;'
              "font-family:sans-serif}figure{display:inline-block;margin:6px;width:200px;vertical-align:top}"
@@ -166,6 +180,8 @@ def main():
     parser.add_argument("--check", action="store_true", help="nur die Prompts pruefen")
     parser.add_argument("--only", nargs="+", default=[], metavar="NAME", help="nur diese Eintraege")
     parser.add_argument("--variants", type=int, default=0, metavar="N", help="N zusaetzliche Versuche, nur mit --only")
+    parser.add_argument("--fast", action="store_true", help=f"schnelle Fassung, braucht models/loras/{FAST_LORA}")
+    parser.add_argument("--improve", action="store_true", help="schnelle Bilder durch gute ersetzen")
     parser.add_argument("--limit", type=int, default=0, metavar="N", help="hoechstens N Bilder")
     parser.add_argument("--out", type=Path, default=Path.home() / "owg-bilder", help="Zielordner (Standard: ~/owg-bilder)")
     parser.add_argument("--url", default="http://127.0.0.1:8188", help="Adresse von ComfyUI")
@@ -186,12 +202,20 @@ def main():
     if args.variants and not args.only:
         parser.error("--variants geht nur zusammen mit --only")
 
+    if args.improve and (args.fast or args.variants):
+        parser.error("--improve geht nicht zusammen mit --fast oder --variants")
+
+    fast = load_fast(args.out)
     jobs = []
     for section in sections:
         for name, text in prompts[section]["prompts"].items():
             if args.only and name not in args.only:
                 continue
             last = max(variants(args.out / section, name), default=0)
+            if args.improve:
+                jobs += [(section, name, text, number) for number, path in sorted(variants(args.out / section, name).items())
+                         if f"{section}/{path.name}" in fast]
+                continue
             # Rahmen und Knoepfe werden berechnet, weitere Versuche saehen gleich aus.
             if args.variants and prompts[section].get("kind") != "parts":
                 numbers = range(last + 1, last + 1 + args.variants)
@@ -214,6 +238,9 @@ def main():
         if normal:
             save(target.with_name(f"{target.stem}_N.png"), normal)
         save(target, image)
+        if prompts[section].get("kind") != "parts":
+            (fast.add if args.fast else fast.discard)(f"{section}/{target.name}")
+            save(args.out / "schnell.json", json.dumps(sorted(fast), indent=1).encode())
         write_overview(args.out, prompts)
         left = (time.monotonic() - started) / index * (len(jobs) - index)
         print(f"{index}/{len(jobs)} {target} | noch etwa {left / 60:.0f} min", flush=True)
