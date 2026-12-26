@@ -44,6 +44,10 @@ public:
 	UPROPERTY(Config)
 	float CameraDistance = 400.f;
 
+	/** Schnellleisten, ein Eintrag je Charakter. Aufbau siehe OWGHotbar.cpp */
+	UPROPERTY(Config)
+	TArray<FString> Hotbars;
+
 	/** Sichtfeld in Grad */
 	UPROPERTY(Config)
 	float FieldOfView = 90.f;

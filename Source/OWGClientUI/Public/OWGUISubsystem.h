@@ -87,6 +87,8 @@ private:
 	void CloseToGame(const TArray<FKey>& Keys = TArray<FKey>());
 	TSharedRef<SWidget> MakeHud();
 	FText GetInventoryText() const;
+	/** Bauteil und Tasten, leer = man baut nicht */
+	FText GetBuildingText() const;
 	FText GetWorldText() const;
 	FText GetBodyText() const;
 	/** Was gerade auf die Figur wirkt, je Zeile ein Zustand */

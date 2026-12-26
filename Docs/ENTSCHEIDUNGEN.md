@@ -51,6 +51,15 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - Tasten: links schlagen oder spannen, Mitte schwerer Schlag, rechts blocken, rechts + Leertaste ausweichen, E benutzen und füttern.
 - Offen: Animationen, Kombos, Geräusche, Brandpfeile, Bogen gezielt zoomen.
 
+## Schnellleiste und Baumodus (Wunsch des Nutzers, Code da)
+- Vom Nutzer: Felder wie bei WoW, rechts von oben nach unten, Tasten 1 bis 9, frei belegbar, damit wechselt man Waffe und Werkzeug. Der Baumodus muss sich klar verlassen lassen.
+- Ein Feld merkt sich den Gegenstand, kein Fach im Inventar. Gespeichert je Charakter auf dem Client (`FOWGHotbar`). Neue Waffen, Werkzeuge und Schilde
+  legen sich einmalig auf ein freies Feld.
+- Taste: Waffe oder Schild in die Hand, noch einmal legt weg. Essen und Heilung werden verbraucht, anderes wird für E gewählt. 0 leert die Hand.
+- Was man selbst in die Hand genommen hat, bleibt auch im Kampf dort. Beim Abbauen greift die Figur weiter von allein zum passenden Werkzeug.
+- Bauen endet mit Esc, Rechtsklick oder 1 bis 9. B öffnet das Baumenü, schließt man es ohne Auswahl, ist man fertig.
+- In den Händen sind einfache Platzhalter zu sehen. Offen: echte Modelle, Ziehen mit der Maus.
+
 ## Fertigkeiten (vom Nutzer entschieden, Code da)
 - Man wird durch Benutzen besser, wie in Valheim, Stufe 0 bis 100. Jede Stufe braucht mehr Übung. Liste und Werte: `Skills.json`.
 - Laufen, Schwimmen, Ausdauer, Schleichen, Waffenarten, Blocken, Holzfällen, Bergbau, Graben, Tierzähmen.

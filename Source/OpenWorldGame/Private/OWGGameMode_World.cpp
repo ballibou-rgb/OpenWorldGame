@@ -859,8 +859,10 @@ void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Char
 		return;
 	}
 	constexpr int32 PerTier = 1000; // Erst zaehlt die Stufe, dann das Tempo.
+	const FOWGItemRow* HandBefore = Inventory->GetWorn(EOWGEquipSlot::MainHand);
 	int32 ToolDamage = Row->RequiredTool == EOWGToolType::None ? 1 : Inventory->TakeInHand(
 		[&](const FOWGItemRow& Tool) { return Tool.ToolType == Row->RequiredTool ? Tool.Tier * PerTier + Tool.ToolPower : 0; });
+	Character->bChoseHand &= Inventory->GetWorn(EOWGEquipSlot::MainHand) == HandBefore;
 	const int32 Tier = ToolDamage / PerTier;
 	ToolDamage %= PerTier;
 	const bool bByHand = ToolDamage <= 0;
@@ -1356,6 +1358,7 @@ void AOWGGameMode::UseItem(AOWGPlayerController* Player, FName Item)
 	{
 		if (Character->GetInventory()->Equip(Item))
 		{
+			Character->bChoseHand |= Row->Slot == EOWGEquipSlot::MainHand;
 			UpdateMoveSpeed(Character);
 			Player->ClientNotify(FString::Printf(TEXT("%s angelegt."), *Row->DisplayName));
 		}

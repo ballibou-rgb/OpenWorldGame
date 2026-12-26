@@ -5,6 +5,7 @@
 #include "Widgets/SLeafWidget.h"
 
 struct FSlateBrush;
+class AOWGPlayerController;
 
 /** Leiste mit Rahmen, deren Fuellung einem Wert von 0 bis 1 folgt */
 class SOWGBar : public SLeafWidget
@@ -41,6 +42,9 @@ public:
 		SLATE_ARGUMENT(TFunction<FText()>, ServerMessage)
 		SLATE_ARGUMENT(TFunction<FText()>, Chat)
 		SLATE_ARGUMENT(TFunction<FText()>, Stats)
+		/** Tasten beim Bauen. Leer = man baut gerade nicht. */
+		SLATE_ARGUMENT(TFunction<FText()>, Building)
+		SLATE_ARGUMENT(TWeakObjectPtr<AOWGPlayerController>, Player)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);

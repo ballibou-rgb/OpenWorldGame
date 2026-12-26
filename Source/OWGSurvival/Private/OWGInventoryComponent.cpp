@@ -502,6 +502,18 @@ FOWGItemStack UOWGInventoryComponent::TakeMainHand()
 	return Taken;
 }
 
+bool UOWGInventoryComponent::IsWearing(FName Item) const
+{
+	return Equipment.ContainsByPredicate([&](const FOWGItemStack& Stack) { return Stack.Count > 0 && Stack.Item == Item; });
+}
+
+const FOWGItemStack* UOWGInventoryComponent::FindStack(FName Item) const
+{
+	auto Matches = [&](const FOWGItemStack& Stack) { return Stack.Count > 0 && Stack.Item == Item; };
+	const FOWGItemStack* Worn = Equipment.FindByPredicate(Matches);
+	return Worn ? Worn : Stacks.FindByPredicate(Matches);
+}
+
 bool UOWGInventoryComponent::Equip(FName Item)
 {
 	const FOWGItemRow* Row = FindItemRow(Item);

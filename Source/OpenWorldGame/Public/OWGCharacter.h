@@ -13,6 +13,7 @@ class USpringArmComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
 struct FInputActionValue;
+struct FOWGItemRow;
 
 /**
  * Spielfigur in Third-Person-Sicht. Die Bewegung laeuft ueber UCharacterMovementComponent:
@@ -51,6 +52,8 @@ public:
 
 	// --- Kampf, nur Server
 	bool bBlocking = false;
+	/** Der Spieler hat selbst gewaehlt, was er in der Hand haelt. Dann greift er im Kampf nicht von allein zu etwas anderem. */
+	bool bChoseHand = false;
 	double BlockStart = 0.0;
 	double DodgeUntil = 0.0;
 	double StaggerUntil = 0.0;
@@ -101,7 +104,7 @@ private:
 	float GetCameraDistance() const;
 	/** Taste Q */
 	void SelectNextItem();
-	/** Tasten 1 bis 9 und 0 */
+	/** Tasten 1 bis 9: Feld der Schnellleiste, 0: Hand leeren */
 	void SelectSlot(const FInputActionValue& Value);
 	void UseSelectedItem();
 	void Demolish();
@@ -180,6 +183,20 @@ private:
 
 	/** Fackel und Laterne in der Hand */
 	void UpdateHandLight();
+	/** Zeigt allen, was in den Haenden steckt. */
+	void UpdateHeldItems();
+	/** Zuletzt gezeigt, die Zeilen selbst leben in den Datentabellen */
+	const FOWGItemRow* ShownMain = nullptr;
+	const FOWGItemRow* ShownOff = nullptr;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> HeldHandle;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> HeldHead;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> HeldShield;
 
 	UPROPERTY(Replicated)
 	TArray<FName> ShownEffects;

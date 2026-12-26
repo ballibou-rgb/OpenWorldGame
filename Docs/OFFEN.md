@@ -2,7 +2,7 @@
 
 ## Besprochen, fehlt noch
 - Geräusche für Schlag und fallenden Baum (Client)
-- Skelett und Laufanimation für Tiere und Menschen, Modelle für die eigene Figur, Waffen in der Hand und Boote, Fototexturen in gegrabenen Löchern (Client)
+- Skelett und Laufanimation für Tiere und Menschen, Modelle für die eigene Figur, für Waffen in der Hand (bisher einfache Platzhalter) und Boote, Fototexturen in gegrabenen Löchern (Client)
 - Fehlende Baummodelle: Palme, Birke, Zypresse (Client)
 - Animationen und Geräusche für Kampf, Begleiter und Graben (Client)
 - Händler als NPC, vielleicht später

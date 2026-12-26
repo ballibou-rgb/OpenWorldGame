@@ -339,12 +339,11 @@ void UOWGUISubsystem::ShowTrade(const FOWGTradeView& View)
 
 void UOWGUISubsystem::ShowInventory()
 {
-	SetWidget(
-		SNew(SOWGInventoryMenu)
+	const TSharedRef<SOWGInventoryMenu> Menu = SNew(SOWGInventoryMenu)
 		.Player(Player)
 		.Notice_UObject(this, &UOWGUISubsystem::GetNoticeText)
-		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
-		true);
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud));
+	SetWidget(Menu, true, Menu);
 	CloseToGame({ EKeys::I, EKeys::Tab });
 }
 
@@ -538,7 +537,9 @@ TSharedRef<SWidget> UOWGUISubsystem::MakeHud()
 		.ServerMessage(Bind(&UOWGUISubsystem::GetNewServerMessage))
 		.Notice(Bind(&UOWGUISubsystem::GetNoticeText))
 		.Chat(Bind(&UOWGUISubsystem::GetChatText))
-		.Stats(Bind(&UOWGUISubsystem::GetStatsText));
+		.Stats(Bind(&UOWGUISubsystem::GetStatsText))
+		.Building(Bind(&UOWGUISubsystem::GetBuildingText))
+		.Player(Player);
 }
 
 void UOWGUISubsystem::ToggleStats()
@@ -752,21 +753,25 @@ FText UOWGUISubsystem::GetInventoryText() const
 	}
 
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
-	const TArray<FOWGItemStack>& Stacks = Inventory->GetStacks();
-	// Im Spiel nur das Noetigste: gewaehlter Gegenstand und Tasten. Alles andere zeigt das Inventar.
-	const bool bBuilding = !Player->PendingBuildable.IsNone();
-	FString Text = bBuilding
-		? FString::Printf(TEXT("Linksklick setzt, Mausrad dreht\nAlt: Einrasten %s, Rechtsklick beendet\n"), Player->bSnapping ? TEXT("an") : TEXT("aus"))
-		: FString();
-	if (!bBuilding && Stacks.IsValidIndex(Player->SelectedSlot))
+	// Im Spiel nur das Noetigste: gewaehlter Gegenstand und Gewicht. Alles andere zeigen Schnellleiste und Inventar.
+	FString Text;
+	const int32 Count = Inventory->CountItem(Player->SelectedItem);
+	if (const FOWGItemRow* Row = Count > 0 ? Data.Find<FOWGItemRow>(Data.Items, Player->SelectedItem) : nullptr)
 	{
-		const FOWGItemStack& Stack = Stacks[Player->SelectedSlot];
-		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Stack.Item);
-		Text += FString::Printf(TEXT("%d x %s\n"), Stack.Count, Row ? *Row->DisplayName : *Stack.Item.ToString());
+		Text = FString::Printf(TEXT("%d x %s\n"), Count, *Row->DisplayName);
 	}
 	Text += FString::Printf(TEXT("%.0f von %.0f kg%s\nEsc: Menü und Tasten"), Inventory->GetWeight(), Inventory->GetCarryLimit(),
 		Inventory->GetWeight() > Inventory->GetCarryLimit() ? TEXT("  ÜBERLADEN") : TEXT(""));
 	return FText::FromString(Text);
+}
+
+FText UOWGUISubsystem::GetBuildingText() const
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGBuildableRow* Row = Player.IsValid() ? Data.Find<FOWGBuildableRow>(Data.Buildables, Player->PendingBuildable) : nullptr;
+	return Row ? FText::FromString(FString::Printf(
+		TEXT("Du baust: %s\nLinksklick setzt     Mausrad oder R dreht     Alt  Einrasten %s\nEsc oder Rechtsklick  Bauen beenden     B  anderes Teil"),
+		*Row->DisplayName, Player->bSnapping ? TEXT("an") : TEXT("aus"))) : FText::GetEmpty();
 }
 
 const UOWGVitalsComponent* UOWGUISubsystem::FindVitals() const

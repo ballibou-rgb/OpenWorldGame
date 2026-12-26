@@ -39,8 +39,8 @@ void SOWGBuildMenu::Construct(const FArguments& InArgs)
 	AddRow(Box, MakeText(TEXT("Bauen"), 22));
 	AddRow(Box, Tabs);
 	AddRow(Box, SAssignNew(PartsBox, SBox).WidthOverride(1000.f).HeightOverride(420.f));
-	AddRow(Box, MakeText(TEXT("Beim Bauen: Linksklick setzt, Mausrad oder R dreht, Alt schaltet das Einrasten um, Rechtsklick beendet."), 12));
-	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGBuildMenu::Close)[MakeText(TEXT("Schließen"), 14)]);
+	AddRow(Box, MakeText(TEXT("Beim Bauen: Linksklick setzt, Mausrad oder R dreht, Alt schaltet das Einrasten um. Esc oder Rechtsklick beendet, B öffnet dieses Fenster wieder."), 12));
+	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGBuildMenu::Close)[MakeText(TEXT("Nicht bauen, zurück ins Spiel"), 14)]);
 
 	ChildSlot
 	[

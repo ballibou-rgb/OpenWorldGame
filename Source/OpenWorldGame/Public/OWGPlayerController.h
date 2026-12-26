@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "OWGDataRows.h"
+#include "OWGHotbar.h"
 #include "OWGTypes.h"
 #include "OWGPlayerController.generated.h"
 
@@ -312,8 +313,10 @@ public:
 	FSimpleMulticastDelegate OnToggleBuildMenu;
 	FSimpleMulticastDelegate OnToggleInventory;
 
-	/** Nur Client: gewaehlter Platz im Inventar */
-	int32 SelectedSlot = 0;
+	/** Nur Client: womit E am Ziel arbeitet, etwa Saatgut oder Futter. Waehlt man mit 1 bis 9, Q oder im Inventar. */
+	FName SelectedItem;
+	/** Nur Client */
+	FOWGHotbar Hotbar;
 	/** Nur Client: Bauteil, das gerade platziert wird, sonst None */
 	FName PendingBuildable;
 	uint8 PendingRotation = 0;

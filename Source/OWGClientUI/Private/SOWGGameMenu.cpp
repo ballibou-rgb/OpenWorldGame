@@ -316,9 +316,9 @@ FReply SOWGGameMenu::Give(TWeakObjectPtr<AOWGPlayerState> Target)
 {
 	const APawn* Pawn = Player.IsValid() ? Player->GetPawn() : nullptr;
 	const UOWGInventoryComponent* Inventory = Pawn ? Pawn->FindComponentByClass<UOWGInventoryComponent>() : nullptr;
-	if (Inventory && Target.IsValid() && Inventory->GetStacks().IsValidIndex(Player->SelectedSlot))
+	if (Inventory && Target.IsValid() && Inventory->CountItem(Player->SelectedItem) > 0)
 	{
-		Player->ServerGive(Target.Get(), Inventory->GetStacks()[Player->SelectedSlot].Item);
+		Player->ServerGive(Target.Get(), Player->SelectedItem);
 	}
 	return FReply::Handled();
 }

@@ -2,6 +2,7 @@
 
 #include "OWGArt.h"
 #include "OWGSlateHelpers.h"
+#include "SOWGHotbar.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/SlateBrush.h"
 #include "Widgets/Layout/SBorder.h"
@@ -42,6 +43,7 @@ void SOWGHud::Construct(const FArguments& InArgs)
 {
 	const TFunction<float(int32)> Vital = InArgs._Vital;
 	const TFunction<FText()> ServerMessage = InArgs._ServerMessage;
+	const TFunction<FText()> Building = InArgs._Building;
 	const TSharedRef<SVerticalBox> Bars = SNew(SVerticalBox);
 	AddRow(Bars, MakeLiveText(InArgs._Body, 14), 3.f);
 	const TCHAR* const Names[] = { TEXT("Leben"), TEXT("Essen"), TEXT("Wasser"), TEXT("Ausdauer") };
@@ -107,6 +109,20 @@ void SOWGHud::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(440.f, 0.f, 0.f, 26.f))
 		[
 			MakeLiveText(InArgs._Effects, 14)
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(20.f)
+		[
+			SNew(SOWGHotbar).Player(InArgs._Player)
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(26.f)
+		[
+			SNew(SBorder)
+			.Visibility_Lambda([Building] { return Building && !Building().IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			.BorderImage(OWGArt::GetBrush(TEXT("Tooltip"), 16.f / 256.f, 16.f / 128.f))
+			.Padding(FMargin(24.f, 12.f))
+			[
+				MakeLiveText(Building, 15)
+			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(26.f)
 		[

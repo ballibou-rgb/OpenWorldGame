@@ -62,10 +62,10 @@ void AOWGGameMode::Attack(AOWGCharacter* Character, bool bHeavy)
 		return;
 	}
 
-	// Eine Waffe in der Hand bleibt dort. Nur wer Werkzeug oder nichts haelt, greift von selbst zur besten Waffe.
+	// Was der Spieler selbst gewaehlt hat und jede Waffe bleibt in der Hand. Sonst greift er von allein zur besten Waffe.
 	UOWGInventoryComponent* Inventory = Character->GetInventory();
 	const FOWGItemRow* Hand = Inventory->GetWorn(EOWGEquipSlot::MainHand);
-	if (Target && (!Hand || Hand->Category != EOWGItemCategory::Weapon))
+	if (Target && (!Hand || (!Character->bChoseHand && Hand->Category != EOWGItemCategory::Weapon)))
 	{
 		Inventory->TakeInHand([](const FOWGItemRow& Row) { return Row.ProjectileSpeed > 0.f ? 0 : Row.Damage + (Row.Category == EOWGItemCategory::Weapon ? 1000 : 0); });
 		Hand = Inventory->GetWorn(EOWGEquipSlot::MainHand);

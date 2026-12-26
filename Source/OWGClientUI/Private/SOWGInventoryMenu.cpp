@@ -1,11 +1,14 @@
 #include "SOWGInventoryMenu.h"
 
 #include "GameFramework/Pawn.h"
+#include "Input/Events.h"
+#include "InputCoreTypes.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGInventoryComponent.h"
 #include "OWGPlayerController.h"
 #include "OWGSlateHelpers.h"
+#include "SOWGHotbar.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -28,6 +31,11 @@ void SOWGInventoryMenu::Construct(const FArguments& InArgs)
 	const TSharedRef<SVerticalBox> Left = SNew(SVerticalBox);
 	AddRow(Left, MakeText(TEXT("Inventar"), 20));
 	AddRow(Left, MakeSlots());
+	AddRow(Left, SNew(SOWGHotbar)
+		.Player(Player)
+		.Vertical(false)
+		.OnSlot(TFunction<void(int32)>([this](int32 Field) { AssignHotbar(Field); })));
+	AddRow(Left, MakeText(TEXT("Schnellleiste: Gegenstand anklicken, dann 1 bis 9 drücken oder ein Feld anklicken. Ohne Gegenstand macht der Klick das Feld frei."), 11), 0.f);
 	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSummaryText).Font(GetTextFont(13)));
 	AddRow(Left, MakeWrappedText([this] { return GetSelectedText(); }, 13, SlotsPerRow * (SlotSize + 4.f)));
 	AddRow(Left, SNew(SHorizontalBox)
@@ -129,12 +137,23 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeEquipment()
 		AddRow(List,
 			SNew(SBox).WidthOverride(260.f)
 			[
-				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Fill).VAlign(VAlign_Center)
 				.OnClicked(this, &SOWGInventoryMenu::Unequip, Slot)
 				[
-					SNew(STextBlock)
-					.Text(this, &SOWGInventoryMenu::GetEquipmentText, Slot)
-					.Font(GetTextFont(12))
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
+					[
+						SNew(SBox).WidthOverride(44.f).HeightOverride(44.f)
+						[
+							SNew(SImage).Image_Lambda([this, Slot] { return GetEquipmentIcon(Slot); })
+						]
+					]
+					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+					[
+						SNew(STextBlock)
+						.Text(this, &SOWGInventoryMenu::GetEquipmentText, Slot)
+						.Font(GetTextFont(12))
+					]
 				]
 			], 3.f);
 	}
@@ -262,6 +281,15 @@ FText SOWGInventoryMenu::GetEquipmentText(EOWGEquipSlot Slot) const
 		bWorn ? *GetItemName(Inventory->GetEquipment()[Index].Item) : TEXT("leer")));
 }
 
+const FSlateBrush* SOWGInventoryMenu::GetEquipmentIcon(EOWGEquipSlot Slot) const
+{
+	const UOWGInventoryComponent* Inventory = GetInventory();
+	const int32 Index = int32(Slot);
+	const bool bWorn = Inventory && Inventory->GetEquipment().IsValidIndex(Index) && Inventory->GetEquipment()[Index].Count > 0;
+	const FSlateBrush* Icon = bWorn ? OWGArt::FindIcon(TEXT("Items"), Inventory->GetEquipment()[Index].Item, GetEpoch(Player)) : nullptr;
+	return Icon ? Icon : OWGArt::GetBrush(TEXT("Slot_Normal"));
+}
+
 FText SOWGInventoryMenu::GetSummaryText() const
 {
 	const UOWGInventoryComponent* Inventory = GetInventory();
@@ -362,8 +390,36 @@ FReply SOWGInventoryMenu::ClickSlot(int32 Slot)
 	else
 	{
 		Selected = Slot == Selected ? INDEX_NONE : Slot;
+		if (GetSelected() && Player.IsValid())
+		{
+			Player->SelectedItem = GetSelected()->Item;
+		}
 	}
 	return FReply::Handled();
+}
+
+void SOWGInventoryMenu::AssignHotbar(int32 Field)
+{
+	if (Player.IsValid())
+	{
+		Player->Hotbar.Set(Field, GetSelected() ? GetSelected()->Item : FName());
+		Selected = INDEX_NONE;
+	}
+}
+
+FReply SOWGInventoryMenu::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
+{
+	const FKey Digits[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+	for (int32 Field = 0; Field < FOWGHotbar::SlotCount; ++Field)
+	{
+		// Ohne gewaehlten Gegenstand nichts tun, damit ein Tastendruck kein Feld leert
+		if (Event.GetKey() == Digits[Field] && GetSelected())
+		{
+			AssignHotbar(Field);
+			return FReply::Handled();
+		}
+	}
+	return FReply::Unhandled();
 }
 
 FReply SOWGInventoryMenu::UseSelected()

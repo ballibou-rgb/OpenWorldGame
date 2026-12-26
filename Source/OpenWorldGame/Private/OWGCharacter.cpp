@@ -30,6 +30,7 @@
 #include "OWGPlacement.h"
 #include "OWGPlayerController.h"
 #include "OWGPlayerSettings.h"
+#include "OWGPlayerState.h"
 #include "OWGSurface.h"
 #include "OWGTypes.h"
 #include "OWGTerrainChunk.h"
@@ -102,6 +103,20 @@ AOWGCharacter::AOWGCharacter()
 	HandLight->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f));
 	HandLight->SetVisibility(false);
 
+	// Platzhalter fuer das, was die Figur in den Haenden haelt: Stiel, Kopf oder Klinge, Schild
+	auto MakeHeld = [&](const TCHAR* Name)
+	{
+		UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Part->SetupAttachment(RootComponent);
+		Part->SetStaticMesh(Cube.Object);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetVisibility(false);
+		return Part;
+	};
+	HeldHandle = MakeHeld(TEXT("HeldHandle"));
+	HeldHead = MakeHeld(TEXT("HeldHead"));
+	HeldShield = MakeHeld(TEXT("HeldShield"));
+
 	UStaticMeshComponent* Face = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Face"));
 	Face->SetupAttachment(RootComponent);
 	Face->SetStaticMesh(Cube.Object);
@@ -140,8 +155,14 @@ void AOWGCharacter::Tick(float DeltaSeconds)
 	}
 	UpdateFloating();
 	UpdateHandLight();
+	UpdateHeldItems();
 	if (IsLocallyControlled())
 	{
+		AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+		if (const AOWGPlayerState* Self = Player ? Player->GetPlayerState<AOWGPlayerState>() : nullptr)
+		{
+			Player->Hotbar.Update(Self->CharacterId, *Inventory);
+		}
 		UpdatePreview();
 		// Weich nachziehen statt springen
 		CameraBoom->TargetArmLength = float(FMath::FInterpTo(CameraBoom->TargetArmLength, GetCameraDistance(), DeltaSeconds, 10.f));
@@ -162,6 +183,85 @@ void AOWGCharacter::UpdateHandLight()
 	}
 	HandLight->SetVisibility(Meters > 0.f);
 	HandLight->SetAttenuationRadius(FMath::Max(100.f, Meters * 100.f));
+}
+
+void AOWGCharacter::UpdateHeldItems()
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const FOWGItemRow* Main = Inventory->GetWorn(EOWGEquipSlot::MainHand);
+	const FOWGItemRow* Off = Inventory->GetWorn(EOWGEquipSlot::OffHand);
+	if (Main == ShownMain && Off == ShownOff)
+	{
+		return;
+	}
+	ShownMain = Main;
+	ShownOff = Off;
+
+	const FLinearColor Wood(0.25f, 0.14f, 0.06f);
+	const FLinearColor Metal(0.45f, 0.46f, 0.5f);
+	HeldHandle->SetVisibility(Main != nullptr);
+	HeldHead->SetVisibility(Main != nullptr);
+	HeldShield->SetVisibility(Off && Off->Block > 0);
+	if (Main)
+	{
+		// Alles in Metern. Die Hand ist rechts vorn auf Huefthoehe, der Stiel zeigt nach oben.
+		double Handle = 0.9;
+		FVector Head(0.3, 0.05, 0.18); // Axt und Hammer
+		double HeadShift = 0.1;
+		if (Main->ToolType == EOWGToolType::Pickaxe || Main->ToolType == EOWGToolType::Hoe)
+		{
+			Head = FVector(0.6, 0.05, 0.07);
+			HeadShift = 0.0;
+		}
+		else if (Main->ToolType == EOWGToolType::Shovel)
+		{
+			Handle = 1.2;
+			Head = FVector(0.04, 0.22, 0.3);
+			HeadShift = 0.0;
+		}
+		else if (Main->ToolType == EOWGToolType::Knife || Main->ToolType == EOWGToolType::Sickle || Main->ToolType == EOWGToolType::Chisel)
+		{
+			Handle = 0.15;
+			Head = FVector(0.05, 0.015, 0.22);
+			HeadShift = 0.0;
+		}
+		else if (Main->ProjectileSpeed > 0.f || Main->ToolType == EOWGToolType::Rod)
+		{
+			Handle = 1.5;
+			Head = FVector(0.05, 0.05, 0.05);
+			HeadShift = 0.0;
+		}
+		else if (Main->ToolType == EOWGToolType::None && Main->DamageType == EOWGDamageType::Slash)
+		{
+			Handle = 0.2;
+			Head = FVector(0.07, 0.02, 0.85);
+			HeadShift = 0.0;
+		}
+		else if (Main->ToolType == EOWGToolType::None && Main->DamageType == EOWGDamageType::Pierce)
+		{
+			Handle = 1.7;
+			Head = FVector(0.07, 0.03, 0.25);
+			HeadShift = 0.0;
+		}
+		constexpr double Meter = 100.0;
+		const FVector Hand(35.0, 45.0, -10.0);
+		const FVector Middle = Hand + FVector(0.0, 0.0, Handle * Meter * 0.25);
+		HeldHandle->SetRelativeLocation(Middle);
+		HeldHandle->SetRelativeScale3D(FVector(0.04, 0.04, Handle));
+		HeldHead->SetRelativeLocation(Middle + FVector(HeadShift * Meter, 0.0, (Handle + Head.Z) * Meter * 0.5));
+		HeldHead->SetRelativeScale3D(Head);
+		OWGSurface::SetColor(*HeldHandle, Wood);
+		OWGSurface::SetColor(*HeldHead, Metal);
+	}
+	if (Off && Off->Block > 0)
+	{
+		HeldShield->SetRelativeLocation(FVector(30.0, -48.0, 10.0));
+		HeldShield->SetRelativeScale3D(FVector(0.5, 0.05, 0.7));
+		OWGSurface::SetColor(*HeldShield, Wood);
+	}
 }
 
 void AOWGCharacter::Landed(const FHitResult& Hit)
@@ -513,17 +613,20 @@ void AOWGCharacter::Look(const FInputActionValue& Value)
 FName AOWGCharacter::GetSelectedItem() const
 {
 	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
-	const TArray<FOWGItemStack>& Stacks = Inventory->GetStacks();
-	return Player && Stacks.IsValidIndex(Player->SelectedSlot) ? Stacks[Player->SelectedSlot].Item : FName();
+	return Player && Inventory->CountItem(Player->SelectedItem) > 0 ? Player->SelectedItem : FName();
 }
 
 void AOWGCharacter::ChangeSelection(int32 Step)
 {
-	AOWGPlayerController* Player = GetController<AOWGPlayerController>();
-	const int32 Count = Inventory->GetStacks().Num();
-	if (Player && Count > 0)
+	TArray<FName> Items;
+	for (const FOWGItemStack& Stack : Inventory->GetStacks())
 	{
-		Player->SelectedSlot = (Player->SelectedSlot + Step + Count) % Count;
+		Items.AddUnique(Stack.Item);
+	}
+	AOWGPlayerController* Player = GetController<AOWGPlayerController>();
+	if (Player && Items.Num() > 0)
+	{
+		Player->SelectedItem = Items[(Items.IndexOfByKey(Player->SelectedItem) + Step + Items.Num()) % Items.Num()];
 	}
 }
 
@@ -535,10 +638,58 @@ void AOWGCharacter::SelectNextItem()
 void AOWGCharacter::SelectSlot(const FInputActionValue& Value)
 {
 	AOWGPlayerController* Player = GetController<AOWGPlayerController>();
-	const int32 Slot = FMath::RoundToInt32(Value.Get<float>()) - 1;
-	if (Player && Inventory->GetStacks().IsValidIndex(Slot))
+	if (!Player)
 	{
-		Player->SelectedSlot = Slot;
+		return;
+	}
+	// Wer zur Waffe greift, will nicht mehr bauen.
+	CancelPreview();
+	const int32 Slot = FMath::RoundToInt32(Value.Get<float>()) - 1;
+	if (Slot >= FOWGHotbar::SlotCount)
+	{
+		// Taste 0: Hand leeren
+		const TArray<FOWGItemStack>& Worn = Inventory->GetEquipment();
+		const int32 Hand = int32(EOWGEquipSlot::MainHand);
+		if (Worn.IsValidIndex(Hand) && Worn[Hand].Count > 0)
+		{
+			Player->ServerUnequip(EOWGEquipSlot::MainHand);
+		}
+		return;
+	}
+	const FName Item = Player->Hotbar.Get(Slot);
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Item);
+	if (!Row)
+	{
+		Player->OnNotify.Broadcast(FString::Printf(TEXT("Feld %d ist frei. Belegen kannst du es im Inventar (Tab)."), Slot + 1));
+		return;
+	}
+	if (Row->Slot != EOWGEquipSlot::None && Inventory->IsWearing(Item))
+	{
+		Player->ServerUnequip(Row->Slot);
+		return;
+	}
+	if (Inventory->CountItem(Item) <= 0)
+	{
+		Player->OnNotify.Broadcast(FString::Printf(TEXT("%s hast du nicht dabei."), *Row->DisplayName));
+		return;
+	}
+	if (Row->Slot != EOWGEquipSlot::None)
+	{
+		Player->ServerUseItem(Item);
+		return;
+	}
+	Player->SelectedItem = Item;
+	// Saatgut bleibt in der Hand, auch wenn man es essen koennte.
+	const bool bConsume = Row->GrowMinutes <= 0 && (Row->Food > 0 || Row->Water > 0 || Row->Heal > 0 || !Row->Effect.IsNone()
+		|| Row->bCuresPoison || Row->bStopsBleeding || Row->bCuresSickness);
+	if (bConsume)
+	{
+		Player->ServerUseItem(Item);
+	}
+	else
+	{
+		Player->OnNotify.Broadcast(FString::Printf(TEXT("%s gewählt. E benutzt es am Ziel, F sofort."), *Row->DisplayName));
 	}
 }
 
@@ -598,6 +749,8 @@ void AOWGCharacter::ToggleBuildMenu()
 {
 	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
 	{
+		// Das Menue beginnt immer ohne Bauteil: Wer es schliesst, ohne etwas zu waehlen, baut nicht mehr.
+		CancelPreview();
 		Player->OnToggleBuildMenu.Broadcast();
 	}
 }
@@ -630,6 +783,11 @@ void AOWGCharacter::TogglePause()
 {
 	if (AOWGPlayerController* Player = GetController<AOWGPlayerController>())
 	{
+		if (!Player->PendingBuildable.IsNone())
+		{
+			CancelPreview();
+			return;
+		}
 		Player->OnTogglePause.Broadcast();
 	}
 }

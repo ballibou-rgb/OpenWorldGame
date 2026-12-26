@@ -300,7 +300,8 @@ void SOWGPauseMenu::Construct(const FArguments& InArgs)
 	AddRow(Box, MakeText(TEXT("Im Chat  @Name Nachricht  schickt eine Brieftaube"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("Links  schlagen, spannen, graben     Mitte  schwerer Schlag"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("Rechts  blocken, aufschütten     Rechts + Leertaste  ausweichen"), 14), 2.f);
-	AddRow(Box, MakeText(TEXT("1 bis 0, Q  Gegenstand wählen     Umschalt  rennen     Strg  schleichen     C  absteigen     Mausrad  Kamera heran und weg"), 14), 2.f);
+	AddRow(Box, MakeText(TEXT("1 bis 9  Schnellleiste, noch einmal legt weg     0  Hand leeren     Q  nächster Gegenstand"), 14), 2.f);
+	AddRow(Box, MakeText(TEXT("Beim Bauen: Esc, Rechtsklick oder 1 bis 9 beendet, B wählt ein anderes Teil     Umschalt  rennen     Strg  schleichen     C  absteigen     Mausrad  Kamera heran und weg"), 14), 2.f);
 	ChildSlot[MakeWindow(Box)];
 }
 

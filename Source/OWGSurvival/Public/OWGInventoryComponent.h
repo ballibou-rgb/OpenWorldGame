@@ -76,6 +76,10 @@ public:
 	int32 GetAttackDamage() const;
 	/** nullptr, wenn der Platz leer oder das Teil kaputt ist */
 	const FOWGItemRow* GetWorn(EOWGEquipSlot Slot) const;
+	/** Traegt die Figur genau diesen Gegenstand am Koerper oder in der Hand? */
+	bool IsWearing(FName Item) const;
+	/** Angelegt oder sonst das erste Fach damit. nullptr = nicht dabei */
+	const FOWGItemStack* FindStack(FName Item) const;
 	static bool IsBroken(const FOWGItemStack& Stack);
 	/** Nur Server. Nutzt ein angelegtes Teil ab. true, wenn es dabei kaputtgegangen ist. */
 	bool WearDown(EOWGEquipSlot Slot, int32 Amount);
