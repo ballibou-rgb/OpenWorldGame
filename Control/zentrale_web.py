@@ -11,25 +11,36 @@ from urllib.parse import quote
 
 from regeln import SETTINGS, Problem, clean_text, digest
 from zentrale_kern import HOST_SECONDS, NOBODY, check_password, now
+from zentrale_seite import FIELDS, VERSION, Site, html, scene
 
-STYLE = """body{background:#1b1510;color:#eadfc8;font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:1150px;padding:16px}
-a{color:#e8b85c}h1,h2{color:#e8b85c;font-weight:600}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #4a3a26;padding:6px;text-align:left;vertical-align:top}
-input,select,button,textarea{background:#2a2018;color:inherit;border:1px solid #7a5c2e;border-radius:4px;padding:6px;font:inherit}button{cursor:pointer}form{display:inline-block;margin:3px}
-.box{background:#241b14;border:1px solid #4a3a26;border-radius:6px;padding:12px;margin:12px 0}.bad{color:#ff8f7a}.good{color:#9fd68a}.mono{font-family:monospace;white-space:pre-wrap}label{display:block;margin:6px 0}"""
 HOST_FIELDS = ("name", "address", "firstPort", "lastPort", "maxServers")
 STATES = {"new": "wird angelegt", "starting": "startet", "ready": "bereit", "stopping": "fährt herunter", "stopped": "aus", "crashed": "abgestürzt", "deleted": "gelöscht",
           "refused": "abgelehnt"}
 
 
+SECTIONS = {"uebersicht": "Übersicht", "spielserver": "Spielserver", "systemserver": "Systemserver", "serverliste": "Serverliste", "spieler": "Spieler",
+            "keys": "Keys", "sperren": "Sperren", "webseite": "Webseite", "ereignisse": "Ereignisse"}
+
+
+def note(message, good):
+    return f'<div class="meldung {"good" if good else "bad"}" role="status">{escape(message)}</div>' if message else ""
+
+
 def page(title, body, message="", good=False):
-    note = f'<p class="{"good" if good else "bad"}">{escape(message)}</p>' if message else ""
-    return (f'<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{escape(title)}</title>'
-            f"<style>{STYLE}</style><h1>{escape(title)}</h1>{note}{body}</html>")
+    """Seite fuer Spieler und Anmeldung, mit Hintergrund aus dem Spiel"""
+    return html(title, scene("medieval") + '<header class="kopf"><a class="name" href="/">Zur Webseite</a></header>'
+                + f'<main class="inhalt schmal"><h1>{escape(title)}</h1>{note(message, good)}{body}</main>', hidden=True)
+
+
+def box(title, body):
+    return f'<section class="box breit"><h2>{escape(title)}</h2>{body}</section>'
 
 
 def table(head, rows):
-    return "<table><tr>" + "".join(f"<th>{escape(h)}</th>" for h in head) + "</tr>" + "".join(
-        "<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows) + "</table>"
+    if not rows:
+        return '<p class="matt">Noch nichts da.</p>'
+    return '<div class="rollen"><table><tr>' + "".join(f"<th>{escape(h)}</th>" for h in head) + "</tr>" + "".join(
+        "<tr>" + "".join(f'<td{f" data-l=\"{escape(h)}\"" if h else ""}>{cell}</td>' for h, cell in zip(head, row)) + "</tr>" for row in rows) + "</table></div>"
 
 
 def when(seconds):
@@ -46,8 +57,9 @@ DEV_CODE = "123123"  # nur wenn eingeschaltet, siehe zentrale.py devcode
 
 
 class Web:
-    def __init__(self, kern):
+    def __init__(self, kern, site=None):
         self.kern = kern
+        self.site = site or Site(kern, "bilder")
 
     # Jedes Formular traegt ein Kennzeichen der eigenen Sitzung. Fremde Seiten koennen damit nichts ausloesen.
     @staticmethod
@@ -80,64 +92,151 @@ class Web:
     def login_page(self, kind, message=""):
         if kind == "verwaltung":
             fields = '<label>Name <input name="name" autocomplete="username"></label><label>Passwort <input name="password" type="password"></label><label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code"></label>'
-            return page("Verwaltung", f'<form method="post" class="box">{fields}<button name="action" value="login">Anmelden</button></form>', message)
+            return page("Verwaltung", f'<form method="post" class="box breit">{fields}<button name="action" value="login">Anmelden</button></form>', message)
         mail = '<label>E-Mail <input name="email" type="email" autocomplete="username"></label>'
         password = '<label>Passwort (mindestens 10 Zeichen) <input name="password" type="password"></label>'
-        body = (f'<form method="post" class="box"><h2>Anmelden</h2>{mail}{password}<button name="action" value="login">Anmelden</button></form>'
-                f'<form method="post" class="box"><h2>Neues Konto</h2>{mail}{password}<label>Key, falls du schon damit gespielt hast <input name="key" size="36" placeholder="OWG-..."></label><button name="action" value="register">Konto anlegen</button></form>'
-                f'<form method="post" class="box"><h2>Code aus der Mail</h2>{mail}<label>Code <input name="code"></label>'
+        body = (f'<form method="post" class="box breit"><h2>Anmelden</h2>{mail}{password}<button name="action" value="login">Anmelden</button></form>'
+                f'<form method="post" class="box breit"><h2>Neues Konto</h2>{mail}{password}<label>Key, falls du schon damit gespielt hast <input name="key" size="36" placeholder="OWG-..."></label><button name="action" value="register">Konto anlegen</button></form>'
+                f'<form method="post" class="box breit"><h2>Code aus der Mail</h2>{mail}<label>Code <input name="code"></label>'
                 '<label>Neues Passwort, nur wenn du es vergessen hast <input name="password" type="password"></label>'
                 '<button name="action" value="code">Bestätigen</button> <button name="action" value="send">Code neu schicken</button></form>')
         return page("Dein Konto", body, message)
 
     # ------------------------------------------------------------ Verwaltung
 
-    def staff_page(self, token, message="", good=False):
+    def staff_page(self, token, message="", good=False, section="uebersicht", search=""):
+        section = section if section in SECTIONS else "uebersicht"
+        problems = self.problems()
+        counts = {"uebersicht": len(problems)}
+        links = "".join(f'<a href="/verwaltung?seite={key}"{" aria-current=page" if key == section else ""}>{label}{f"<span class=zahl>{counts[key]}</span>" if counts.get(key) else ""}</a>'
+                        for key, label in SECTIONS.items())
+        warning = ""
+        if self.kern.setting("devcode") == "an":
+            warning = ('<div class="meldung bad">Der Entwickler-Code 123123 ist eingeschaltet: Nur das Passwort schützt diese Seite. ' + self.form(token, "devcode_off", "Ausschalten") + "</div>")
+        content = self.players_section(token, search) if section == "spieler" else getattr(self, f"{section}_section")(token)
+        menu = (f'<nav class="menue"><div class="marke"><img src="/web/{VERSION}/wappen-norse.webp" alt="">{escape(self.site.values()["name"])}</div>{links}'
+                + self.form(token, "logout", "Abmelden") + "</nav>")
+        return html(f"{SECTIONS[section]} | Verwaltung", f'<div class="verwaltung">{menu}<main class="arbeit"><h1>{SECTIONS[section]}</h1>{warning}{note(message, good)}{content}</main></div>', hidden=True)
+
+    def host_rows(self):
+        return self.kern.rows("SELECT * FROM host ORDER BY name")
+
+    def server_rows(self):
+        return self.kern.rows("SELECT server.*, host.name AS host_name, host.address, host.seen_at, account.email FROM server JOIN host ON host.id = server.host "
+                              "LEFT JOIN account ON account.id = server.owner WHERE server.state <> 'deleted' ORDER BY host.name, server.created_at")
+
+    def problems(self):
+        """Wo es gerade klemmt: (Text, Bereich)"""
+        found = [(f'Systemserver {row["name"]} ist aus' if row["seen_at"] else f'Systemserver {row["name"]} wurde noch nie gestartet', "systemserver")
+                 for row in self.host_rows() if not row["disabled"] and row["seen_at"] <= now() - HOST_SECONDS]
+        for row in self.server_rows():
+            spec, error = json.loads(row["spec"]), json.loads(row["status"]).get("error", "")
+            if error or row["state"] in ("crashed", "refused"):
+                found.append((f'Spielserver {spec["name"]}: {error or STATES[row["state"]]}', "spielserver"))
+        return found
+
+    def uebersicht_section(self, token):
         kern = self.kern
-        hosts = kern.rows("SELECT * FROM host ORDER BY name")
-        servers = kern.rows("SELECT server.*, host.name AS host_name, host.address, host.seen_at, account.email FROM server JOIN host ON host.id = server.host "
-                            "LEFT JOIN account ON account.id = server.owner WHERE server.state <> 'deleted' ORDER BY host.name, server.created_at")
-        playing = kern.row("SELECT count(*) FROM session")[0]
-        accounts = kern.row("SELECT count(*) FROM account")[0]
-        parts = [f'<p>Spieler online: {playing}. Konten: {accounts}. {self.form(token, "logout", "Abmelden")}</p>']
+        hosts, servers = self.host_rows(), self.server_rows()
+        alive = [row for row in hosts if row["seen_at"] > now() - HOST_SECONDS]
+        ready = [row for row in servers if row["state"] == "ready" and row["seen_at"] > now() - HOST_SECONDS]
+        values = (("Spieler online", kern.row("SELECT count(*) FROM session")[0]), ("Konten", kern.row("SELECT count(*) FROM account")[0]),
+                  ("Spielserver bereit", f"{len(ready)} / {len(servers)}"), ("Systemserver an", f"{len(alive)} / {len(hosts)}"),
+                  ("Freie Keys", kern.row("SELECT count(*) FROM game_key WHERE state = 'free'")[0]))
+        problems = "".join(f'<li class="bad"><a href="/verwaltung?seite={section}">{escape(str(text))}</a></li>' for text, section in self.problems())
+        return ('<div class="werte">' + "".join(f'<div class="box"><b>{value}</b>{label}</div>' for label, value in values) + "</div>"
+                + box("Wo es klemmt", f"<ul>{problems}</ul>" if problems else '<p class="good">Alles läuft.</p>')
+                + box("Rechner", table(["Name", "Adresse", "Zustand", "Frei"], [self.host_cells(row) for row in hosts])) + box("Zuletzt passiert", self.event_table(8)))
 
-        if kern.setting("devcode") == "an":
-            parts.append('<div class="box bad">Der Entwickler-Code 123123 ist eingeschaltet: Nur das Passwort schützt diese Seite. '
-                         + self.form(token, "devcode_off", "Ausschalten") + "</div>")
+    @staticmethod
+    def host_cells(row):
+        info = json.loads(row["info"])
+        alive = row["seen_at"] > now() - HOST_SECONDS
+        state = "gesperrt" if row["disabled"] else "läuft" if alive else "aus seit " + when(row["seen_at"]) if row["seen_at"] else "noch nie gestartet"
+        free = f'{info["freeRamMb"]} MB RAM, {info.get("freeDiskGb", "?")} GB Platte' if "freeRamMb" in info else "-"
+        return [escape(row["name"]), escape(row["address"]), f'<span class="{"good" if alive and not row["disabled"] else "bad"}">{state}</span>', escape(free)]
 
-        rows = []
-        for row in hosts:
-            info = json.loads(row["info"])
-            alive = row["seen_at"] > now() - HOST_SECONDS
-            rows.append([escape(row["name"]), escape(row["address"]), f'<span class="{"good" if alive else "bad"}">{"läuft" if alive else "aus seit " + when(row["seen_at"]) if row["seen_at"] else "noch nie gestartet"}</span>',
-                         escape(f'{info.get("freeRamMb", "?")} MB RAM frei, {info.get("freeDiskGb", "?")} GB Platte frei'),
-                         f'<details><summary>Bearbeiten</summary>{self.form(token, "host_save", "Speichern", self.host_fields(row), id=row["id"])}'
-                         + self.form(token, "host_key", "Neuen Key erzeugen, der alte wird ungültig", id=row["id"]) + "</details>"
-                         + self.form(token, "host_toggle", "Freigeben" if row["disabled"] else "Sperren", id=row["id"])])
-        parts.append('<div class="box"><h2>Systemserver</h2><p>Ein Rechner, auf dem Spielserver laufen. Beim Starten will er seinen Key und fragt hier um Erlaubnis.</p>'
-                     + table(["Name", "Adresse", "Zustand", "Frei", ""], rows)
-                     + f'<details><summary>Systemserver anlegen</summary>{self.form(token, "host_add", "Anlegen und Key erzeugen", self.host_fields())}</details></div>')
+    def systemserver_section(self, token):
+        rows = [self.host_cells(row) + [f'<details><summary>Bearbeiten</summary>{self.form(token, "host_save", "Speichern", self.host_fields(row), id=row["id"])}'
+                                        + self.form(token, "host_key", "Neuen Key erzeugen, der alte wird ungültig", id=row["id"]) + "</details>"
+                                        + self.form(token, "host_toggle", "Freigeben" if row["disabled"] else "Sperren", id=row["id"])] for row in self.host_rows()]
+        return (box("Rechner, auf denen Spielserver laufen", "<p>Beim Starten will jeder seinen Key und fragt hier um Erlaubnis.</p>" + table(["Name", "Adresse", "Zustand", "Frei", ""], rows))
+                + box("Neuer Systemserver", self.form(token, "host_add", "Anlegen und Key erzeugen", self.host_fields())))
 
-        rows = [self.server_row(token, row, staff=True) for row in servers]
-        options = "".join(f'<option value="{row["id"]}">{escape(row["name"])}</option>' for row in hosts)
-        parts.append('<div class="box"><h2>Spielserver</h2>' + table(["Name", "Adresse", "Zustand", "Spieler", "Mieter", ""], rows)
-                     + self.form(token, "server_add", "Spielserver erstellen", f'<select name="host"><option value="0">Systemserver automatisch wählen</option>{options}</select> <input name="name" placeholder="Name"> <input name="maxPlayers" size="4" value="16"> Plätze ') + "</div>")
+    def spielserver_section(self, token):
+        options = "".join(f'<option value="{row["id"]}">{escape(row["name"])}</option>' for row in self.host_rows())
+        fields = (f'<label>Name <input name="name"></label><label>Plätze <input name="maxPlayers" size="4" value="16"></label>'
+                  f'<label>Rechner <select name="host"><option value="0">automatisch wählen</option>{options}</select></label>')
+        return (box("Alle Spielserver", table(["Name", "Adresse", "Zustand", "Spieler", "Mieter", ""], [self.server_row(token, row, staff=True) for row in self.server_rows()]))
+                + box("Neuer Spielserver", self.form(token, "server_add", "Spielserver erstellen", fields)))
 
-        parts.append(self.listed_box(token))
-        parts.append('<div class="box"><h2>Keys</h2>' + self.form(token, "keys_add", "Keys erzeugen", '<input name="count" size="4" value="1"> <input name="note" placeholder="Notiz"> ')
-                     + table(["Ende", "Zustand", "Notiz", "Bestellung", "Konto", ""], [
-                         ["…" + row["hint"], {"free": "frei", "used": "eingelöst", "revoked": "zurückgezogen"}[row["state"]], escape(row["note"]), escape(row["order_id"] or ""),
-                          escape(row["email"] or ""), "" if row["state"] == "revoked" else self.form(token, "key_revoke", "Zurückziehen", hash=row["hash"])]
-                         for row in kern.rows("SELECT game_key.*, email FROM game_key LEFT JOIN account ON account.id = account ORDER BY game_key.created_at DESC LIMIT 50")]) + "</div>")
+    def players_section(self, token, search):
+        kern = self.kern
+        wanted = clean_text(search, 200)
+        digits = wanted.replace("-", "").upper()
+        rows = kern.rows("SELECT account.*, session.server AS playing FROM account LEFT JOIN session ON session.account = account.id "
+                         "WHERE ? = '' OR instr(lower(coalesce(email, '')), lower(?)) > 0 OR (? <> '' AND instr(public, ?) = 1) "
+                         "ORDER BY session.started_at IS NULL, account.created_at DESC LIMIT 100", wanted, wanted, digits, digits)
+        cells = []
+        for row in rows:
+            ban = kern.find_ban(row["id"])
+            number = "-".join(row["public"][i:i + 4] for i in range(0, 20, 4))
+            state = '<span class="bad">gesperrt</span>' if ban else '<span class="good">spielt gerade</span>' if row["playing"] else "Spiel freigeschaltet" if kern.has_game(row["id"]) else "ohne Spiel"
+            action = (self.form(token, "unban", "Sperre aufheben", account=row["id"]) if ban else
+                      f'<details><summary>Sperren</summary>{self.form(token, "ban", "Überall sperren", self.ban_fields(), who=row["public"])}</details>')
+            cells.append([escape(row["email"] or "-"), f'<span class="mono">{number}</span>', state, when(row["created_at"]), action])
+        return (f'<form method="get" class="reihe box"><input type="hidden" name="seite" value="spieler"><label style="margin:0">E-Mail oder Kontonummer <input name="suche" value="{escape(wanted)}"></label><button>Suchen</button></form>'
+                + box("Konten", table(["E-Mail", "Kontonummer", "Zustand", "Seit", ""], cells) + '<p class="matt">Höchstens 100 Einträge, die Suche findet alle.</p>'))
 
-        banned = kern.rows("SELECT ban.*, email, public FROM ban JOIN account ON account.id = ban.account WHERE lifted_at = 0 AND (ends_at = 0 OR ends_at > ?) ORDER BY ban.created_at DESC", now())
-        parts.append('<div class="box"><h2>Überall gesperrt</h2>'
-                     + self.form(token, "ban", "Sperren", '<input name="who" placeholder="E-Mail oder Kontonummer"> <input name="hours" size="5" placeholder="Stunden"> (leer = dauerhaft) <input name="reason" placeholder="Grund"> ')
-                     + table(["Konto", "Grund", "Von", "Bis", ""], [[escape(row["email"] or row["public"][:20]), escape(row["reason"]), escape(row["issuer"]), when(row["ends_at"]) if row["ends_at"] else "dauerhaft",
-                                                                    self.form(token, "unban", "Aufheben", account=row["account"])] for row in banned]) + "</div>")
-        parts.append('<div class="box"><h2>Ereignisse</h2>' + table(["Zeit", "Art", "Was"], [
-            [when(row["at"]), escape(row["kind"]), escape(row["text"])] for row in kern.rows("SELECT * FROM event ORDER BY id DESC LIMIT 100")]) + "</div>")
-        return page("Verwaltung", "".join(parts), message, good)
+    @staticmethod
+    def ban_fields():
+        return '<label>Stunden, leer = dauerhaft <input name="hours" size="5"></label><label>Grund, den der Spieler sieht <input name="reason"></label>'
+
+    def keys_section(self, token):
+        names = {"free": "frei", "used": "eingelöst", "revoked": "zurückgezogen"}
+        return (box("Neue Keys", self.form(token, "keys_add", "Keys erzeugen", '<label>Anzahl <input name="count" size="4" value="1"></label><label>Notiz <input name="note"></label>'))
+                + box("Die letzten 100", table(["Ende", "Zustand", "Notiz", "Bestellung", "Konto", ""], [
+                    ["…" + escape(row["hint"]), names[row["state"]], escape(row["note"]), escape(row["order_id"] or ""), escape(row["email"] or ""),
+                     "" if row["state"] == "revoked" else self.form(token, "key_revoke", "Zurückziehen", hash=row["hash"])]
+                    for row in self.kern.rows("SELECT game_key.*, email FROM game_key LEFT JOIN account ON account.id = account ORDER BY game_key.created_at DESC LIMIT 100")])))
+
+    def sperren_section(self, token):
+        banned = self.kern.rows("SELECT ban.*, email, public FROM ban JOIN account ON account.id = ban.account WHERE lifted_at = 0 AND (ends_at = 0 OR ends_at > ?) ORDER BY ban.created_at DESC", now())
+        return (box("Überall gesperrt", table(["Konto", "Grund", "Von", "Bis", ""], [
+            [escape(row["email"] or row["public"][:20]), escape(row["reason"]), escape(row["issuer"]), when(row["ends_at"]) if row["ends_at"] else "dauerhaft",
+             self.form(token, "unban", "Aufheben", account=row["account"])] for row in banned]))
+                + box("Neue Sperre", "<p>Gilt sofort auf allen Servern.</p>" + self.form(token, "ban", "Sperren", '<label>E-Mail oder Kontonummer <input name="who"></label>' + self.ban_fields())))
+
+    def serverliste_section(self, token):
+        return self.listed_box(token)
+
+    def ereignisse_section(self, _token):
+        return box("Die letzten 200", self.event_table(200))
+
+    def event_table(self, limit):
+        return table(["Zeit", "Art", "Was"], [[when(row["at"]), escape(row["kind"]), escape(row["text"])] for row in self.kern.rows("SELECT * FROM event ORDER BY id DESC LIMIT ?", limit)])
+
+    def webseite_section(self, token):
+        site = self.site
+        values, missing = site.values(), site.missing()
+        if site.is_public():
+            state = '<p class="good">Die Webseite ist für alle sichtbar.</p>' + self.form(token, "site_close", "Wieder verstecken")
+        else:
+            state = ("<p>Besucher sehen nur eine Ankündigung. Du siehst schon alles: <a href=\"/\">Vorschau öffnen</a></p>"
+                     + (f'<p class="bad">Vor dem Freigeben fehlt noch: {" und ".join(missing)}</p>' if missing else self.form(token, "site_open", "Webseite freigeben")))
+        fields = "".join(f"<label>{escape(label)} " + (f'<textarea name="{name}" rows="6">{escape(values[name])}</textarea>' if many else f'<input name="{name}" value="{escape(values[name])}">') + "</label>"
+                         for name, (label, _, many) in FIELDS.items())
+
+        def news_form(row=None):
+            shown = '<label><input type="checkbox" name="visible" value="1"' + (" checked" if not row or row["visible"] else "") + "> sichtbar</label>"
+            return self.form(token, "news_save", "Speichern", f'<label>Überschrift <input name="title" value="{escape(row["title"]) if row else ""}"></label>'
+                             f'<label>Text <textarea name="text" rows="6">{escape(row["text"]) if row else ""}</textarea></label>{shown}', id=row["id"] if row else "")
+        news = [[when(row["at"]), escape(row["title"]), "ja" if row["visible"] else "nein", f'<details><summary>Bearbeiten</summary><div class="breit">{news_form(row)}</div></details>'
+                 + self.form(token, "news_delete", "Löschen", id=row["id"])] for row in self.kern.rows("SELECT * FROM news ORDER BY at DESC, id DESC LIMIT 50")]
+        pictures = ", ".join(map(escape, site.picture_names())) or "noch keine"
+        return (box("Zustand", state) + box("Neuigkeiten", table(["Zeit", "Überschrift", "Sichtbar", ""], news) + f'<details><summary>Neue Nachricht</summary><div class="breit">{news_form()}</div></details>')
+                + box("Bilder", f'<p>JPG, PNG oder WebP in diesen Ordner auf dem Webserver legen, der Dateiname wird zur Bildunterschrift:</p><p class="mono">{escape(str(site.pictures))}</p><p>Darin liegt: {pictures}</p>')
+                + box("Name und Texte", f'<div class="breit">{self.form(token, "site_save", "Speichern", fields)}</div>'))
 
     @staticmethod
     def host_fields(row=None):
@@ -155,7 +254,7 @@ class Web:
             rows.append([escape(entry["name"]), escape(f'{entry["address"]}:{entry["port"]}'), "ja" if row["visible"] else "nein",
                          f'<details><summary>Bearbeiten</summary>{self.listed_form(token, entry, row["visible"], row["id"])}</details>' + self.form(token, "listed_delete", "Entfernen", id=row["id"])])
         current = json.dumps(self.kern.server_list(), ensure_ascii=False, indent=1)
-        return ('<div class="box"><h2>Serverliste (servers.json)</h2><p>Spielserver von oben stehen von selbst darin, sobald sie bereit sind. Hier kommen Einträge von Hand dazu.</p>'
+        return ('<div class="box breit"><h2>Serverliste (servers.json)</h2><p>Spielserver von oben stehen von selbst darin, sobald sie bereit sind. Hier kommen Einträge von Hand dazu.</p>'
                 + table(["Name", "Adresse", "Sichtbar", ""], rows)
                 + f'<details><summary>Neuer Eintrag</summary>{self.listed_form(token, {}, True)}</details>'
                 + "<details><summary>Vorhandene servers.json einlesen</summary>"
@@ -222,6 +321,19 @@ class Web:
         if action == "devcode_off":
             kern.set_setting("devcode", "aus")
             return "Der Entwickler-Code gilt nicht mehr."
+        if action == "site_save":
+            self.site.save(form)
+            return "Gespeichert."
+        if action in ("site_open", "site_close"):
+            self.site.set_public(action == "site_open")
+            kern.log("webseite", f"{actor}: {'freigegeben' if action == 'site_open' else 'versteckt'}")
+            return "Erledigt."
+        if action == "news_save":
+            self.site.save_news(form)
+            return "Gespeichert."
+        if action == "news_delete":
+            self.site.delete_news(int(server))
+            return "Gelöscht."
         if action == "host_toggle":
             with kern.transaction() as db:
                 db.execute("UPDATE host SET disabled = 1 - disabled WHERE id = ?", (server,))
@@ -282,7 +394,7 @@ class Web:
     def account_page(self, token, account, message="", good=False):
         state = self.kern.describe_account(account)
         number = "-".join(account["public"][i:i + 4] for i in range(0, 20, 4))
-        parts = [f'<div class="box"><p>{escape(account["email"] or "")}<br>Kontonummer: {number}</p>']
+        parts = [f'<div class="box breit"><p>{escape(account["email"] or "")}<br>Kontonummer: {number}</p>']
         if state["ban"]:
             parts.append(f'<p class="bad">{escape(state["ban"])}</p>')
         if state["hasGame"]:
@@ -292,9 +404,9 @@ class Web:
         parts.append(self.form(token, "logout", "Abmelden") + "</div>")
         servers = self.kern.rows("SELECT server.*, host.address, host.seen_at, NULL AS email FROM server JOIN host ON host.id = server.host WHERE owner = ? AND server.state <> 'deleted'", account["id"])
         if servers:
-            parts.append('<div class="box"><h2>Deine Server</h2>' + table(["Name", "Adresse", "Zustand", "Spieler", "Bezahlt", ""], [self.server_row(token, row, staff=False) for row in servers]) + "</div>")
+            parts.append('<div class="box breit"><h2>Deine Server</h2>' + table(["Name", "Adresse", "Zustand", "Spieler", "Bezahlt", ""], [self.server_row(token, row, staff=False) for row in servers]) + "</div>")
         devices = self.kern.rows("SELECT * FROM device WHERE account = ? ORDER BY used_at DESC", account["id"])
-        parts.append('<div class="box"><h2>Angemeldete Geräte</h2>' + table(["Name", "Zuletzt", ""], [
+        parts.append('<div class="box breit"><h2>Angemeldete Geräte</h2>' + table(["Name", "Zuletzt", ""], [
             [escape(row["name"]), when(row["used_at"]), self.form(token, "device_remove", "Abmelden", hash=row["hash"])] for row in devices]) + "</div>")
         return page("Dein Konto", "".join(parts), message, good)
 

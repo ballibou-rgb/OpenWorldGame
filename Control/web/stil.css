@@ -1,0 +1,77 @@
+/* Gemeinsamer Stil von Webseite, Konto und Verwaltung. Farben wie in den Menues des Spiels. */
+@font-face{font-family:Titel;src:url(cinzel-bold.ttf);font-display:swap}
+@font-face{font-family:Text;src:url(alegreya-regular.ttf);font-display:swap}
+@font-face{font-family:Text;src:url(alegreya-bold.ttf);font-weight:700;font-display:swap}
+:root{--gold:#e3bd74;--hell:#efe4cd;--matt:#b9a888;--holz:#1d140e;--holz2:#2a1d14;--kante:#8a6430;--rot:#ff9a84;--gruen:#a5da8f}
+*{box-sizing:border-box}
+html{background:#0c0907;scroll-behavior:smooth}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;color:var(--hell);font:18px/1.55 Text,system-ui,sans-serif}
+a{color:var(--gold)}a:hover{color:#ffdf9e}
+h1,h2,h3{font-family:Titel,Georgia,serif;color:var(--gold);line-height:1.2;margin:0 0 .5em;text-shadow:0 2px 3px #000;overflow-wrap:anywhere}
+h1{font-size:2rem}h2{font-size:1.35rem}h3{font-size:1.1rem}
+p{margin:0 0 .8em}
+.matt{color:var(--matt)}.bad{color:var(--rot)}.good{color:var(--gruen)}.mono{font:14px/1.4 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
+.sprung{position:absolute;left:-999px}.sprung:focus{left:8px;top:8px;z-index:9;background:#000;padding:8px}
+
+/* Tafel: dunkles Holz mit Bronzerahmen */
+.box{background:repeating-linear-gradient(178deg,#0000 0 5px,#0002 5px 6px),linear-gradient(180deg,var(--holz2),var(--holz));border:2px solid var(--kante);
+ border-image:linear-gradient(160deg,#e2b768,#7a5222 35%,#c7964a 60%,#5d3d18) 1;box-shadow:0 6px 24px #0009,inset 0 0 40px #0007;padding:22px 24px;margin:0 0 20px}
+.meldung{padding:12px 16px;margin:0 0 20px;background:#0008;border-left:4px solid var(--gruen);white-space:pre-wrap;overflow-wrap:anywhere}.meldung.bad{border-color:var(--rot)}
+.linie{height:26px;background:url(linie.webp) center/auto 100% no-repeat;margin:6px 0 14px}
+
+button,.knopf{display:inline-block;font:700 1rem/1.2 Text,sans-serif;color:var(--hell);text-decoration:none;cursor:pointer;padding:10px 18px;min-height:42px;
+ background:linear-gradient(180deg,#5a3a24,#33200f);border:2px solid #a87a3a;border-radius:7px;box-shadow:inset 0 1px #ffffff22,0 2px 5px #0008;text-shadow:0 1px 2px #000}
+button:hover,.knopf:hover{background:linear-gradient(180deg,#7b5130,#472d16);border-color:#f0c374;color:#fff;box-shadow:0 0 12px #f0b45866}
+button:active{transform:translateY(1px)}
+.gross{font:1.25rem/1.2 Titel,serif;padding:16px 34px;color:var(--gold)}
+input,select,textarea{font:inherit;color:#2b1d10;background:#d9c79d;border:2px solid var(--kante);border-radius:5px;padding:8px 10px;min-height:42px;max-width:100%}
+input[type=checkbox]{min-height:0;width:20px;height:20px;vertical-align:-4px;accent-color:#a87a3a}
+label{display:block;margin:0 0 12px}label input:not([type=checkbox]),label select,label textarea{display:block;margin-top:3px}
+.breit label input:not([type=checkbox]),.breit label textarea,.breit label select{width:100%}
+form{margin:0}td form,.reihe form,td details{display:inline-block;margin:0 8px 6px 0;vertical-align:top}td details[open]{display:block}.reihe{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+details{margin:6px 0}summary{cursor:pointer;color:var(--gold);padding:6px 0}details[open]>form{background:#0004;padding:14px;margin:6px 0;display:block}
+.rollen{overflow-x:auto}table{border-collapse:collapse;width:100%}th{color:var(--matt);font-weight:400;font-size:.9rem}
+td,th{padding:9px 12px 9px 0;text-align:left;vertical-align:top;border-bottom:1px solid #6b4c2766}tr:last-child td{border-bottom:0}
+
+/* Hintergrund aus drei Ebenen, die langsam gegeneinander wandern */
+.szene{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#0c0907}
+.szene i{position:absolute;inset:-5%;background-size:cover;background-position:center bottom;animation:wandern 46s ease-in-out infinite alternate}
+.szene i:nth-child(2){animation-duration:34s;animation-name:wandern2}.szene i:nth-child(3){animation-duration:26s;animation-name:wandern3}
+.szene::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#0000 40%,#000b),linear-gradient(#0003,#0000 30%,#0c0907cc)}
+.szene.ruhig::after{background:#0c0907cc}
+.szene.norse i:nth-child(1){background-image:url(szene-norse-0.webp)}.szene.norse i:nth-child(2){background-image:url(szene-norse-1.webp)}.szene.norse i:nth-child(3){background-image:url(szene-norse-2.webp)}
+.szene.medieval i:nth-child(1){background-image:url(szene-medieval-0.webp)}.szene.medieval i:nth-child(2){background-image:url(szene-medieval-1.webp)}.szene.medieval i:nth-child(3){background-image:url(szene-medieval-2.webp)}
+.szene.roman i:nth-child(1){background-image:url(szene-roman-0.webp)}.szene.roman i:nth-child(2){background-image:url(szene-roman-1.webp)}.szene.roman i:nth-child(3){background-image:url(szene-roman-2.webp)}
+@keyframes wandern{from{transform:translateX(-.6%)}to{transform:translateX(.6%)}}
+@keyframes wandern2{from{transform:translateX(1.4%)}to{transform:translateX(-1.4%)}}
+@keyframes wandern3{from{transform:translateX(-2.8%)}to{transform:translateX(2.8%)}}
+@media (prefers-reduced-motion:reduce){.szene i{animation:none}html{scroll-behavior:auto}}
+
+/* Webseite */
+.kopf{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:14px clamp(16px,4vw,56px);background:#0c0907d9;border-bottom:1px solid #8a643088}
+.kopf .name{font:1.3rem Titel,serif;color:var(--gold);text-decoration:none;margin-right:auto}
+.kopf a:not(.name):not(.knopf){color:var(--hell);text-decoration:none;padding:8px 2px}.kopf a:hover,.kopf a[aria-current]{color:var(--gold)!important}
+.held{min-height:74vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 18px}
+.held h1{font-size:clamp(1.7rem,8.4vw,5.2rem);text-shadow:0 5px 14px #000;margin:0}.held .linie{width:min(560px,90vw)}
+.held p{font-size:1.3rem;max-width:36em;text-shadow:0 2px 4px #000}.held .reihe{justify-content:center;gap:16px}
+.inhalt{max-width:1180px;margin:0 auto;padding:28px 18px 50px}.schmal{max-width:760px}
+.karten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px;margin-bottom:20px}.karten .box{margin:0}
+.epoche{text-align:center}.epoche img{width:130px;height:130px}
+.bilder img{width:100%;height:auto;display:block;border:2px solid var(--kante)}figure{margin:0}figcaption{padding:6px 0;color:var(--matt)}
+main{flex:1 0 auto}.inhalt{width:100%}.fuss{padding:22px;text-align:center;background:#0c0907d9;border-top:1px solid #8a643088}.fuss a{margin:0 10px}
+.text{white-space:pre-line;overflow-wrap:anywhere}
+
+/* Verwaltung: Menue links, am Handy oben */
+.verwaltung{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+.menue{background:linear-gradient(180deg,#241810,#140d08);border-right:2px solid var(--kante);padding:20px 0;display:flex;flex-direction:column}
+.menue .marke{display:flex;gap:10px;align-items:center;padding:0 18px 16px;font:.92rem/1.2 Titel,serif;color:var(--gold);overflow-wrap:anywhere}.menue .marke img{width:44px;height:44px}
+.menue a{color:var(--hell);text-decoration:none;padding:10px 18px;border-left:4px solid #0000;display:flex;justify-content:space-between;gap:8px}
+.menue a:hover{background:#ffffff0d}.menue a[aria-current]{background:#e3bd741f;border-color:var(--gold);color:var(--gold)}
+.menue form{padding:16px 18px;margin-top:auto}.zahl{background:#a33a26;color:#fff;border-radius:10px;padding:0 8px;font-size:.9rem;height:1.6em}
+.arbeit{padding:26px clamp(16px,3vw,40px);max-width:1300px;width:100%}
+.werte{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:20px}.werte .box{margin:0;padding:14px 18px}.werte b{display:block;font:2rem/1.2 Titel,serif;color:var(--gold)}
+@media (max-width:820px){.rollen table,.rollen tr,.rollen td{display:block;width:100%}.rollen tr:first-child{display:none}.rollen tr{border-bottom:2px solid #6b4c27;padding:10px 0}.rollen tr:last-child{border:0}
+ .rollen td{border:0;padding:3px 0}.rollen td[data-l]::before{content:attr(data-l) ": ";color:var(--matt)}
+ .verwaltung{display:block}.menue{flex-direction:row;overflow-x:auto;padding:0;border:0;border-bottom:2px solid var(--kante);position:sticky;top:0;z-index:2}
+ .menue .marke{display:none}.menue a{white-space:nowrap;border-left:0;border-bottom:3px solid #0000;padding:14px}.menue form{padding:6px;margin:0}.box{padding:16px}}

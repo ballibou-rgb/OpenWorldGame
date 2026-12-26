@@ -378,8 +378,31 @@ def main():
         expect("Keys erzeugen im Browser", "OWG-" in web("/verwaltung", {"action": "keys_add", "count": "2", "csrf": csrf}, cookie)[1])
         nasty = "<script>alert(1)</script>"
         expect("fremder Text wird entschärft", nasty not in web("/verwaltung", {"action": "keys_add", "count": "1", "note": nasty, "csrf": csrf}, cookie)[1])
-        old_list = json.dumps({"version": 1, "servers": [{"name": "Von Hand", "address": "10.10.1.1", "port": 7777, "mode": "War", "region": "DE"}]})
         send = lambda **form: web("/verwaltung", {"csrf": csrf, **form}, cookie)[1]
+        # --- Bereiche der Verwaltung und oeffentliche Webseite
+        kern.create_keys(1, nasty)
+        for section in zentrale_web.SECTIONS:
+            status, text, _ = web(f"/verwaltung?seite={section}&suche=" + urllib.parse.quote(nasty), cookie=cookie)
+            expect(f"Bereich {section}", status == 200 and "Ereignisse" in text and nasty not in text)
+        expect("Suche findet ein Konto", "eins@example.com" in web("/verwaltung?seite=spieler&suche=EINS@", cookie=cookie)[1] and "eins@example.com" not in web("/verwaltung?seite=spieler&suche=niemand", cookie=cookie)[1])
+        expect("Webseite ist anfangs zu", "Hier entsteht etwas" in web("/epochen")[1] and "Vorschau" in web("/epochen", cookie=cookie)[1])
+        expect("ohne Impressum lässt sie sich nicht öffnen", "Impressum" in send(action="site_open") and "Hier entsteht" in web("/")[1])
+        texts = {"action": "site_save", "name": nasty, "motto": nasty, "beschreibung": nasty, "kaufen": nasty, "impressum": "Zeile 1\nZeile 2", "datenschutz": nasty}
+        expect("Shop nur mit https", "https://" in send(**texts, kaufadresse="javascript:alert(1)"))
+        send(**texts, kaufadresse="https://shop.example.com/x")
+        send(action="news_save", title=nasty, text=nasty, visible="1")
+        send(action="news_save", title="Geheim", text="noch nicht", visible="")
+        send(action="site_open")
+        for path in ("/", "/epochen", "/bilder", "/server", "/neues", "/kaufen", "/impressum", "/datenschutz"):
+            status, text, _ = web(path)
+            expect(f"Webseite {path}", status == 200 and "Hier entsteht" not in text and "Vorschau" not in text and nasty not in text and "Geheim" not in text)
+        expect("Zeilen im Impressum bleiben", "Zeile 1\nZeile 2" in web("/impressum")[1])
+        (folder / "z" / "bilder").mkdir()
+        (folder / "z" / "bilder" / "Mein Dorf.png").write_bytes(b"bild")
+        expect("eigene Bilder erscheinen", "Mein Dorf" in web("/bilder")[1] and web("/bilder/Mein%20Dorf.png")[1] == "bild")
+        expect("andere Dateien bleiben unerreichbar", all(web(path)[0] == 404 for path in ("/bilder/../zentrale.db", "/bilder/..%2Fzentrale.db", "/web/x/../zentrale.py", "/web/x/zentrale.py", "/zentrale.db")))
+        expect("Stil wird ausgeliefert", "Verwaltung" in web("/web/alt/stil.css")[1])
+        old_list = json.dumps({"version": 1, "servers": [{"name": "Von Hand", "address": "10.10.1.1", "port": 7777, "mode": "War", "region": "DE"}]})
         expect("vorhandene servers.json einlesen", "1 neue" in send(action="listed_import", text=old_list) and "Von Hand" in (folder / "servers.json").read_text())
         expect("noch einmal eingelesen verdoppelt nichts", "0 neue" in send(action="listed_import", text=old_list))
         expect("Unsinn wird abgelehnt", "keine gültige" in send(action="listed_import", text="[1]"))

@@ -9,3 +9,5 @@
 # Menuebilder sind klein und sollen ohne Git LFS ankommen.
 Content/OWG/UI/** -filter -diff -merge -text
 Tools/textures/eigene/** -filter -diff -merge -text
+Control/web/** -filter -diff -merge -text
+Control/web/*.css text

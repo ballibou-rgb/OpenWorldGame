@@ -18,9 +18,12 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "Python 3
 if [ "$OWN_CADDY" = 1 ] && ! command -v caddy >/dev/null; then apt-get update; apt-get install -y caddy; fi
 id owg-zentrale >/dev/null 2>&1 || useradd --system --home-dir /var/lib/owg-zentrale --shell /usr/sbin/nologin owg-zentrale
 install -d -m 755 /opt/owg-zentrale
-install -m 644 "$ROOT"/Control/{regeln,zentrale_kern,zentrale_web}.py /opt/owg-zentrale/
+install -m 644 "$ROOT"/Control/{regeln,zentrale_kern,zentrale_seite,zentrale_web}.py /opt/owg-zentrale/
+install -d -m 755 /opt/owg-zentrale/web
+install -m 644 "$ROOT"/Control/web/* /opt/owg-zentrale/web/
 install -m 755 "$ROOT/Control/zentrale.py" /opt/owg-zentrale/
 install -d -m 700 -o owg-zentrale -g owg-zentrale /var/lib/owg-zentrale
+install -d -m 755 -o owg-zentrale -g owg-zentrale /var/lib/owg-zentrale/bilder  # eigene Bilder fuer die Webseite
 install -d -m 750 -g owg-zentrale /etc/owg
 if [ ! -f /etc/owg/zentrale.json ]; then
   (umask 077; python3 - > /etc/owg/zentrale.json <<'PY'

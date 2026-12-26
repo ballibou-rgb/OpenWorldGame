@@ -45,7 +45,8 @@ UPGRADES = ["CREATE TABLE listed (id INTEGER PRIMARY KEY, entry TEXT NOT NULL, v
             "ALTER TABLE host ADD COLUMN run_id TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE host ADD COLUMN config TEXT NOT NULL DEFAULT '{\"firstPort\": 7777, \"lastPort\": 7876, \"maxServers\": 10}'",
             "UPDATE host SET hash = hex(randomblob(32))",
-            "CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL)"]
+            "CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
+            "CREATE TABLE news (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, visible INTEGER NOT NULL)"]
 
 TICKET_SECONDS = 120
 SESSION_SECONDS = 90   # ohne Lebenszeichen gilt eine Sitzung danach als beendet

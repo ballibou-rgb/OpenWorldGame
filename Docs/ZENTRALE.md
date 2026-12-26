@@ -25,14 +25,28 @@ Weiter unten heißt der Systemserver noch "Agent".
 **Stand 26.12.:** Zentrale und Agent sind geschrieben und bestehen `Control/test.py` mit einem nachgemachten Spielserver. Anbindung von Spielserver
 und Client ist geschrieben, aber noch nie mit der Engine gebaut. Die Zentrale läuft seit dem 26.12. auf dem
 Webserver unter `https://konto.uiengine.eu` hinter Apache, die Anmeldung an der Verwaltung klappt. Der Agent lief noch auf keinem echten Rechner.
-Es fehlen: Verschlüsselung der Spielverbindung, die Webseite mit Zahlung, mehrere Welten je Server.
+Es fehlen: Verschlüsselung der Spielverbindung, die Zahlung auf der Webseite, mehrere Welten je Server.
 
 | Datei in `Control/` | Zweck |
 |---|---|
 | `zentrale.py`, `zentrale_kern.py`, `zentrale_web.py` | die Zentrale, reines Python ohne Zusatzpakete |
+| `zentrale_seite.py`, `web/` | öffentliche Webseite, gemeinsamer Stil, Bilder und Schriften |
 | `systemserver.py`, `owgctl` | Systemserver und seine Bedienung vor Ort |
 | `systemserver-einrichten.sh`, `zentrale-einrichten.sh` | Einrichtung |
 | `test.py` | prüft alles zusammen, etwa eine Minute, vor jeder Änderung ausführen |
+
+## Webseite
+Vom Nutzer so festgelegt (26.12.): Verwaltung aufgeräumt, aber im Spielstil. Webseite mit Startseite, Epochen, Bildern, Serverliste mit
+Spielerzahl, Neuigkeiten, Kaufen und Konto. Die Domain muss sich später leicht wechseln lassen.
+
+- Sie läuft im selben Dienst: `/` ist die Webseite, `/konto` das Konto, `/verwaltung` die Verwaltung. Kein JavaScript, keine fremden Dienste, keine
+  Cookies für Besucher.
+- **Anfangs versteckt.** Freigeben geht in der Verwaltung unter **Webseite**, aber erst wenn Impressum und Datenschutz eingetragen sind.
+  Verwalter sehen vorher eine Vorschau.
+- Name des Spiels, Texte, Preis, Shop-Adresse und Neuigkeiten stehen ebenfalls dort. Bilder kommen in den Ordner `bilder/` neben der Datenbank.
+- **Andere Domain:** Alle Verweise sind ohne Domain geschrieben. Nötig sind nur der Eintrag im Webserver mit Zertifikat und im Spiel
+  `ServerListUrl` und `AccountServiceUrl` in `OWGBuildSettings.h`, danach den Client neu bauen. Die alten Adressen noch lange weiterlaufen lassen,
+  sonst findet ein alter Client nichts mehr.
 
 ## Entwicklermodus
 Ohne Zentrale lässt sich alles testen. Es wird dann **kein Key geprüft, jeder kommt herein**.

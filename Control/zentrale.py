@@ -23,12 +23,13 @@ from email.message import EmailMessage
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from regeln import Final, Problem, clean_text, digest  # noqa: E402
 from zentrale_kern import Kern  # noqa: E402
-from zentrale_web import Web, new_totp, page, totp_uri  # noqa: E402
+from zentrale_seite import FILES, LEGAL, PAGES, VERSION, Site  # noqa: E402
+from zentrale_web import Web, new_totp, totp_uri  # noqa: E402
 
 MAX_BODY = 2 * 1024 * 1024
 
@@ -87,7 +88,8 @@ class Limiter:
 
 
 def make_handler(kern, config):
-    web = Web(kern)
+    site = Site(kern, Path(config["ordner"]) / "bilder")
+    web = Web(kern, site)
     login_limit, general_limit = Limiter(int(config.get("versuche", 10)), 600), Limiter(120, 60)
     behind_proxy = bool(config.get("hinter_proxy", True))
 
@@ -104,12 +106,12 @@ def make_handler(kern, config):
             forwarded = self.headers.get("X-Forwarded-For", "")
             return forwarded.split(",")[-1].strip() if behind_proxy and forwarded else self.client_address[0]
 
-        def reply(self, status, body, kind="application/json", headers=()):
-            data = body.encode() if isinstance(body, str) else json.dumps(body, ensure_ascii=False).encode()
+        def reply(self, status, body, kind="application/json", headers=(), cache="no-store"):
+            data = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else json.dumps(body, ensure_ascii=False).encode()
             self.send_response(status)
-            for name, value in (("Content-Type", kind + "; charset=utf-8"), ("Content-Length", str(len(data))), ("Cache-Control", "no-store"),
+            for name, value in (("Content-Type", kind if isinstance(body, bytes) else kind + "; charset=utf-8"), ("Content-Length", str(len(data))), ("Cache-Control", cache),
                                 ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"), ("Referrer-Policy", "no-referrer"),
-                                ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'"), *headers):
+                                ("Content-Security-Policy", "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"), *headers):
                 self.send_header(name, value)
             self.end_headers()
             if self.command != "HEAD":
@@ -155,8 +157,17 @@ def make_handler(kern, config):
                 return self.reply(200, kern.server_list())
             if path in ("/verwaltung", "/konto"):
                 return self.show(path[1:])
-            if path == "/":
-                return self.reply(200, page("OpenWorldGame", '<p><a href="/konto">Dein Konto</a></p>'), "text/html")
+            if path in PAGES or path in LEGAL:
+                return self.reply(200, site.render(path, preview=bool(self.visitor("verwaltung"))), "text/html")
+            if path.startswith("/web/"):  # Die Nummer im Pfad wechselt mit dem Inhalt, der Browser darf die Datei also behalten.
+                name = path.split("/")[-1]
+                if name in FILES:
+                    fresh = path == f"/web/{VERSION}/{name}"
+                    return self.reply(200, *FILES[name], cache="public, max-age=31536000, immutable" if fresh else "no-cache")
+            if path.startswith("/bilder/") and (site.is_public() or self.visitor("verwaltung")):
+                picture = site.picture(unquote(path.removeprefix("/bilder/")))
+                if picture:
+                    return self.reply(200, *picture, cache="public, max-age=3600")
             return self.reply(404, {"error": "Gibt es nicht"})
 
         def post(self):
@@ -258,7 +269,8 @@ def make_handler(kern, config):
             if not visitor:
                 body = web.login_page(kind, message)
             elif kind == "verwaltung":
-                body = web.staff_page(self.cookie(), message, good)
+                query = dict(parse_qsl(urlsplit(self.path).query))
+                body = web.staff_page(self.cookie(), message, good, query.get("seite", ""), query.get("suche", ""))
             else:
                 body = web.account_page(self.cookie(), visitor, message, good)
             self.reply(200, body, "text/html")
