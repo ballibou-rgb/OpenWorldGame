@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Veroeffentlicht alles, was auf diesem Rechner neu ist, damit andere es mit ./holen bekommen.
+#   ./hochladen                      alles
+#   ./hochladen "Neue Woelfe"        mit eigener Beschreibung
+# Fragt vorher nach. Beim ersten Mal richtet es den Zugang zu GitHub ein.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+KEY="$HOME/.ssh/owg_github"
+LIMIT_FILE=$((95 * 1000 * 1000))      # GitHub nimmt keine Datei ueber 100 MB
+LIMIT_ALL=$((1500 * 1000 * 1000))     # und hoechstens 2 GB auf einmal
+KEEP=":!Config/DefaultEngine.ini"     # Einstellungen nur fuer diesen Rechner
+halt() { printf '\n[HALT] %s\n\n' "$1" >&2; exit 1; }
+
+[ "$(git branch --show-current)" = main ] || halt "Hier ist gerade nicht der Stand 'main' aktiv. Schick Claude die Ausgabe von:  git status"
+
+# Darf dieser Rechner schreiben? --dry-run veraendert nichts.
+may_push() { GIT_TERMINAL_PROMPT=0 git push --dry-run origin HEAD:refs/heads/zugang-pruefen >/dev/null 2>&1; }
+if ! may_push; then
+  echo "=== Einmalig: Zugang zu GitHub einrichten"
+  PROJECT="$(git remote get-url origin | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##')"
+  command -v ssh-keygen >/dev/null || halt "Das Programm ssh fehlt. Debian, als root:  apt install openssh-client"
+  mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+  [ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N "" -C "OpenWorldGame $(hostname)" -f "$KEY"
+  printf '\n1. Diese Seite im Browser oeffnen:\n   https://github.com/%s/settings/keys/new\n' "$PROJECT"
+  printf '2. Bei "Title" eintragen:  %s\n3. Bei "Key" diese ganze Zeile einfuegen:\n\n%s\n\n' "$(hostname)" "$(cat "$KEY.pub")"
+  printf '4. "Allow write access" ANKREUZEN und auf "Add key" klicken.\n\n'
+  read -r -p "Fertig? Dann hier Enter druecken. " _ || halt "Abgebrochen."
+  git config core.sshCommand "ssh -i '$KEY' -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+  git remote set-url origin "git@github.com:$PROJECT.git"
+  may_push || halt "GitHub laesst mich noch nicht schreiben. War 'Allow write access' angekreuzt? Sonst den Schluessel dort loeschen und ./hochladen noch einmal starten."
+  echo "Zugang klappt."
+fi
+[ -n "$(git config user.name || true)" ] || git config user.name "dmant"
+[ -n "$(git config user.email || true)" ] || git config user.email "dmant@users.noreply.github.com"
+
+git add -A -- . "$KEEP"
+trap 'git reset -q' EXIT   # Bei jedem Abbruch bleibt alles, wie es war.
+total=0; big=""; secret=""
+while IFS= read -r -d '' file; do
+  size=$(stat -c %s "$file"); total=$((total + size))
+  [ "$size" -le "$LIMIT_FILE" ] || big+="  $file"$'\n'
+  case "${file##*/}" in *.env|*.pem|*.key|*.db|*.sqlite*|id_*|*token*|*Token*|*geheim*|*passwor*) secret+="  $file"$'\n' ;; esac
+done < <(git diff --cached --name-only --diff-filter=d -z)
+[ -z "$secret" ] || halt "Diese Dateien sehen nach Passwoertern oder Schluesseln aus, die gehoeren nicht zu GitHub:"$'\n'"$secret"
+[ -z "$big" ] || halt "Zu gross fuer GitHub (hoechstens 95 MB je Datei):"$'\n'"$big"
+[ "$total" -le "$LIMIT_ALL" ] || halt "Zusammen $((total / 1000000)) MB, das ist zu viel auf einmal. Nimm fuer Grafiken:  ./grafik schicken"
+
+if git diff --cached --quiet; then
+  trap - EXIT
+  echo "Hier ist nichts Neues. Ich pruefe noch, ob etwas Fertiges auf das Hochladen wartet."
+else
+  echo "=== Das wird hochgeladen ($((total / 1000000)) MB, sichtbar fuer alle, die das Projekt sehen duerfen)"
+  git diff --cached --name-only | awk -F/ '{ n = NF > 3 ? 3 : NF - 1; d = ""; for (i = 1; i <= n; i++) d = d $i "/"; c[d == "" ? "(Hauptordner)" : d]++ } END { for (d in c) printf "  %5d Dateien  %s\n", c[d], d }' | sort -k3
+  gone=$(git diff --cached --name-only --diff-filter=D | wc -l)
+  [ "$gone" -eq 0 ] || echo "  Achtung: $gone davon werden GELOESCHT, weil sie hier fehlen."
+  read -r -p "Hochladen? (j/n) " answer || answer=n
+  [[ "$answer" =~ ^[jJyY] ]] || halt "Nichts hochgeladen, nichts veraendert."
+  git commit -q -m "${1:-Neues von $(hostname), $(date +%d.%m.%Y)}"
+  trap - EXIT
+fi
+
+for try in 1 2 3; do
+  if ! git pull -q --rebase --autostash origin main; then
+    git rebase --abort 2>/dev/null || true
+    halt "Jemand hat dieselbe Datei geaendert. Deine Aenderung ist hier sicher gespeichert, aber noch nicht hochgeladen. Schick Claude diese Ausgabe."
+  fi
+  if git push origin main; then
+    printf '\nHOCHGELADEN.  Auf dem anderen Rechner jetzt:  ./holen\n'
+    exit 0
+  fi
+  sleep 3
+done
+halt "Das Hochladen klappt gerade nicht. Deine Aenderung ist hier gespeichert. Spaeter einfach noch einmal:  ./hochladen"

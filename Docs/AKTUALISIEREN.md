@@ -11,6 +11,9 @@ ComfyUI sind davon unabhängig und kommen später dazu, siehe `COMFYUI.md`.
 
 **Client und Server müssen immer aus demselben Stand gebaut sein.**
 
+**Dateien zwischen den Rechnern:** `./hochladen` veröffentlicht alles Neue eines Rechners auf GitHub, `./holen` holt es auf einem anderen und sagt, was zu bauen ist.
+Nicht dabei: das fertige Spiel (`Dist`, zu groß, siehe Schritt 3), Spielstände, `Config/DefaultEngine.ini` und die großen Originale in `~/owg-bilder`.
+
 ## 1. datanet: bauen
 **Belastung:** mehrere Stunden 3 von 4 Threads und bis etwa 14 GB RAM, dazu rund 400 MB Download beim ersten Mal. Die RAM-Grenze schützt die anderen Dienste.
 Ein laufender Spielserver braucht selbst RAM, deshalb vorher mit Strg+C beenden.

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Holt alles Neue, was andere mit ./hochladen veroeffentlicht haben. Eigene Aenderungen bleiben erhalten.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+halt() { printf '\n[HALT] %s\n\n' "$1" >&2; exit 1; }
+[ "$(git branch --show-current)" = main ] || halt "Hier ist gerade nicht der Stand 'main' aktiv. Schick Claude die Ausgabe von:  git status"
+git fetch -q origin main || halt "GitHub ist nicht erreichbar, oder dieser Rechner darf nicht lesen."
+
+# Kam eine Datei schon mit ./grafik schicken an, wuerde git abbrechen. Sie wandert deshalb zur Seite, geloescht wird nichts.
+ASIDE="Dist/vor-holen-$(date +%F-%H%M%S)"; moved=0
+while IFS= read -r -d '' file; do
+  if git cat-file -e "origin/main:$file" 2>/dev/null; then
+    mkdir -p "$ASIDE/$(dirname "$file")"
+    mv -- "$file" "$ASIDE/$file"
+    moved=$((moved + 1))
+  fi
+done < <(git ls-files --others --exclude-standard -z)
+[ "$moved" -eq 0 ] || echo "$moved Dateien lagen hier schon, die alten Fassungen sind in $ASIDE"
+
+old=$(git rev-parse HEAD)
+if ! git rebase -q --autostash origin/main; then
+  git rebase --abort 2>/dev/null || true
+  halt "Hier und auf GitHub wurde dieselbe Datei geaendert. Es ist nichts verloren. Schick Claude diese Ausgabe."
+fi
+if [ "$old" = "$(git rev-parse HEAD)" ]; then echo "Schon auf dem neuesten Stand."; exit 0; fi
+changed=$(git diff --name-only "$old" HEAD)
+echo "GEHOLT: $(wc -l <<<"$changed") Dateien. Neuester Stand: $(git log -1 --format='%h %s')"
+if grep -qE '^(Source|Config|Content/OWG/Data)/|\.uproject$' <<<"$changed"; then
+  echo "Code oder Spieldaten sind neu. Bauen mit:  Scripts/alles-bauen.sh"
+elif grep -qE '^(Content/OWG/UI|Tools/(models|textures))/' <<<"$changed"; then
+  echo "Nur Grafiken sind neu. Bauen mit:  Scripts/alles-bauen.sh grafik"
+fi

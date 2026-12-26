@@ -348,7 +348,7 @@ def finish(names):
         if (OUT / section).is_dir():
             tool("uebernehmen.py", section)
     finish_models(names)
-    print("\nFERTIG.  Jetzt an den Bau-Rechner:  ./grafik schicken")
+    print("\nFERTIG.  Jetzt an den Bau-Rechner:  ./hochladen  (dort dann ./holen)  oder direkt:  ./grafik schicken")
 
 
 def state(names):

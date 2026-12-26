@@ -103,7 +103,15 @@ Gut geworden? Dann alle. Das sind 473 Modelle und dauert **mehrere Tage**. Du da
 ./grafik fertig
 ```
 
-**5. An den Bau-Rechner schicken.** Beim **ersten Mal** mit Ziel, danach merkt er es sich:
+**5. Zum Bau-Rechner bringen.** Zwei Wege, nimm immer nur einen.
+
+**Über GitHub:** hier `./hochladen`, auf dem Bau-Rechner im Projektordner `./holen`. Beim ersten Mal richtet `./hochladen` den Zugang mit dir ein.
+
+```bash
+./hochladen
+```
+
+**Oder direkt,** besser für viele 3D-Modelle, denn GitHub behält jede alte Fassung für immer. Beim **ersten Mal** mit Ziel, danach merkt er es sich:
 
 ```bash
 ./grafik schicken dmant@10.10.1.1:/media/raid1/OpenWorldGame
