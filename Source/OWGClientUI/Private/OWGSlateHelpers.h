@@ -166,6 +166,7 @@ namespace OWGSlate
 		case EOWGEquipSlot::Cloak: return TEXT("Umhang");
 		case EOWGEquipSlot::MainHand: return TEXT("Haupthand");
 		case EOWGEquipSlot::OffHand: return TEXT("Nebenhand");
+		case EOWGEquipSlot::Neck: return TEXT("Hals");
 		default: return TEXT("");
 		}
 	}

@@ -10,6 +10,7 @@ class UInputMappingContext;
 class UOWGInventoryComponent;
 class UOWGVitalsComponent;
 class USpringArmComponent;
+class UPointLightComponent;
 class UStaticMeshComponent;
 struct FInputActionValue;
 
@@ -36,6 +37,7 @@ public:
 	virtual float TakeDamage(float Damage, const FDamageEvent& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void Landed(const FHitResult& Hit) override;
 
 	// --- Reiten und Boote, nur Server
 	/** Aendert Aussehen und Tempo. MountId ist eine ID aus Animals oder Buildables, None = zu Fuss. */
@@ -65,6 +67,21 @@ public:
 	/** Wirkung von Traenken: Name und Ende in Serverzeit */
 	TMap<FName, double> Effects;
 	double NextFishTime = 0.0;
+	/** Blutet bis dahin */
+	double BleedUntil = 0.0;
+	/** Ab dann starrt man vor Dreck */
+	double DirtyAt = 0.0;
+	double NextHornTime = 0.0;
+	double NextFalconTime = 0.0;
+	FName LastBiome;
+	/** Nur Server: uebertraegt dem eigenen Client, was gerade wirkt. */
+	void SetShownEffects(const TArray<FName>& Names);
+	const TArray<FName>& GetShownEffects() const { return ShownEffects; }
+	/** Nur Server: haengt einen Karren hinter das Reittier. */
+	void SetCart(bool bCart);
+	FString LastWeather;
+	/** Nur Server: steilster Hang, den die Figur hinaufkommt */
+	void SetClimbAngle(float Degrees);
 
 	/** Nur Server: begrenzt, wie schnell ein Spieler zuschlagen kann */
 	double LastInteractTime = -1.0;
@@ -155,6 +172,26 @@ private:
 	void OnRep_Appearance();
 	UFUNCTION()
 	void OnRep_MoveSpeed();
+	/** Fackel und Laterne in der Hand */
+	void UpdateHandLight();
+
+	UPROPERTY(Replicated)
+	TArray<FName> ShownEffects;
+
+	UPROPERTY(ReplicatedUsing = OnRep_MoveSpeed)
+	float ClimbAngle = 45.f;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UPointLightComponent> HandLight;
+
+	UFUNCTION()
+	void OnRep_Cart();
+
+	UPROPERTY(ReplicatedUsing = OnRep_Cart)
+	bool bHasCart = false;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> CartMesh;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Appearance)
 	FName Epoch;

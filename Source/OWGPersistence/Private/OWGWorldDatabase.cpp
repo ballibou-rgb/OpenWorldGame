@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 15;
+	constexpr int32 SchemaVersion = 16;
 	/** Steht bei jeder neuen Welt. Erhoehen, wenn sich die Landschaft so aendert, dass alte Welten nicht mehr passen. */
 	constexpr int32 TerrainVersion = 1;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
@@ -216,9 +216,26 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 15 && !UpgradeToVersion15())
+		{
+			return false;
+		}
+		// Version 16: Schloesser, Rezeptrollen, Futter, Aera
+		return Run(TEXT("ALTER TABLE building ADD COLUMN lock INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE building_item ADD COLUMN note TEXT NOT NULL DEFAULT 'None'"))
+			&& Run(TEXT("ALTER TABLE inventory ADD COLUMN note TEXT NOT NULL DEFAULT 'None'"))
+			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN fed_until INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("ALTER TABLE world_info ADD COLUMN era INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("PRAGMA user_version = 16"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion15()
+{
+	return Transaction([this]
+	{
 		// Version 15: Erfahrung
-		return Run(TEXT("ALTER TABLE character ADD COLUMN experience INTEGER NOT NULL DEFAULT 0"))
-			&& Run(TEXT("PRAGMA user_version = 15"));
+		return Run(TEXT("ALTER TABLE character ADD COLUMN experience INTEGER NOT NULL DEFAULT 0"));
 	});
 }
 
@@ -453,7 +470,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 	}
 
 	FSQLitePreparedStatement Items = Prepare(
-		TEXT("SELECT item, count, spoil_in, slot, wear FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
+		TEXT("SELECT item, count, spoil_in, slot, wear, note FROM inventory WHERE character_id = ?1 ORDER BY slot"), IdText);
 	FSQLitePreparedStatement Recipes = Prepare(
 		TEXT("SELECT recipe FROM learned_recipe WHERE character_id = ?1"), IdText);
 	FSQLitePreparedStatement Known = Prepare(
@@ -474,6 +491,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 			Stack.Count = ReadInt(Items, 1);
 			Stack.SpoilIn = ReadInt(Items, 2);
 			Stack.Wear = ReadInt(Items, 4);
+			Stack.Note = ReadName(Items, 5);
 		})
 		&& ReadRows(Skills, [&]
 		{
@@ -534,8 +552,8 @@ bool FOWGWorldDatabase::WriteDetails(const FOWGCharacterRecord& Record)
 	}
 	auto WriteStack = [&](int32 Slot, const FOWGItemStack& Stack)
 	{
-		return Run(TEXT("INSERT INTO inventory (character_id, slot, item, count, spoil_in, wear) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"),
-			Id, Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn, Stack.Wear);
+		return Run(TEXT("INSERT INTO inventory (character_id, slot, item, count, spoil_in, wear, note) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"),
+			Id, Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn, Stack.Wear, Stack.Note.ToString());
 	};
 	for (int32 Slot = 0; Slot < Record.Inventory.Num(); ++Slot)
 	{
@@ -611,12 +629,12 @@ bool FOWGWorldDatabase::SaveBuilding(const FOWGBuildingRecord& Record)
 {
 	return Transaction([&]
 	{
-		if (!Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning, job_recipe, job_count, job_started_at, style) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)"),
+		if (!Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning, job_recipe, job_count, job_started_at, style, lock) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)"),
 				Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
 				double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), double(Record.Yaw),
 				Record.Health, Record.FuelUntil, Record.Crop.ToString(), Record.RipeAt, int32(Record.bFertilized), int32(Record.bWatered),
 				int32(Record.bOpen), int32(Record.bArmed), int32(Record.bBurning),
-				Record.JobRecipe.ToString(), Record.JobCount, Record.JobStartedAt, Record.Style.ToString())
+				Record.JobRecipe.ToString(), Record.JobCount, Record.JobStartedAt, Record.Style.ToString(), Record.Lock)
 			|| !Run(TEXT("DELETE FROM building_item WHERE building_id = ?1"), Record.Id.ToString()))
 		{
 			return false;
@@ -624,8 +642,8 @@ bool FOWGWorldDatabase::SaveBuilding(const FOWGBuildingRecord& Record)
 		for (int32 Slot = 0; Slot < Record.Contents.Num(); ++Slot)
 		{
 			const FOWGItemStack& Stack = Record.Contents[Slot];
-			if (!Run(TEXT("INSERT INTO building_item (building_id, slot, item, count, spoil_in, wear) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"),
-				Record.Id.ToString(), Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn, Stack.Wear))
+			if (!Run(TEXT("INSERT INTO building_item (building_id, slot, item, count, spoil_in, wear, note) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"),
+				Record.Id.ToString(), Slot, Stack.Item.ToString(), Stack.Count, Stack.SpoilIn, Stack.Wear, Stack.Note.ToString()))
 			{
 				return false;
 			}
@@ -638,7 +656,7 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 {
 	TMap<FGuid, TArray<FOWGItemStack>> Contents;
 	FSQLitePreparedStatement Items = Prepare(
-		TEXT("SELECT building_id, item, count, spoil_in, wear FROM building_item ORDER BY building_id, slot"));
+		TEXT("SELECT building_id, item, count, spoil_in, wear, note FROM building_item ORDER BY building_id, slot"));
 	if (!ReadRows(Items, [&]
 		{
 			FOWGItemStack& Stack = Contents.FindOrAdd(ReadGuid(Items, 0)).AddDefaulted_GetRef();
@@ -646,13 +664,14 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 			Stack.Count = ReadInt(Items, 2);
 			Stack.SpoilIn = ReadInt(Items, 3);
 			Stack.Wear = ReadInt(Items, 4);
+			Stack.Note = ReadName(Items, 5);
 		}))
 	{
 		return false;
 	}
 
 	FSQLitePreparedStatement Statement = Prepare(
-		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning, job_recipe, job_count, job_started_at, style FROM building"));
+		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning, job_recipe, job_count, job_started_at, style, lock FROM building"));
 	return ReadRows(Statement, [&]
 	{
 		FOWGBuildingRecord& Record = Out.AddDefaulted_GetRef();
@@ -674,6 +693,7 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 		Record.JobCount = ReadInt(Statement, 17);
 		Record.JobStartedAt = ReadInt64(Statement, 18);
 		Record.Style = ReadName(Statement, 19);
+		Record.Lock = ReadInt(Statement, 20);
 		if (TArray<FOWGItemStack>* Stacks = Contents.Find(Record.Id))
 		{
 			Record.Contents = MoveTemp(*Stacks);
@@ -692,14 +712,14 @@ bool FOWGWorldDatabase::DeleteBuilding(const FGuid& Id)
 
 bool FOWGWorldDatabase::SaveAnimal(const FOWGTamedAnimalRecord& Record)
 {
-	return Run(TEXT("INSERT OR REPLACE INTO tamed_animal (id, type, owner, x, y, z, product_ready_at, born_at, following) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"),
+	return Run(TEXT("INSERT OR REPLACE INTO tamed_animal (id, type, owner, x, y, z, product_ready_at, born_at, following, fed_until) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"),
 		Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
-		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.ProductReadyAt, Record.BornAt, int32(Record.bFollowing));
+		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.ProductReadyAt, Record.BornAt, int32(Record.bFollowing), Record.FedUntil);
 }
 
 bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
 {
-	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, type, owner, x, y, z, product_ready_at, born_at, following FROM tamed_animal"));
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, type, owner, x, y, z, product_ready_at, born_at, following, fed_until FROM tamed_animal"));
 	return ReadRows(Statement, [&]
 	{
 		FOWGTamedAnimalRecord& Record = Out.AddDefaulted_GetRef();
@@ -710,6 +730,7 @@ bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
 		Record.ProductReadyAt = ReadInt64(Statement, 6);
 		Record.BornAt = ReadInt64(Statement, 7);
 		Record.bFollowing = ReadInt(Statement, 8) != 0;
+		Record.FedUntil = ReadInt64(Statement, 9);
 	});
 }
 
@@ -753,6 +774,19 @@ bool FOWGWorldDatabase::LoadWorld(FString& Out, int32& OutSide, bool& bOutFlat)
 		bOutFlat = ReadInt(Statement, 1) != TerrainVersion;
 		OutSide = ReadInt(Statement, 2);
 	});
+}
+
+bool FOWGWorldDatabase::SaveEra(int32 Era)
+{
+	return Run(TEXT("UPDATE world_info SET era = ?1"), Era);
+}
+
+int32 FOWGWorldDatabase::LoadEra()
+{
+	int32 Era = 0;
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT era FROM world_info"));
+	ReadRows(Statement, [&] { Era = ReadInt(Statement, 0); });
+	return Era;
 }
 
 bool FOWGWorldDatabase::SaveWorldTime(double Seconds)

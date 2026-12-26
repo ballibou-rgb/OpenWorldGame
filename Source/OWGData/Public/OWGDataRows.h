@@ -90,6 +90,7 @@ enum class EOWGEquipSlot : uint8
 	Cloak,
 	MainHand,
 	OffHand,
+	Neck,
 	Count
 };
 
@@ -262,6 +263,38 @@ struct OWGDATA_API FOWGItemRow : public FTableRowBase
 	/** Munition und Wurfwaffen: setzt Brennbares in Brand */
 	UPROPERTY()
 	bool bIncendiary = false;
+
+	/** Munition: laesst Getroffene bluten */
+	UPROPERTY()
+	bool bBarbed = false;
+
+	/** Wurfwaffen: Rauch, Tiere fliehen und Feinde taumeln */
+	UPROPERTY()
+	bool bSmoke = false;
+
+	/** Beim Benutzen: stillt Blutungen */
+	UPROPERTY()
+	bool bStopsBleeding = false;
+
+	/** Beim Benutzen: heilt Krankheit */
+	UPROPERTY()
+	bool bCuresSickness = false;
+
+	/** In der Hand oder Nebenhand: leuchtet so viele Meter weit */
+	UPROPERTY()
+	float LightMeters = 0.f;
+
+	/** Gefaess: so viele Portionen Wasser passen hinein */
+	UPROPERTY()
+	int32 Holds = 0;
+
+	/** Schloss: 1 Bronze, 2 Eisen, 3 Stahl */
+	UPROPERTY()
+	int32 LockLevel = 0;
+
+	/** Ein paar Saetze fuer die Anzeige, leer = keine */
+	UPROPERTY()
+	FString Description;
 
 	UPROPERTY()
 	int32 Food = 0;
@@ -440,6 +473,30 @@ struct OWGDATA_API FOWGAnimalRow : public FTableRowBase
 	UPROPERTY()
 	float FlyHeight = 0.f;
 
+	/** Beute, von der es nur ein Stueck gibt, je groesser die Zahl, desto oefter. None = nichts */
+	UPROPERTY()
+	TMap<FName, int32> RandomDrops;
+
+	/** Kein Tier, sondern ein Mensch: spricht, laesst sich nicht zaehmen */
+	UPROPERTY()
+	bool bHuman = false;
+
+	/** Greift im Rudel an */
+	UPROPERTY()
+	bool bPack = false;
+
+	/** Im Herbst angriffslustig */
+	UPROPERTY()
+	bool bRutting = false;
+
+	/** Zieht im Herbst nach Sueden und im Fruehling zurueck */
+	UPROPERTY()
+	bool bMigrates = false;
+
+	/** Nur Catch: im Herbst so viel haeufiger */
+	UPROPERTY()
+	float AutumnFactor = 1.f;
+
 	/** Nur Catch: damit faengt man es */
 	UPROPERTY()
 	EOWGToolType CatchTool = EOWGToolType::None;
@@ -537,6 +594,14 @@ struct OWGDATA_API FOWGResourceNodeRow : public FTableRowBase
 	UPROPERTY()
 	TMap<FName, int32> RandomDrops;
 
+	/** Hier steht etwas geschrieben: Kind aus Texts.json. Lesen statt abbauen. */
+	UPROPERTY()
+	FName ReadKind;
+
+	/** Erst wenn die Welt diese Aera erreicht hat, 0 = immer */
+	UPROPERTY()
+	int32 MinEra = 0;
+
 	/** Nur auf jeder so vielten Kachel, 1 = auf allen */
 	UPROPERTY()
 	int32 EveryTiles = 1;
@@ -627,6 +692,10 @@ struct OWGDATA_API FOWGRecipeRow : public FTableRowBase
 	UPROPERTY()
 	int32 Fuel = 0;
 
+	/** Erst wenn die Welt diese Aera erreicht hat, 0 = immer */
+	UPROPERTY()
+	int32 MinEra = 0;
+
 	/** Faellt nebenbei an, etwa Asche */
 	UPROPERTY()
 	TMap<FName, int32> Byproducts;
@@ -659,7 +728,8 @@ enum class EOWGBuildFunction : uint8
 	Trap,
 	Bed,     // setzt den Spawnpunkt
 	Siege,   // schiesst oder rammt feindliche Bauteile
-	Ballista // schiesst auf Feinde und Raubtiere
+	Ballista, // schiesst auf Feinde und Raubtiere
+	Inscription // man kann darauf lesen
 };
 
 USTRUCT()
@@ -713,6 +783,10 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 
 	UPROPERTY()
 	int32 Health = 100;
+
+	/** Lager: Ratten kommen nicht hinein */
+	UPROPERTY()
+	bool bRatProof = false;
 
 	/** Dafuer braucht man einen Bauhammer */
 	UPROPERTY()
@@ -780,6 +854,8 @@ enum class EOWGQuestType : uint8
 	Harvest,
 	Tame,
 	Hunt,
+	Learn,    // Beruf erlernen, Target ist None
+	Discover, // Target: Lore, Ruin, Wasteland, Remnant oder Ether
 	Exchange // Rezepte anderer Epochen lernen oder ihre Waren verwenden, Target ist None
 };
 
@@ -787,6 +863,13 @@ USTRUCT()
 struct OWGDATA_API FOWGQuestRow : public FTableRowBase
 {
 	GENERATED_BODY()
+
+	/** Ueberschrift im Journal. Leer = gehoert zur Aufgabe darueber */
+	UPROPERTY()
+	FString Title;
+
+	UPROPERTY()
+	FString Text;
 
 	UPROPERTY()
 	FName Epoch;
@@ -807,4 +890,85 @@ struct OWGDATA_API FOWGQuestRow : public FTableRowBase
 
 	UPROPERTY()
 	int32 Count = 1;
+};
+
+/** Text der Geschichte: Inschriften, Fundstuecke, Rufe, Ansprachen */
+USTRUCT()
+struct OWGDATA_API FOWGTextRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** Wozu der Text gehoert: Intro, StageUp, Runes, Tablet, Chronicle, Lore, RemnantAlert, RemnantMutter, RemnantLucid, BossMeet, BossWin, Monument */
+	UPROPERTY()
+	FName Kind;
+
+	/** Epoche, Tier oder Stufe, zu der er gehoert, None = egal */
+	UPROPERTY()
+	FName Target;
+
+	UPROPERTY()
+	int32 Stage = 0;
+
+	UPROPERTY()
+	FString Title;
+
+	UPROPERTY()
+	FString Text;
+};
+
+/** Einer der zwoelf verstreuten Meister. Die ID ist sein Beruf aus Skills. */
+USTRUCT()
+struct OWGDATA_API FOWGMasterRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString DisplayName;
+
+	/** Er lebt im ersten dieser Biome, das es auf der Karte gibt. */
+	UPROPERTY()
+	TArray<FName> Biomes;
+
+	/** Was um ihn herumsteht: Bauteile, nur zum Anschauen */
+	UPROPERTY()
+	TArray<FName> Props;
+
+	UPROPERTY()
+	FString Color;
+
+	/** Rauch, den man von weitem sieht */
+	UPROPERTY()
+	FString SmokeColor;
+
+	UPROPERTY()
+	FString Rumor;
+
+	UPROPERTY()
+	FString Greeting;
+
+	UPROPERTY()
+	FString TooLow;
+
+	UPROPERTY()
+	FString Teach;
+
+	UPROPERTY()
+	FString Praise;
+};
+
+/** Zustand der Figur, gut oder schlecht */
+USTRUCT()
+struct OWGDATA_API FOWGEffectRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FString DisplayName;
+
+	/** Meldung, wenn er beginnt */
+	UPROPERTY()
+	FString Message;
+
+	UPROPERTY()
+	bool bGood = false;
 };

@@ -50,6 +50,10 @@ struct FOWGProgress
 	UPROPERTY()
 	int32 FreeProfessions = 0;
 
+	/** Berufe ueberall waehlbar statt nur beim Meister */
+	UPROPERTY()
+	bool bFreeChoice = false;
+
 	/** Gegenstaende und Gattungen, die der Charakter schon einmal hatte */
 	UPROPERTY()
 	TArray<FName> KnownItems;
@@ -121,6 +125,10 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientShowEvents(const TArray<FString>& Lines);
 
+	/** Text der Geschichte zum Lesen. Mit Profession steht darunter ein Knopf, der den Beruf erlernt. */
+	UFUNCTION(Client, Reliable)
+	void ClientShowText(const FString& Title, const FString& Text, FName Profession);
+
 	/** Beide Seiten zusammen, damit die Anzeige zueinander passt */
 	UFUNCTION(Client, Reliable)
 	void ClientShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own);
@@ -180,6 +188,10 @@ public:
 
 	UFUNCTION(Server, Reliable)
 	void ServerCraft(FName Recipe);
+
+	/** Schreibt ein Rezept am Schreibpult auf. */
+	UFUNCTION(Server, Reliable)
+	void ServerWriteRecipe(FName Recipe, bool bBook);
 
 	UFUNCTION(Server, Reliable)
 	void ServerBuild(FName Buildable, FVector Location, uint8 Rotation);
@@ -263,6 +275,9 @@ public:
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnShowEvents, const TArray<FString>&);
 	FOnShowEvents OnShowEvents;
+
+	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnShowText, const FString&, const FString&, FName);
+	FOnShowText OnShowText;
 
 	DECLARE_MULTICAST_DELEGATE_OneParam(FOnShowTrade, const FOWGTradeView&);
 	FOnShowTrade OnShowTrade;

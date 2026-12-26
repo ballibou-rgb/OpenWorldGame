@@ -43,6 +43,12 @@ void AOWGGameMode::SendChat(AOWGPlayerController* Player, EOWGChatChannel Channe
 	}
 	Player->NextChatTime = Now + OWGSettings::Get(TEXT("ChatPauseSeconds"));
 
+	if (Clean.StartsWith(TEXT("@")))
+	{
+		SendPigeon(Player, Clean);
+		return;
+	}
+
 	const FOWGCharacterSummary& Sender = Player->ActiveCharacter->Summary;
 	int32 Others = 0;
 	for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)

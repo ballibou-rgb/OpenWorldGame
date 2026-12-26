@@ -46,6 +46,12 @@ namespace
 		AddRow(Content, MakeText(Title, 18));
 		return Content;
 	}
+
+	void AddParagraph(const TSharedRef<SVerticalBox>& Box, const FString& Text, int32 Size)
+	{
+		const FText Body = FText::FromString(Text);
+		AddRow(Box, MakeWrappedText([Body] { return Body; }, Size, 480.f), 2.f);
+	}
 }
 
 void SOWGGameMenu::Construct(const FArguments& InArgs)
@@ -98,32 +104,39 @@ void SOWGGameMenu::Construct(const FArguments& InArgs)
 void SOWGGameMenu::AddProfessions(const TSharedRef<SVerticalBox>& Box)
 {
 	const FOWGProgress& Progress = Player->GetProgress();
-	AddRow(Box, MakeText(Progress.FreeProfessions > 0 ? TEXT("Beruf wählen (endgültig)") : TEXT("Berufe"), 18));
-	bool bAny = false;
-	UOWGDataSubsystem::Get().Skills->ForeachRow<FOWGSkillRow>(TEXT("AddProfessions"), [&](const FName& Id, const FOWGSkillRow& Row)
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const bool bChoose = Progress.bFreeChoice && Progress.FreeProfessions > 0;
+	AddRow(Box, MakeText(bChoose ? TEXT("Beruf wählen (endgültig)") : TEXT("Berufe"), 18));
+	if (!bChoose)
+	{
+		AddParagraph(Box, Progress.Stage < 2 ? TEXT("Den ersten Beruf lernst du ab der zweiten Stufe, und nur bei einem Meister. Zwölf von ihnen leben verstreut in der Welt.")
+			: Progress.FreeProfessions > 0 ? TEXT("Ein Meister würde dich jetzt nehmen. Such die Rauchfahnen, eine Karte zu ihnen gibt es nicht. Man erzählt sich:")
+			: TEXT("Mehr Berufe kannst du auf dieser Stufe nicht lernen."), 12);
+	}
+	Data.Skills->ForeachRow<FOWGSkillRow>(TEXT("AddProfessions"), [&](const FName& Id, const FOWGSkillRow& Row)
 	{
 		if (!Row.bProfession)
 		{
 			return;
 		}
 		const int32 Level = Player->GetProfessionLevel(Id);
+		const FOWGMasterRow* Master = Data.Find<FOWGMasterRow>(Data.Masters, Id);
 		if (Level >= 0)
 		{
 			const TCHAR* Rank = Level > 95 ? TEXT("Großmeister") : Level > 75 ? TEXT("Meister") : Level > 50 ? TEXT("Fachmann") : Level > 25 ? TEXT("Geselle") : TEXT("Lehrling");
-			AddRow(Box, MakeText(FString::Printf(TEXT("%s  %d, %s"), *Row.DisplayName, Level, Rank), 13), 2.f);
-			bAny = true;
+			AddRow(Box, MakeText(FString::Printf(TEXT("%s  %d, %s"), *Row.DisplayName, Level, Rank), 14), 2.f);
 		}
-		else if (Progress.FreeProfessions > 0)
+		else if (bChoose)
 		{
 			AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::ChooseProfession, Id)
 				[MakeText(FString::Printf(TEXT("%s\n%s"), *Row.DisplayName, *Row.Info), 11)], 2.f);
-			bAny = true;
+		}
+		else if (Master && Progress.FreeProfessions > 0)
+		{
+			AddRow(Box, MakeText(Row.DisplayName, 13), 2.f);
+			AddParagraph(Box, Master->Rumor, 12);
 		}
 	});
-	if (!bAny)
-	{
-		AddRow(Box, MakeText(TEXT("Den ersten Beruf lernst du ab der zweiten Stufe."), 12), 2.f);
-	}
 }
 
 void SOWGGameMenu::AddQuests(const TSharedRef<SVerticalBox>& Box)
@@ -135,15 +148,27 @@ void SOWGGameMenu::AddQuests(const TSharedRef<SVerticalBox>& Box)
 	{
 		AddRow(Box, MakeText(FString::Printf(TEXT("Erfahrung für den Aufstieg: %lld / %d"), Progress.Experience, Epoch->StageExperience[Progress.Stage - 1]), 13), 2.f);
 	}
-	Data.Quests->ForeachRow<FOWGQuestRow>(TEXT("AddQuests"), [&](const FName& Id, const FOWGQuestRow& Quest)
+	auto Add = [&](bool bCommon)
 	{
-		if (Quest.Epoch == Progress.Epoch && Quest.Stage == Progress.Stage)
+		Data.Quests->ForeachRow<FOWGQuestRow>(TEXT("AddQuests"), [&](const FName& Id, const FOWGQuestRow& Quest)
 		{
-			const FOWGQuestProgress* Entry = Progress.Quests.FindByPredicate(
-				[&](const FOWGQuestProgress& Candidate) { return Candidate.Quest == Id; });
-			AddRow(Box, MakeText(FString::Printf(TEXT("%s: %d / %d"), *Quest.Description, Entry ? Entry->Count : 0, Quest.Count), 11), 2.f);
-		}
-	});
+			if (bCommon ? !Quest.Epoch.IsNone() : Quest.Epoch != Progress.Epoch || Quest.Stage != Progress.Stage)
+			{
+				return;
+			}
+			if (!Quest.Title.IsEmpty())
+			{
+				AddRow(Box, MakeText(Quest.Title, 15), 4.f);
+				AddParagraph(Box, Quest.Text, 12);
+			}
+			const FOWGQuestProgress* Entry = Progress.Quests.FindByPredicate([&](const FOWGQuestProgress& Candidate) { return Candidate.Quest == Id; });
+			const int32 Count = Entry ? Entry->Count : 0;
+			AddRow(Box, MakeText(FString::Printf(TEXT("    %s  %s: %d / %d"), Count >= Quest.Count ? TEXT("[x]") : TEXT("[  ]"), *Quest.Description, Count, Quest.Count), 12), 2.f);
+		});
+	};
+	Add(false);
+	AddRow(Box, MakeText(TEXT("Spuren der Vorgänger"), 18));
+	Add(true);
 }
 
 void SOWGGameMenu::AddSkills(const TSharedRef<SVerticalBox>& Box)

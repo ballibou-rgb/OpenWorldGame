@@ -70,6 +70,10 @@ public:
 	UPROPERTY(Replicated)
 	FString ServerMessage;
 
+	/** 0 am Anfang, 1 nach dem ersten Prunkbau. Oeffnet die hoechsten Rezepte. */
+	UPROPERTY(Replicated)
+	int32 Era = 0;
+
 	/** Wie oft der Server gerade pro Sekunde rechnet. Weniger als NetServerMaxTickRate heisst: ueberlastet. */
 	UPROPERTY(Replicated)
 	int32 ServerTicks = 0;

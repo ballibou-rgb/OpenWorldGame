@@ -36,6 +36,10 @@ public:
 	void GainTrust(float Amount);
 	/** Nur Server: als Begleiter angreifen */
 	void Assist(AActor* Target);
+	/** Nur Server: jagt mit, wen ein anderer aus dem Rudel entdeckt hat */
+	void Join(AActor* Target) { Enemy = Target; }
+	/** Nur Server: flieht so lange vor allem */
+	void Scare(double Seconds) { ScaredUntil = GetTimeNow() + Seconds; Enemy = nullptr; }
 	int32 GetStrikeDamage() const;
 
 	/** Setzt der GameMode: Biss oder Tritt gegen Spieler und andere Tiere */
@@ -44,6 +48,17 @@ public:
 	static TFunction<float(const APawn&)> GetSneakFactor;
 	/** Setzt der GameMode: Figur des Besitzers, nullptr wenn er nicht da ist */
 	static TFunction<APawn*(const FGuid&)> FindOwnerPawn;
+
+	/** Setzt der GameMode: So stark riecht dieser Spieler, 1 = normal, 2 = Tiere bemerken ihn doppelt so weit */
+	static TFunction<float(const APawn&)> GetScent;
+	/** Setzt der GameMode: Dieses Tier hat gerade einen Spieler als Ziel gewaehlt. */
+	static TFunction<void(AOWGAnimal&, AActor&)> OnAlert;
+	/** Setzt der GameMode: Beute in der Naehe fuer ein hungriges Raubtier, nullptr = keine */
+	static TFunction<AActor*(AOWGAnimal&)> FindPrey;
+	/** Setzt der GameMode: So viel weiter jagen Raubtiere gerade, im Winter ueber 1 */
+	static float HuntFactor;
+	/** Setzt der GameMode: Es ist Herbst, die Hirsche sind angriffslustig. */
+	static bool bRuttingSeason;
 
 	/** Setzt der GameMode: Ist diese Art gerade unterwegs? Haengt von Tageszeit und Jahreszeit ab. */
 	static TFunction<bool(const FOWGAnimalRow&)> IsAbroad;
@@ -63,6 +78,12 @@ public:
 	FGuid TamedId;
 	FGuid OwnerCharacter;
 	int64 ProductReadyAt = 0;
+	int64 FedUntil = 0;
+	/** Nur kurz da, kommt nach dem Tod nicht wieder */
+	bool bGuest = false;
+	/** Steht gerade auf der Winterweide */
+	bool bMoved = false;
+	double NextCryTime = 0.0;
 	bool IsTamed() const { return TamedId.IsValid(); }
 	/** Folgt dem Besitzer und kaempft fuer ihn */
 	bool bFollowing = false;
@@ -100,6 +121,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Body;
 
+	/** Modell aus Content/OWG/Props, falls es eines gibt */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Look;
+
 	int64 BornAt = 0;
 	double NextGrowthCheck = 0.0;
 	int32 Health = 1;
@@ -111,6 +136,8 @@ private:
 	double AngryUntil = 0.0;
 	double HeldUntil = 0.0;
 	double StunnedUntil = 0.0;
+	double ScaredUntil = 0.0;
+	double NextHuntTime = 0.0;
 	float Regenerated = 0.f;
 	TWeakObjectPtr<AActor> Enemy;
 };

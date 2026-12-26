@@ -106,6 +106,10 @@ bool UOWGInventoryComponent::Move(TArray<FOWGItemStack>& From, TArray<FOWGItemSt
 		{
 			return false;
 		}
+		if (!NewFrom[Index].Note.IsNone())
+		{
+			NewTo[NewTo.Num() - 1].Note = NewFrom[Index].Note; // Rollen stapeln nicht, siehe unten.
+		}
 		if (NewFrom[Index].Wear != 0)
 		{
 			NewTo[NewTo.Num() - 1].Wear = NewFrom[Index].Wear; // Abnutzbares stapelt nie, liegt also im neuen letzten Platz.
@@ -330,6 +334,17 @@ void UOWGInventoryComponent::ImproveLast(FName Item, float Share)
 	{
 		Stacks.Last().Wear = -FMath::RoundToInt32(Row->Durability * Share); // Unter 0 heisst: haelt laenger als ueblich
 	}
+}
+
+int32 UOWGInventoryComponent::GetFreeVessels() const
+{
+	int32 Free = 0;
+	for (const FOWGItemStack& Stack : Stacks)
+	{
+		const FOWGItemRow* Row = FindItemRow(Stack.Item);
+		Free += Row ? Row->Holds * Stack.Count : 0;
+	}
+	return FMath::Max(0, Free - CountItem(TEXT("FreshWater")) - CountItem(TEXT("SaltWater")));
 }
 
 bool UOWGInventoryComponent::IsBlunt(EOWGEquipSlot Slot) const

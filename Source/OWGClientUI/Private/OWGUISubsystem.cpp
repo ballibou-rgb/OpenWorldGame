@@ -16,6 +16,7 @@
 #include "Misc/Parse.h"
 #include "OWGAccount.h"
 #include "OWGBiomeMap.h"
+#include "OWGCharacter.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
@@ -41,6 +42,7 @@
 #include "SOWGSettingsMenu.h"
 #include "SOWGStaffMenu.h"
 #include "SOWGStorageMenu.h"
+#include "SOWGTextMenu.h"
 #include "SOWGTradeMenu.h"
 #include "TimerManager.h"
 #include "UnrealEngine.h"
@@ -80,6 +82,8 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	bInWorld = false;
 	ShownServerMessage.Reset();
 	ChatLines.Reset();
+	StoryTexts.Reset();
+	bReading = false;
 	SetWidget(nullptr, false);
 	if (!Player.IsValid())
 	{
@@ -90,6 +94,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	Player->OnEnterWorld.AddUObject(this, &UOWGUISubsystem::EnterWorld);
 	Player->OnNotify.AddUObject(this, &UOWGUISubsystem::Notify);
 	Player->OnShowStorage.AddUObject(this, &UOWGUISubsystem::ShowStorage);
+	Player->OnShowText.AddUObject(this, &UOWGUISubsystem::ShowText);
 	Player->OnShowTrade.AddUObject(this, &UOWGUISubsystem::ShowTrade);
 	Player->OnCloseTrade.AddUObject(this, &UOWGUISubsystem::ShowHud);
 	Player->OnShowEvents.AddUObject(this, &UOWGUISubsystem::ShowEvents);
@@ -473,10 +478,40 @@ void UOWGUISubsystem::ShowEvents(const TArray<FString>& Lines)
 	CloseToGame();
 }
 
+void UOWGUISubsystem::ShowText(const FString& Title, const FString& Text, FName Profession)
+{
+	StoryTexts.Add({ Title, Text, Profession });
+	if (bInWorld && !bReading)
+	{
+		ShowNextText();
+	}
+}
+
+void UOWGUISubsystem::ShowNextText()
+{
+	const FStoryText Next = StoryTexts[0];
+	StoryTexts.RemoveAt(0);
+	SetWidget(
+		SNew(SOWGTextMenu)
+		.Player(Player)
+		.Title(Next.Title)
+		.Text(Next.Text)
+		.Profession(Next.Profession)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
+		true);
+	CloseToGame({ EKeys::E });
+	bReading = true;
+}
+
 void UOWGUISubsystem::ShowHud()
 {
 	bInWorld = true;
 	ShowBackdrop(false);
+	if (PendingEvents.IsEmpty() && !StoryTexts.IsEmpty())
+	{
+		ShowNextText();
+		return;
+	}
 	if (!PendingEvents.IsEmpty())
 	{
 		const TArray<FString> Lines = MoveTemp(PendingEvents);
@@ -498,6 +533,7 @@ TSharedRef<SWidget> UOWGUISubsystem::MakeHud()
 		.Vital(TFunction<float(int32)>([Self](int32 Index) { return Self.IsValid() ? Self->GetVital(Index) : 0.f; }))
 		.World(Bind(&UOWGUISubsystem::GetWorldText))
 		.Body(Bind(&UOWGUISubsystem::GetBodyText))
+		.Effects(Bind(&UOWGUISubsystem::GetEffectText))
 		.Hand(Bind(&UOWGUISubsystem::GetInventoryText))
 		.ServerMessage(Bind(&UOWGUISubsystem::GetNewServerMessage))
 		.Notice(Bind(&UOWGUISubsystem::GetNoticeText))
@@ -627,6 +663,7 @@ void UOWGUISubsystem::ShowEpoch(FName Epoch)
 void UOWGUISubsystem::SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu, const TSharedPtr<SWidget>& Focus)
 {
 	bTyping = false;
+	bReading = false;
 	StaffMenu.Reset();
 	SetCloseKeys(FSimpleDelegate());
 	UGameViewportClient* Viewport = GetLocalPlayer()->ViewportClient;
@@ -681,7 +718,8 @@ void UOWGUISubsystem::Notify(const FString& Message)
 
 FText UOWGUISubsystem::GetNoticeText() const
 {
-	constexpr double VisibleSeconds = 3.0;
+	// Laengere Saetze bleiben laenger stehen.
+	const double VisibleSeconds = FMath::Clamp(Notice.Len() * 0.06, 3.0, 12.0);
 	return FPlatformTime::Seconds() - NoticeTime < VisibleSeconds ? FText::FromString(Notice) : FText::GetEmpty();
 }
 
@@ -754,6 +792,24 @@ FText UOWGUISubsystem::GetBodyText() const
 	const UOWGVitalsComponent* Component = FindVitals();
 	return Component ? FText::FromString(FString::Printf(TEXT("%d °C%s"), FMath::RoundToInt32(Component->GetTemperature()),
 		Component->IsInSmoke() ? TEXT("   RAUCH!") : TEXT(""))) : FText::GetEmpty();
+}
+
+FText UOWGUISubsystem::GetEffectText() const
+{
+	const AOWGCharacter* Character = Player.IsValid() ? Player->GetPawn<AOWGCharacter>() : nullptr;
+	FString Text;
+	if (Character)
+	{
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		for (const FName Id : Character->GetShownEffects())
+		{
+			if (const FOWGEffectRow* Row = Data.Find<FOWGEffectRow>(Data.Effects, Id))
+			{
+				Text += FString::Printf(TEXT("%s %s\n"), Row->bGood ? TEXT("+") : TEXT("!"), *Row->DisplayName);
+			}
+		}
+	}
+	return FText::FromString(Text.TrimEnd());
 }
 
 FText UOWGUISubsystem::GetWorldText() const

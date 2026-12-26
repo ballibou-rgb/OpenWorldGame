@@ -1,0 +1,22 @@
+[
+	{"Name": "Freezing", "DisplayName": "Unterkühlt", "Message": "Deine Finger werden taub. Finde sofort Feuer oder warme Kleidung!", "bGood": false},
+	{"Name": "Overheated", "DisplayName": "Überhitzt", "Message": "Die Hitze flimmert vor deinen Augen. Wasser, Schatten oder Aloe – schnell!", "bGood": false},
+	{"Name": "Smoke", "DisplayName": "Rauchvergiftung", "Message": "Dichter Rauch füllt deine Lungen! Öffne ein Fenster oder raus an die Luft!", "bGood": false},
+	{"Name": "Poisoned", "DisplayName": "Vergiftet", "Message": "Grünes Feuer brennt in deinen Adern. Du brauchst Gegengift oder Blutegel!", "bGood": false},
+	{"Name": "Bleeding", "DisplayName": "Blutung", "Message": "Du blutest stark! Lege sofort einen Leinen-Verband an.", "bGood": false},
+	{"Name": "Wet", "DisplayName": "Durchnässt", "Message": "Deine Kleidung klebt schwer und nass am Leib.", "bGood": false},
+	{"Name": "Dirty", "DisplayName": "Schmutzig", "Message": "Blut und Dreck kleben an dir. Wasch dich mit Wasser und Seife.", "bGood": false},
+	{"Name": "Weakness", "DisplayName": "Geschwächt", "Message": "Der Rückweg aus dem Tod hat an deinen Kräften gezehrt.", "bGood": false},
+	{"Name": "Sick", "DisplayName": "Krank", "Message": "Dir ist heiß und kalt zugleich. Fieber! Eine Tinktur aus Bibergeil hilft, sonst nur Zeit.", "bGood": false},
+	{"Name": "WellFed", "DisplayName": "Gut genährt", "Message": "Ein voller Magen macht selbst den härtesten Tag erträglich.", "bGood": true},
+	{"Name": "Warm", "DisplayName": "Gewärmt", "Message": "Tiefe Wärme durchströmt deine Knochen.", "bGood": true},
+	{"Name": "Cool", "DisplayName": "Gekühlt", "Message": "Die kühle Salbe lindert das Brennen der Sonne.", "bGood": true},
+	{"Name": "Clean", "DisplayName": "Sauber", "Message": "Sauber wie nach dem Regen. Das Wild wird dich kaum wittern.", "bGood": true},
+	{"Name": "Morale", "DisplayName": "Kriegs-Moral", "Message": "Der Ruf des Horns weckt neuen Mut in deinen Gliedern!", "bGood": true},
+	{"Name": "Rage", "DisplayName": "Berserker-Rausch", "Message": "Dein Herz hämmert wie eine Trommel – Schmerz bedeutet nichts mehr!", "bGood": true},
+	{"Name": "SmokeProof", "DisplayName": "Rauchfest", "Message": "Der Rauch kratzt noch, aber er würgt dich nicht mehr.", "bGood": true},
+	{"Name": "FireProof", "DisplayName": "Feuerfest", "Message": "Die Salbe liegt wie eine zweite Haut auf dir. Glut kann kommen.", "bGood": true},
+	{"Name": "Vigor", "DisplayName": "Gestärkt", "Message": "Deine Beine wollen laufen, noch ehe du es willst.", "bGood": true},
+	{"Name": "Royal", "DisplayName": "Königlich gestärkt", "Message": "Warm, wach und unermüdlich. So müssen sich Könige fühlen.", "bGood": true},
+	{"Name": "Hunter", "DisplayName": "Atem des Jägers", "Message": "", "bGood": true}
+]

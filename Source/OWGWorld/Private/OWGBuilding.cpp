@@ -1,8 +1,11 @@
 #include "OWGBuilding.h"
 
 #include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/RotatingMovementComponent.h"
+#include "TimerManager.h"
 #include "Misc/DateTime.h"
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
@@ -186,6 +189,43 @@ void AOWGBuilding::OnRep_Type()
 		Look->SetStaticMesh(Prop);
 		Look->SetVisibility(Prop != nullptr);
 		Mesh->SetVisibility(Prop == nullptr);
+		if (Type == TEXT("Grave") && !BirdTimer.IsValid())
+		{
+			constexpr float BirdDelay = 120.f;
+			GetWorldTimerManager().SetTimer(BirdTimer, this, &AOWGBuilding::ShowBirds, BirdDelay, /*bLoop*/ false);
+		}
+	}
+}
+
+void AOWGBuilding::ShowBirds()
+{
+	constexpr int32 Birds = 4;
+	constexpr double Height = 1400.0;
+	constexpr double Radius = 600.0;
+	USceneComponent* Pivot = NewObject<USceneComponent>(this);
+	Pivot->SetupAttachment(RootComponent);
+	Pivot->SetRelativeLocation(FVector(0.0, 0.0, Height));
+	Pivot->RegisterComponent();
+	URotatingMovementComponent* Circling = NewObject<URotatingMovementComponent>(this);
+	Circling->SetUpdatedComponent(Pivot);
+	Circling->RotationRate = FRotator(0.0, 35.0, 0.0);
+	Circling->RegisterComponent();
+	UStaticMesh* Model = OWGSurface::FindProp(TEXT("Raven"), FName());
+	for (int32 Index = 0; Index < Birds; ++Index)
+	{
+		const FRotator Place(0.0, Index * 360.0 / Birds, 0.0);
+		UStaticMeshComponent* Bird = NewObject<UStaticMeshComponent>(this);
+		Bird->SetupAttachment(Pivot);
+		Bird->SetStaticMesh(Model ? Model : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")));
+		Bird->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Bird->SetRelativeLocation(Place.Vector() * Radius + FVector(0.0, 0.0, Index * 90.0));
+		Bird->SetRelativeRotation(Place + FRotator(0.0, 90.0, 0.0));
+		Bird->SetRelativeScale3D(Model ? FVector(2.0, 2.0, 2.0) : FVector(0.8, 1.6, 0.15));
+		Bird->RegisterComponent();
+		if (!Model)
+		{
+			OWGSurface::SetColor(*Bird, FLinearColor(0.01f, 0.01f, 0.012f));
+		}
 	}
 }
 
@@ -208,7 +248,9 @@ void AOWGBuilding::OnRep_State()
 	CropMesh->SetVisibility(!Crop.IsNone());
 	CropMesh->SetRelativeScale3D(bRipe ? FVector(1.8f, 1.8f, 1.2f) : FVector(1.2f, 1.2f, 0.4f));
 	CropMesh->SetRelativeLocation(FVector(0.f, 0.f, bRipe ? 60.f : 25.f));
-	if (UStaticMesh* Plants = Crop.IsNone() ? nullptr : OWGSurface::FindModel(TEXT("Grass_A")))
+	// Zuerst das eigene Modell der Pflanze, sonst Gras
+	UStaticMesh* Own = Crop.IsNone() ? nullptr : OWGSurface::FindProp(FName(*(Crop.ToString() + TEXT("Node"))), FName());
+	if (UStaticMesh* Plants = Crop.IsNone() || Own ? Own : OWGSurface::FindModel(TEXT("Grass_A")))
 	{
 		const double Height = bRipe ? 110.0 : 40.0;
 		const double Scale = Height / FMath::Max(1.0, Plants->GetBoundingBox().GetSize().Z);

@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Misc/DateTime.h"
 #include "OWGAnimal.h"
 #include "OWGBuilding.h"
 #include "OWGCharacter.h"
@@ -73,6 +74,7 @@ void AOWGGameMode::Attack(AOWGCharacter* Character, bool bHeavy)
 	FOWGHit Hit;
 	const FName Skill = Hand ? Hand->Skill : FName(TEXT("Fists"));
 	Hit.Damage = Inventory->GetAttackDamage() * (bHeavy ? OWGSettings::Get(TEXT("HeavyFactor")) : 1.f) * (1.f + GetSkillBonus(Player, Skill)) * (HasEffect(Character, TEXT("Rage")) ? 1.f + OWGSettings::Get(TEXT("PotionRage")) : 1.f)
+		* (HasEffect(Character, TEXT("Morale")) ? OWGSettings::Get(TEXT("MoraleDamage")) : 1.f)
 		* (Inventory->IsBlunt(EOWGEquipSlot::MainHand) ? OWGSettings::Get(TEXT("BluntFactor")) : 1.f);
 	Hit.Type = Hand ? Hand->DamageType : EOWGDamageType::Blunt;
 	Hit.Knockback = (Hand ? Hand->Knockback : 100.f) * (bHeavy ? 1.5f : 1.f);
@@ -155,7 +157,9 @@ void AOWGGameMode::Shoot(AOWGCharacter* Character, const FVector& Direction)
 	Projectile->Knockback = Weapon->Knockback;
 	Projectile->Venom = Shot->Venom;
 	Projectile->bIncendiary = Shot->bIncendiary;
-	Projectile->Thrown = Shot->bIncendiary ? FName() : Thrown; // Eine Brandbombe hebt niemand mehr auf.
+	Projectile->bBarbed = Shot->bBarbed;
+	Projectile->bSmoke = Shot->bSmoke;
+	Projectile->Thrown = Shot->bIncendiary || Shot->bSmoke ? FName() : Thrown; // Eine Bombe hebt niemand mehr auf.
 	Projectile->InitProjectile(Character, Aim * (Weapon->ProjectileSpeed * (0.4f + 0.6f * Draw)));
 	Projectile->FinishSpawning(Start);
 }
@@ -168,6 +172,11 @@ void AOWGGameMode::HandleImpact(AOWGProjectile& Projectile, const FHitResult& Im
 	Hit.Type = Projectile.DamageType;
 	Hit.Knockback = Projectile.Knockback;
 	Hit.Venom = Projectile.Venom;
+	Hit.bBleed = Projectile.bBarbed;
+	if (Projectile.bSmoke)
+	{
+		BurstSmoke(Impact.ImpactPoint);
+	}
 	Hit.Source = Shooter;
 
 	AActor* Target = Impact.GetActor();
@@ -215,6 +224,7 @@ void AOWGGameMode::HitAnimal(AOWGAnimal* Animal, const FOWGHit& Hit)
 	AOWGPlayerController* Player = Hunter ? Hunter->GetController<AOWGPlayerController>() : nullptr;
 
 	float Damage = Hit.Damage * GetResistance(*Row, Hit.Type) + Hit.Venom;
+	Damage *= Hit.bBleed ? OWGSettings::Get(TEXT("BarbedFactor")) : 1.f; // Blutet weiter, abgerechnet wird sofort.
 	const TCHAR* Note = TEXT("");
 	if (Animal->IsStunned())
 	{
@@ -239,7 +249,7 @@ void AOWGGameMode::HitAnimal(AOWGAnimal* Animal, const FOWGHit& Hit)
 		AOWGPlayerController* Rewarded = Pet ? FindPlayer(Pet->OwnerCharacter) : Player;
 		if (Animal->IsTamed())
 		{
-			NotifyParty(GetPartyOf(Animal->OwnerCharacter), FString::Printf(TEXT("%s ist gestorben."), *Animal->GetDisplayName()), /*bRemember*/ true);
+			NotifyParty(GetPartyOf(Animal->OwnerCharacter), FString::Printf(TEXT("%s ist gefallen. Anders als du kehrt ein Tier dieser Welt niemals zurück."), *Animal->GetDisplayName()), /*bRemember*/ true);
 		}
 		KillAnimal(Rewarded && Rewarded->GetPawn() ? Rewarded : nullptr, Animal);
 		return;
@@ -309,6 +319,10 @@ void AOWGGameMode::HitPlayer(AOWGCharacter* Victim, const FOWGHit& Hit)
 		Victim->LaunchCharacter((Victim->GetActorLocation() - Hit.Source->GetActorLocation()).GetSafeNormal2D() * Hit.Knockback, true, false);
 	}
 	PoisonPlayer(Victim, Hit.Venom);
+	if (Hit.bBleed)
+	{
+		Victim->BleedUntil = Now + OWGSettings::Get(TEXT("BleedSeconds"));
+	}
 	TrainSkill(Player, TEXT("ArmorWearing"));
 	DamagePlayer(Victim, Damage * (1.f - GetSkillBonus(Player, TEXT("ArmorWearing"))));
 }
@@ -321,8 +335,14 @@ void AOWGGameMode::HandleStrike(AOWGAnimal& Animal, AActor& Target)
 	Hit.Knockback = Animal.GetCurrentSize() * 150.f;
 	Hit.Source = &Animal;
 	Hit.Venom = Animal.IsYoung() ? 0.f : Animal.GetRow()->Venom;
+	Hit.bBleed = Animal.GetRow()->Category == EOWGAnimalCategory::Predator && !Animal.IsTamed() && Hit.Damage > 5.f && FMath::FRand() * 100.f < OWGSettings::Get(TEXT("BleedChance"));
 	if (AOWGCharacter* Victim = Cast<AOWGCharacter>(&Target))
 	{
+		AOWGPlayerController* Bitten = Victim->GetController<AOWGPlayerController>();
+		if (Animal.GetType() == TEXT("Rat") && Bitten && !HasEffect(Victim, TEXT("Clean")) && FMath::FRand() * 100.f < OWGSettings::Get(TEXT("RatSickChance")))
+		{
+			GiveEffect(Bitten, Victim, TEXT("Sick"), OWGSettings::Get(TEXT("SickMinutes")) * 60.0);
+		}
 		HitPlayer(Victim, Hit);
 	}
 	else if (AOWGAnimal* Other = Cast<AOWGAnimal>(&Target))
@@ -435,6 +455,7 @@ FOWGTamedAnimalRecord AOWGGameMode::MakeRecord(const AOWGAnimal* Animal) const
 	Record.ProductReadyAt = Animal->ProductReadyAt;
 	Record.BornAt = Animal->GetBornAt();
 	Record.bFollowing = Animal->bFollowing;
+	Record.FedUntil = Animal->FedUntil;
 	return Record;
 }
 
@@ -444,6 +465,11 @@ void AOWGGameMode::FeedWildAnimal(AOWGPlayerController* Player, AOWGCharacter* C
 	const FOWGAnimalRow* Row = Animal->GetRow();
 	const FOWGItemRow* Food = Data.Find<FOWGItemRow>(Data.Items, Item);
 	const FString Name = Animal->GetDisplayName();
+	if (Row->bHuman)
+	{
+		Player->ClientNotify(TEXT("Er sieht durch dich hindurch. Mit ihm lässt sich nicht reden."));
+		return;
+	}
 	if (!Row->bTameable)
 	{
 		Player->ClientNotify(FString::Printf(TEXT("%s lässt sich nicht zähmen."), *Name));
@@ -488,6 +514,7 @@ void AOWGGameMode::FeedWildAnimal(AOWGPlayerController* Player, AOWGCharacter* C
 	Animal->OwnerCharacter = Player->ActiveCharacter->Summary.Id;
 	Animal->Home = Animal->GetActorLocation();
 	Animal->ProductReadyAt = 0;
+	Animal->FedUntil = FDateTime::UtcNow().ToUnixTimestamp() + int64(OWGSettings::Get(TEXT("FedHours")) * 3600.f);
 	Player->ClientNotify(FString::Printf(TEXT("%s ist jetzt zahm.%s"), *Name, Row->bCompanion ? TEXT(" Mit G folgt es dir.") : TEXT("")));
 	AddProgress(Player, EOWGQuestType::Tame, Animal->GetType(), 1);
 	SaveWith(Player, [&] { return Database.SaveAnimal(MakeRecord(Animal)); });

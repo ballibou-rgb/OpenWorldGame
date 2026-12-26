@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 STRUCTS = {"Biomes": "FOWGBiomeRow", "Items": "FOWGItemRow", "Animals": "FOWGAnimalRow",
            "Epochs": "FOWGEpochRow", "ResourceNodes": "FOWGResourceNodeRow",
            "Recipes": "FOWGRecipeRow", "Buildables": "FOWGBuildableRow", "Quests": "FOWGQuestRow",
-           "Settings": "FOWGSettingRow", "Skills": "FOWGSkillRow"}
+           "Settings": "FOWGSettingRow", "Skills": "FOWGSkillRow",
+           "Texts": "FOWGTextRow", "Masters": "FOWGMasterRow", "Effects": "FOWGEffectRow"}
 # Tabelle, Feld -> Zieltabelle
 REFERENCES = [("Items", "Biomes", "Biomes"), ("Items", "Group", "Items"), ("Items", "Ammo", "Items"), ("Items", "Skill", "Skills"), ("Biomes", "Rock", "Items"), ("Animals", "Biomes", "Biomes"), ("Animals", "Products", "Items"),
               ("Animals", "Renewables", "Items"), ("Animals", "YoungProducts", "Items"), ("Epochs", "StarterItems", "Items"), ("Epochs", "StartBiome", "Biomes"),
@@ -18,7 +19,8 @@ REFERENCES = [("Items", "Biomes", "Biomes"), ("Items", "Group", "Items"), ("Item
               ("Recipes", "Epoch", "Epochs"), ("Buildables", "Cost", "Items"), ("Buildables", "Epoch", "Epochs"),
               ("Buildables", "Ammo", "Items"), ("Buildables", "RearmCost", "Items"),
               ("Quests", "Epoch", "Epochs"), ("Items", "RepairItem", "Items"), ("ResourceNodes", "ExtraDrops", "Items"), ("ResourceNodes", "RandomDrops", "Items"),
-              ("Recipes", "Byproducts", "Items"), ("Recipes", "Profession", "Skills")]
+              ("Recipes", "Byproducts", "Items"), ("Recipes", "Profession", "Skills"), ("Animals", "RandomDrops", "Items"),
+              ("Masters", "Biomes", "Biomes"), ("Masters", "Props", "Buildables"), ("Items", "Effect", "Effects")]
 
 errors = []
 tables = {name: json.loads((ROOT / f"Content/OWG/Data/{name}.json").read_text("utf-8")) for name in STRUCTS}
@@ -53,6 +55,9 @@ errors += [f"Biomes/{row['Name']}: Height und bOpenWater passen nicht zusammen" 
 tools = {row["ToolType"] for row in tables["Items"]}
 errors += [f"ResourceNodes/{row['Name']}: kein Werkzeug vom Typ {row['RequiredTool']}"
            for row in tables["ResourceNodes"] if row["RequiredTool"] not in tools]
+
+
+DISCOVERIES = {"Ruin", "Wasteland", "Remnant", "Ether", "Lore"}
 
 
 def check_progression(epoch):
@@ -95,7 +100,7 @@ def check_progression(epoch):
         uses = {item for row in tables["Buildables"] if usable(row, stage) for item in row["Cost"]}
         uses |= {item for row in tables["Recipes"] if usable(row, stage) for item in row["Ingredients"]}
         # Austausch geht nie allein, muss aber moeglich sein: Es gibt fremde Ware, die man verwenden kann.
-        possible = {"Exchange": {"None"} if foreign & uses else set(), "Gather": have, "Craft": have, "Build": built, "Harvest": have & crops, "Tame": tameable, "Hunt": animals}
+        possible = {"Learn": {"None"}, "Discover": DISCOVERIES, "Exchange": {"None"} if foreign & uses else set(), "Gather": have, "Craft": have, "Build": built, "Harvest": have & crops, "Tame": tameable, "Hunt": animals}
         reached[epoch["Name"]] = have | built
         quests = [row for row in tables["Quests"] if row["Epoch"] == epoch["Name"] and row["Stage"] == stage]
         if not quests:
@@ -117,17 +122,29 @@ for epoch_row in tables["Epochs"]:
     check_progression(epoch_row)
 
 # Was in keiner Epoche und auch im Tausch nicht zu bekommen ist, waere ein toter Eintrag.
-everything = set().union(*reached.values()) | {item for row in tables["ResourceNodes"] for item in row["RandomDrops"]}
+everything = set().union(*reached.values()) | {item for row in tables["ResourceNodes"] for item in row["RandomDrops"]} | {item for row in tables["Animals"] for item in row["RandomDrops"]}
 rare = {"LootSack", "Grave"}
 groups = {row["Group"] for row in tables["Items"]}
 errors += [f"Items/{row['Name']}: nirgends zu bekommen" for row in tables["Items"]
            if row["Name"] not in everything | groups and row["VeinShare"] == 0 and row["Name"] not in {r["Output"] for r in tables["Recipes"]}
-           and row["Name"] not in {i for e in tables["Epochs"] for i in e["StarterItems"]} | {i for a in tables["Animals"] for i in a["Renewables"] + a["YoungProducts"]} | {"Earth"}]
+           and row["Name"] not in {i for e in tables["Epochs"] for i in e["StarterItems"]} | {i for a in tables["Animals"] for i in a["Renewables"] + a["YoungProducts"]} | {"Earth", "Key", "RecipeScroll", "RecipeBook"}]  # macht der Server
 professions = {row["Name"] for row in tables["Skills"] if row["bProfession"]}
 errors += [f"Recipes/{row['Name']}: {row['Profession']} ist kein Beruf" for row in tables["Recipes"] if row["Profession"] not in professions | {"None"}]
 heats = {row["Heat"] for row in tables["Items"]}
 errors += [f"Recipes/{row['Name']}: kein Brennstoff schafft Stufe {row['Heat']}" for row in tables["Recipes"] if row["Fuel"] and row["Heat"] > max(heats)]
 errors += [f"Animals/{row['Name']}: Catch und CatchTool passen nicht zusammen" for row in tables["Animals"] if (row["Category"] == "Catch") != (row["CatchTool"] != "None")]
+
+errors += [f"Masters: kein Meister fuer {name}" for name in professions ^ {row["Name"] for row in tables["Masters"]}]
+kinds = {row["Kind"] for row in tables["Texts"]}
+errors += [f"ResourceNodes/{row['Name']}: keine Texte der Art {row['ReadKind']}" for row in tables["ResourceNodes"] if row["ReadKind"] not in kinds | {"None"}]
+for kind, targets in (("Intro", "Epochs"), ("Monument", "Epochs"), ("BossMeet", "Animals"), ("BossWin", "Animals")):
+    wanted = {row["Name"] for row in tables[targets] if targets == "Epochs" or row["Category"] == "Boss"}
+    errors += [f"Texts: {kind} fehlt oder passt nicht: {name}" for name in wanted ^ {row["Target"] for row in tables["Texts"] if row["Kind"] == kind}]
+errors += [f"Texts/{row['Name']}: leer" for row in tables["Texts"] if not row["Text"].strip()]
+errors += [f"Quests/{row['Name']}: Entdeckung {row['Target']} kennt der Server nicht" for row in tables["Quests"] if row["Type"] == "Discover" and row["Target"] not in DISCOVERIES]
+errors += [f"Quests/{row['Name']}: Titel ohne Text" for row in tables["Quests"] if bool(row["Title"]) != bool(row["Text"])]
+effects = set(re.findall(r'(?:GiveEffect\([^;]*?|HasEffect\([^;]*?)TEXT\("(\w+)"\)', "".join(path.read_text("utf-8") for path in (ROOT / "Source/OpenWorldGame/Private").glob("OWGGameMode*.cpp"))))
+errors += [f"Effects: {name} fehlt, der Code braucht es" for name in effects - {row["Name"] for row in tables["Effects"]}]
 
 water = next(row["Biomes"] for row in tables["ResourceNodes"] if row["DropItem"] == "FreshWater")
 errors += [f"Epochs/{row['Name']}: im Startbiom {row['StartBiome']} gibt es kein Suesswasser"

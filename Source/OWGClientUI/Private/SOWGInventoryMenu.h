@@ -54,6 +54,7 @@ private:
 	FReply RepairAll();
 	FReply Unequip(EOWGEquipSlot Slot);
 	FReply Craft(FName Recipe);
+	FReply Write(FName Recipe, bool bBook);
 	FReply Close();
 
 	TWeakObjectPtr<AOWGPlayerController> Player;

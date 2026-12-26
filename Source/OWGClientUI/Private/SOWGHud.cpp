@@ -92,7 +92,7 @@ void SOWGHud::Construct(const FArguments& InArgs)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(110.f)
 		[
-			MakeLiveText(InArgs._Notice, 20)
+			MakeWrappedText(InArgs._Notice, 20, 900.f)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(20.f)
 		[
@@ -102,6 +102,11 @@ void SOWGHud::Construct(const FArguments& InArgs)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(26.f, 0.f, 0.f, 250.f))
 		[
 			MakeWrappedText(InArgs._Chat, 15, 560.f)
+		]
+		// Rechts neben den Leisten
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(440.f, 0.f, 0.f, 26.f))
+		[
+			MakeLiveText(InArgs._Effects, 14)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(26.f)
 		[

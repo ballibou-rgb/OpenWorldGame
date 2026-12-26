@@ -65,6 +65,8 @@ private:
 	void OnRep_Type();
 	UFUNCTION()
 	void OnRep_State();
+	/** Nur Client: Ueber einem Grab kreisen nach zwei Minuten Voegel. */
+	void ShowBirds();
 
 	UPROPERTY(ReplicatedUsing = OnRep_Type)
 	FName Type;
@@ -106,5 +108,6 @@ private:
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light;
 
+	FTimerHandle BirdTimer;
 	FOWGBuildingRecord Record;
 };

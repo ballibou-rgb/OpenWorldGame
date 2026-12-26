@@ -207,11 +207,14 @@ void AOWGGameMode::StartWorld()
 	Database.LoadMemberships(Memberships);
 	Database.LoadStaffRoles(StaffRoles);
 
+	State->Era = Database.LoadEra();
 	GetWorld()->SpawnActor<AOWGTestArena>();
 	LoadTerrain();
 	SpawnResourceNodes();
 	SpawnBuildings();
+	SpawnMasters();
 	SpawnAnimals();
+	SpawnRemnants();
 
 	FTimerManager& Timers = GetWorldTimerManager();
 	Timers.SetTimer(AutosaveTimer, this, &AOWGGameMode::SaveAll, ServerConfig->AutosaveSeconds, /*bLoop*/ true);
@@ -221,6 +224,13 @@ void AOWGGameMode::StartWorld()
 	LastWarCheck = FDateTime::UtcNow().ToUnixTimestamp();
 	AOWGAnimal::OnStrike = [this](AOWGAnimal& Animal, AActor& Target) { HandleStrike(Animal, Target); };
 	AOWGAnimal::GetSneakFactor = [this](const APawn& Pawn) { return 1.f - GetSkillBonus(Pawn.GetController<AOWGPlayerController>(), TEXT("Sneaking")); };
+	AOWGAnimal::OnAlert = [this](AOWGAnimal& Animal, AActor& Target) { HandleAlert(Animal, Target); };
+	AOWGAnimal::FindPrey = [this](AOWGAnimal& Animal) { return FindPrey(Animal); };
+	AOWGAnimal::GetScent = [this](const APawn& Pawn)
+	{
+		const AOWGCharacter* Character = Cast<AOWGCharacter>(&Pawn);
+		return !Character ? 1.f : HasEffect(Character, TEXT("Clean")) ? 0.5f : HasEffect(Character, TEXT("Dirty")) ? OWGSettings::Get(TEXT("DirtyScent")) : 1.f;
+	};
 	AOWGAnimal::FindOwnerPawn = [this](const FGuid& Id) -> APawn*
 	{
 		const AOWGPlayerController* Master = FindPlayer(Id);
@@ -235,6 +245,8 @@ void AOWGGameMode::StartWorld()
 	AOWGProjectile::OnImpact = [this](AOWGProjectile& Projectile, const FHitResult& Impact) { HandleImpact(Projectile, Impact); };
 	AOWGBuilding::CanSeeTrap = [this](const AOWGBuilding& Trap, const AActor* Viewer) { return CanSeeTrap(Trap, Viewer); };
 	Timers.SetTimer(SpoilageTimer, this, &AOWGGameMode::TickSpoilage, 60.f, /*bLoop*/ true);
+	Timers.SetTimer(LivestockTimer, this, &AOWGGameMode::TickLivestock, 60.f, /*bLoop*/ true);
+	TickSeason();
 	ReadServerMessage();
 	Timers.SetTimer(MessageTimer, this, &AOWGGameMode::ReadServerMessage, 5.f, /*bLoop*/ true);
 	Timers.SetTimer(MeasureTimer, this, &AOWGGameMode::MeasureTicks, 2.f, /*bLoop*/ true);
@@ -280,6 +292,9 @@ void AOWGGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	AOWGBuilding::CanSeeTrap = nullptr;
 	AOWGAnimal::OnStrike = nullptr;
+	AOWGAnimal::OnAlert = nullptr;
+	AOWGAnimal::FindPrey = nullptr;
+	AOWGAnimal::GetScent = nullptr;
 	AOWGAnimal::FindOwnerPawn = nullptr;
 	AOWGAnimal::GetSneakFactor = nullptr;
 	AOWGProjectile::OnImpact = nullptr;
@@ -452,6 +467,7 @@ void AOWGGameMode::SelectCharacter(AOWGPlayerController* Player, const FGuid& Ch
 	PlayerState->CharacterId = Record.Summary.Id;
 	PlayerState->GroupId = Record.Group;
 	Player->ActiveCharacter = MoveTemp(Record);
+	const bool bFirstTime = !Player->ActiveCharacter->bHasStart;
 	RestartPlayer(Player);
 	// Ein Grab, das waehrend der Abwesenheit verschwunden ist, nicht mehr anzeigen
 	FOWGCharacterRecord& Active = Player->ActiveCharacter.GetValue();
@@ -461,6 +477,10 @@ void AOWGGameMode::SelectCharacter(AOWGPlayerController* Player, const FGuid& Ch
 	}
 	SyncPlayer(Player);
 	ShowEvents(Player);
+	if (bFirstTime)
+	{
+		ShowStoryText(Player, TEXT("Intro"), Active.Summary.Epoch, 0);
+	}
 }
 
 APawn* AOWGGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot)

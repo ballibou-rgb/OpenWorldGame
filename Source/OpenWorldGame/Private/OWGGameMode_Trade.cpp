@@ -1,6 +1,7 @@
 #include "OWGGameMode.h"
 
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "OWGCharacter.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -60,6 +61,15 @@ void AOWGGameMode::TickMovementSkills(AOWGPlayerController* Player, AOWGCharacte
 	const bool bMoving = Character->GetVelocity().Size2D() > MovingSpeed;
 	const bool bOnFoot = !Character->SailedBoat.IsSet() && !Character->RiddenAnimal.IsSet();
 	UOWGVitalsComponent* Vitals = Character->GetVitals();
+	const double Rise = Character->GetVelocity().Z;
+	if (bOnFoot && bMoving && !bSwimming && Rise > 60.0 && Character->GetCharacterMovement()->IsMovingOnGround())
+	{
+		TrainSkill(Player, TEXT("Climbing"));
+	}
+	if (Character->SailedBoat.IsSet() && bMoving)
+	{
+		TrainSkill(Player, TEXT("Seafaring"));
+	}
 	if (bSwimming)
 	{
 		// Schwimmen kostet mehr Ausdauer, als nachwaechst. Wer nicht mehr kann, ertrinkt.
@@ -75,7 +85,7 @@ void AOWGGameMode::TickMovementSkills(AOWGPlayerController* Player, AOWGCharacte
 	}
 	else if (Character->bSprinting && bOnFoot && bMoving)
 	{
-		if (Vitals->SpendStamina(OWGSettings::Get(TEXT("StaminaSprinting")) * (1.f - GetSkillBonus(Player, TEXT("Running")))))
+		if (Vitals->SpendStamina(OWGSettings::Get(TEXT("StaminaSprinting")) * (1.f - GetSkillBonus(Player, TEXT("Running"))) * (HasEffect(Character, TEXT("Hunter")) ? OWGSettings::Get(TEXT("HunterSprint")) : 1.f)))
 		{
 			TrainSkill(Player, TEXT("Running"));
 			TrainSkill(Player, TEXT("Endurance"));
@@ -273,6 +283,16 @@ void AOWGGameMode::AcceptTrade(AOWGPlayerController* Player, int32 Revision)
 	// Beide gemeinsam speichern, sonst koennte ein Absturz die Ware verdoppeln.
 	UpdateRecord(Partners[1]);
 	SaveWith(Partners[0], [&] { return Database.SaveCharacter(Partners[1]->ActiveCharacter.GetValue()); });
+	const bool bGoods = !Trade->Offers[0].IsEmpty() && !Trade->Offers[1].IsEmpty();
+	const bool bForeign = Partners[0]->ActiveCharacter->Summary.Epoch != Partners[1]->ActiveCharacter->Summary.Epoch;
+	for (int32 Index = 0; Index < 2 && bGoods; ++Index)
+	{
+		TrainSkill(Partners[Index], TEXT("Trading"));
+		if (bForeign)
+		{
+			AddExperience(Partners[Index], FMath::RoundToInt32(OWGSettings::Get(TEXT("XpForeignTrade")) * (1.f + GetSkillBonus(Partners[Index], TEXT("Trading")))));
+		}
+	}
 	EndTrade(Partners[0], TEXT("Handel abgeschlossen."));
 }
 

@@ -15,6 +15,11 @@
 #include "UObject/ConstructorHelpers.h"
 
 TFunction<void(AOWGAnimal&, AActor&)> AOWGAnimal::OnStrike;
+TFunction<void(AOWGAnimal&, AActor&)> AOWGAnimal::OnAlert;
+TFunction<AActor*(AOWGAnimal&)> AOWGAnimal::FindPrey;
+TFunction<float(const APawn&)> AOWGAnimal::GetScent;
+float AOWGAnimal::HuntFactor = 1.f;
+bool AOWGAnimal::bRuttingSeason = false;
 TFunction<bool(const FOWGAnimalRow&)> AOWGAnimal::IsAbroad;
 TFunction<APawn*(const FGuid&)> AOWGAnimal::FindOwnerPawn;
 TFunction<float(const APawn&)> AOWGAnimal::GetSneakFactor;
@@ -35,6 +40,11 @@ AOWGAnimal::AOWGAnimal()
 	Body->SetupAttachment(RootComponent);
 	Body->SetStaticMesh(Sphere.Object);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	Look = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Look"));
+	Look->SetupAttachment(RootComponent);
+	Look->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Look->SetVisibility(false);
 }
 
 void AOWGAnimal::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -129,6 +139,16 @@ void AOWGAnimal::OnRep_Type()
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		OWGSurface::SetColor(*Body, Row->Color);
+		// Das Modell ist so gross wie ein ausgewachsenes Tier und steht auf seinem Nullpunkt.
+		if (UStaticMesh* Model = OWGSurface::FindProp(Type, FName()))
+		{
+			const double Share = Size / FMath::Max(0.01f, Row->Size);
+			Look->SetStaticMesh(Model);
+			Look->SetRelativeScale3D(FVector(Share, Share, Share));
+			Look->SetRelativeLocation(FVector(0.0, 0.0, -HalfHeight - Sunk));
+			Look->SetVisibility(true);
+			Body->SetVisibility(false);
+		}
 	}
 }
 
@@ -181,7 +201,7 @@ APawn* AOWGAnimal::FindNearestPlayer(double& OutDistance) const
 		{
 			const ACharacter* Character = Cast<ACharacter>(Pawn);
 			const bool bSneaking = Character && Character->GetCharacterMovement()->IsCrouching();
-			const double Distance = FVector::Dist(Pawn->GetActorLocation(), GetActorLocation()) / (bSneaking ? FMath::Max(0.05f, OWGSettings::Get(TEXT("SneakSight")) * (GetSneakFactor ? GetSneakFactor(*Pawn) : 1.f)) : 1.f);
+			const double Distance = FVector::Dist(Pawn->GetActorLocation(), GetActorLocation()) / (bSneaking ? FMath::Max(0.05f, OWGSettings::Get(TEXT("SneakSight")) * (GetSneakFactor ? GetSneakFactor(*Pawn) : 1.f)) : 1.f) / (GetScent ? FMath::Max(0.1f, GetScent(*Pawn)) : 1.f);
 			if (Distance < OutDistance)
 			{
 				Nearest = Pawn;
@@ -296,13 +316,30 @@ void AOWGAnimal::Think()
 	const bool bFarFromHome = ToHome.Size2D() > RoamRadius * 1.5;
 	if (!IsTamed() && !bFarFromHome)
 	{
-		const bool bDangerous = Row->Damage > 0 && !IsYoung();
+		// Hirsche sind nur in der Brunft gefaehrlich, sonst laufen sie weg. Der Elch wehrt sich immer.
+		const bool bDangerous = Row->Damage > 0 && !IsYoung() && (!Row->bRutting || bRuttingSeason || Row->bOnlyWhenAttacked);
+		if (Now < ScaredUntil && Player)
+		{
+			MoveDirection = (GetActorLocation() - Player->GetActorLocation()).GetSafeNormal2D();
+			return;
+		}
 		if (bDangerous)
 		{
 			// Wer schon einmal gefuettert hat, wird nicht mehr gejagt.
-			if (!Enemy.IsValid() && !Row->bOnlyWhenAttacked && Distance < HuntDistance && Trust <= 0.f)
+			const bool bProvoked = !Row->bOnlyWhenAttacked || (Row->bRutting && bRuttingSeason);
+			if (!Enemy.IsValid() && bProvoked && Distance < HuntDistance * HuntFactor && Trust <= 0.f)
 			{
 				Enemy = Player;
+				if (OnAlert)
+				{
+					OnAlert(*this, *Player);
+				}
+			}
+			// Kein Mensch in Sicht: Hunger auf Wild
+			if (!Enemy.IsValid() && Row->Category == EOWGAnimalCategory::Predator && !Row->bHuman && FindPrey && Now >= NextHuntTime)
+			{
+				NextHuntTime = Now + FMath::FRandRange(20.0, 50.0) / HuntFactor;
+				Enemy = FindPrey(*this);
 			}
 			if (ChaseEnemy())
 			{

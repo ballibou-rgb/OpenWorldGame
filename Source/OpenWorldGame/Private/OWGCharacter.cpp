@@ -2,6 +2,7 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/HitResult.h"
@@ -77,6 +78,12 @@ AOWGCharacter::AOWGCharacter()
 	MountMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	MountMesh->SetVisibility(false);
 
+	CartMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cart"));
+	CartMesh->SetupAttachment(RootComponent);
+	CartMesh->SetStaticMesh(Cube.Object);
+	CartMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CartMesh->SetVisibility(false);
+
 	PreviewMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Preview"));
 	PreviewMesh->SetupAttachment(RootComponent);
 	PreviewMesh->SetUsingAbsoluteLocation(true);
@@ -86,6 +93,13 @@ AOWGCharacter::AOWGCharacter()
 	PreviewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PreviewMesh->SetCastShadow(false);
 	PreviewMesh->SetVisibility(false);
+
+	HandLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("HandLight"));
+	HandLight->SetupAttachment(RootComponent);
+	HandLight->SetMobility(EComponentMobility::Movable);
+	HandLight->SetRelativeLocation(FVector(40.0, 35.0, 60.0));
+	HandLight->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f));
+	HandLight->SetVisibility(false);
 
 	UStaticMeshComponent* Face = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Face"));
 	Face->SetupAttachment(RootComponent);
@@ -124,12 +138,84 @@ void AOWGCharacter::Tick(float DeltaSeconds)
 		}
 	}
 	UpdateFloating();
+	UpdateHandLight();
 	if (IsLocallyControlled())
 	{
 		UpdatePreview();
 		// Weich nachziehen statt springen
 		CameraBoom->TargetArmLength = float(FMath::FInterpTo(CameraBoom->TargetArmLength, GetCameraDistance(), DeltaSeconds, 10.f));
 	}
+}
+
+void AOWGCharacter::UpdateHandLight()
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	float Meters = 0.f;
+	for (const EOWGEquipSlot Slot : { EOWGEquipSlot::MainHand, EOWGEquipSlot::OffHand })
+	{
+		const FOWGItemRow* Row = Inventory->GetWorn(Slot);
+		Meters = Row ? FMath::Max(Meters, Row->LightMeters) : Meters;
+	}
+	HandLight->SetVisibility(Meters > 0.f);
+	HandLight->SetAttenuationRadius(FMath::Max(100.f, Meters * 100.f));
+}
+
+void AOWGCharacter::Landed(const FHitResult& Hit)
+{
+	const double Speed = -GetVelocity().Z;
+	Super::Landed(Hit);
+	if (HasAuthority())
+	{
+		if (AOWGGameMode* Mode = GetWorld()->GetAuthGameMode<AOWGGameMode>())
+		{
+			Mode->HandleFall(this, Speed);
+		}
+	}
+}
+
+void AOWGCharacter::SetShownEffects(const TArray<FName>& Names)
+{
+	if (Names != ShownEffects)
+	{
+		ShownEffects = Names;
+	}
+}
+
+void AOWGCharacter::SetCart(bool bCart)
+{
+	if (bCart != bHasCart)
+	{
+		bHasCart = bCart;
+		OnRep_Cart();
+	}
+}
+
+void AOWGCharacter::OnRep_Cart()
+{
+	CartMesh->SetVisibility(bHasCart);
+	if (GetNetMode() == NM_DedicatedServer || !bHasCart)
+	{
+		return;
+	}
+	if (UStaticMesh* Model = OWGSurface::FindProp(TEXT("Cart"), Epoch))
+	{
+		CartMesh->SetStaticMesh(Model);
+		CartMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+		CartMesh->SetRelativeLocation(FVector(-280.0, 0.0, -90.0));
+		return;
+	}
+	CartMesh->SetRelativeScale3D(FVector(2.2, 1.4, 0.7));
+	CartMesh->SetRelativeLocation(FVector(-280.0, 0.0, -20.0));
+	OWGSurface::SetColor(*CartMesh, FString(TEXT("6A4A28")));
+}
+
+void AOWGCharacter::SetClimbAngle(float Degrees)
+{
+	ClimbAngle = Degrees;
+	OnRep_MoveSpeed();
 }
 
 void AOWGCharacter::UpdateFloating()
@@ -161,6 +247,9 @@ void AOWGCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AOWGCharacter, bFemale);
 	DOREPLIFETIME(AOWGCharacter, Mount);
 	DOREPLIFETIME(AOWGCharacter, MoveSpeed);
+	DOREPLIFETIME(AOWGCharacter, ClimbAngle);
+	DOREPLIFETIME(AOWGCharacter, bHasCart);
+	DOREPLIFETIME_CONDITION(AOWGCharacter, ShownEffects, COND_OwnerOnly);
 }
 
 void AOWGCharacter::SetIdentity(const FOWGCharacterSummary& Summary)
@@ -186,6 +275,7 @@ void AOWGCharacter::OnRep_MoveSpeed()
 {
 	const float SneakSpeed = OWGSettings::Get(TEXT("SneakSpeed"));
 	GetCharacterMovement()->MaxWalkSpeed = MoveSpeed;
+	GetCharacterMovement()->SetWalkableFloorAngle(ClimbAngle);
 	GetCharacterMovement()->MaxWalkSpeedCrouched = FMath::Min(MoveSpeed, SneakSpeed);
 }
 

@@ -34,6 +34,7 @@ public:
 		SLATE_ARGUMENT(TFunction<float(int32)>, Vital)
 		SLATE_ARGUMENT(TFunction<FText()>, World)
 		SLATE_ARGUMENT(TFunction<FText()>, Body)
+		SLATE_ARGUMENT(TFunction<FText()>, Effects)
 		SLATE_ARGUMENT(TFunction<FText()>, Hand)
 		SLATE_ARGUMENT(TFunction<FText()>, Notice)
 		/** Nachricht des Betreibers, oben in der Mitte. Leer = keine Tafel. */

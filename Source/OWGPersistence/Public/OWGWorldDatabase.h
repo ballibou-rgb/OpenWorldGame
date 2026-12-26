@@ -99,6 +99,9 @@ public:
 	bool SaveWorld(const FString& Code, int32 Side);
 	/** Out bleibt leer, wenn die Welt noch nie erzeugt wurde. bOutFlat: aus einer aelteren Landschaft, Gebautes passt nicht mehr. */
 	bool LoadWorld(FString& Out, int32& OutSide, bool& bOutFlat);
+	/** Aera der Welt: 0 am Anfang, 1 nach dem ersten Prunkbau */
+	bool SaveEra(int32 Era);
+	int32 LoadEra();
 	bool SaveWorldTime(double Seconds);
 	bool LoadWorldTime(double& Out);
 
@@ -125,6 +128,7 @@ private:
 	bool UpgradeToVersion12();
 	bool UpgradeToVersion13();
 	bool UpgradeToVersion14();
+	bool UpgradeToVersion15();
 	/** Erwartet die Spalten id, name, epoch, female, stage. */
 	bool ReadSummaries(FSQLitePreparedStatement& Statement, TArray<FOWGCharacterSummary>& Out);
 	/** Inventar, gelernte Rezepte und Aufgaben */

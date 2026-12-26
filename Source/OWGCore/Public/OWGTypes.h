@@ -22,6 +22,10 @@ struct OWGCORE_API FOWGItemStack
 	/** Abnutzung, bei Durability aus Items.json ist es kaputt */
 	UPROPERTY()
 	int32 Wear = 0;
+
+	/** Nur Rezeptrollen: das Rezept, das darauf steht */
+	UPROPERTY()
+	FName Note;
 };
 
 /** Was der Client in der Charakterauswahl sieht. */
@@ -289,6 +293,10 @@ struct OWGCORE_API FOWGBuildingRecord
 	UPROPERTY()
 	bool bOpen = false;
 
+	/** Tueren und Lager: Staerke des Schlosses, 0 = offen fuer jeden */
+	UPROPERTY()
+	int32 Lock = 0;
+
 	/** Nur Fallen: gespannt */
 	UPROPERTY()
 	bool bArmed = true;
@@ -381,6 +389,8 @@ struct FOWGTamedAnimalRecord
 	int64 BornAt = 0;
 	/** Folgt dem Besitzer als Begleiter */
 	bool bFollowing = false;
+	/** Bis dahin satt. Nur satte Tiere geben etwas und bekommen Nachwuchs. */
+	int64 FedUntil = 0;
 };
 
 /** Vollstaendiger Spielstand eines Charakters. Verlaesst den Server nie. */

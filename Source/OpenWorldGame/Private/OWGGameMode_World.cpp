@@ -16,6 +16,7 @@
 #include "OWGGameState.h"
 #include "OWGInventoryComponent.h"
 #include "OWGLand.h"
+#include "OWGMaster.h"
 #include "OWGPlacement.h"
 #include "OWGPlayerController.h"
 #include "OWGResourceNode.h"
@@ -175,8 +176,9 @@ FVector AOWGGameMode::GetStartLocation(FName Epoch) const
 	return Best + FVector(0.0, 0.0, 150.0);
 }
 
-void AOWGGameMode::SpawnResourceNodes()
+void AOWGGameMode::SpawnResourceNodes(int32 NewEra)
 {
+	const int32 Era = GetWorldState()->Era;
 	TMap<FString, int64> DepletedNodes;
 	Database.LoadDepletedNodes(DepletedNodes);
 	const int64 Now = UnixNow();
@@ -185,6 +187,10 @@ void AOWGGameMode::SpawnResourceNodes()
 	UOWGDataSubsystem::Get().ResourceNodes->ForeachRow<FOWGResourceNodeRow>(TEXT("SpawnResourceNodes"),
 		[&](const FName& Type, const FOWGResourceNodeRow& Row)
 	{
+		if (NewEra > 0 ? Row.MinEra != NewEra : Row.MinEra > Era)
+		{
+			return;
+		}
 		for (int32 Tile = 0; Tile < OWGBiomeMap::GetTileCount(); ++Tile)
 		{
 			if (!Row.Biomes.Contains(OWGBiomeMap::GetBiomeOfTile(Tile)))
@@ -316,7 +322,13 @@ void AOWGGameMode::RespawnAnimal(FName Type, FVector Home)
 
 void AOWGGameMode::ScheduleAnimalRespawn(const AOWGAnimal* Animal)
 {
-	const float Seconds = Animal->GetRow()->RespawnMinutes * 60.f * OWGSettings::Get(TEXT("AnimalRespawnFactor"));
+	if (Animal->bGuest)
+	{
+		return;
+	}
+	// Im Winter wird das Wild knapp.
+	const bool bScarce = Animal->GetRow()->Category == EOWGAnimalCategory::Game && GetWorldState()->GetSeason() == EOWGSeason::Winter;
+	const float Seconds = Animal->GetRow()->RespawnMinutes * 60.f * OWGSettings::Get(TEXT("AnimalRespawnFactor")) * (bScarce ? OWGSettings::Get(TEXT("WinterScarcity")) : 1.f);
 	FTimerHandle Timer;
 	GetWorldTimerManager().SetTimer(Timer,
 		FTimerDelegate::CreateUObject(this, &AOWGGameMode::RespawnAnimal, Animal->GetType(), Animal->Home),
@@ -374,6 +386,7 @@ AOWGAnimal* AOWGGameMode::SpawnTamedAnimal(const FOWGTamedAnimalRecord& Record)
 	Animal->OwnerCharacter = Record.Owner;
 	Animal->ProductReadyAt = Record.ProductReadyAt;
 	Animal->bFollowing = Record.bFollowing;
+	Animal->FedUntil = Record.FedUntil;
 	return Animal;
 }
 
@@ -419,6 +432,16 @@ float AOWGGameMode::GetFeltTemperature(const AOWGCharacter* Character) const
 	{
 		const FOWGWeather Weather = State->GetWeather(Location);
 		Temperature -= Weather.Rain * OWGSettings::Get(TEXT("RainChill")) + Weather.Wind * OWGSettings::Get(TEXT("WindChill"));
+		// Metall wird in der Sonne zum Ofen, Leder und Chitin nicht.
+		if (Temperature > ComfortTemperature && !State->IsNight() && Weather.Rain <= 0.f)
+		{
+			static const TSet<FName> Metals = { TEXT("Steel"), TEXT("SteelPlate"), TEXT("IronIngot"), TEXT("IronRings"), TEXT("BronzeIngot") };
+			Temperature += Character->GetInventory()->SumEquipped([](const FOWGItemRow& Row) { return Row.Armor > 0 && Metals.Contains(Row.RepairItem) ? 1 : 0; }) * OWGSettings::Get(TEXT("MetalHeat"));
+		}
+	}
+	if (HasEffect(Character, TEXT("Wet")))
+	{
+		Temperature -= OWGSettings::Get(TEXT("WetChill"));
 	}
 	if (IsBuildingNear(Location, OWGSettings::Get(TEXT("FireRadius")), IsFire))
 	{
@@ -428,7 +451,7 @@ float AOWGGameMode::GetFeltTemperature(const AOWGCharacter* Character) const
 	// Kleidung hilft gegen Kaelte, macht bei Waerme aber nicht zusaetzlich heiss.
 	int32 Warmth = Character->GetInventory()->SumEquipped([](const FOWGItemRow& Row) { return Row.Warmth; });
 	const AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
-	Warmth += FMath::RoundToInt32(GetSkillBonus(Player, TEXT("ColdHardening"))) + (HasEffect(Character, TEXT("Warm")) ? FMath::RoundToInt32(OWGSettings::Get(TEXT("PotionWarmth"))) : 0);
+	Warmth += FMath::RoundToInt32(GetSkillBonus(Player, TEXT("ColdHardening"))) + (HasEffect(Character, TEXT("Warm")) || HasEffect(Character, TEXT("Royal")) ? FMath::RoundToInt32(OWGSettings::Get(TEXT("PotionWarmth"))) : 0);
 	const float Shade = GetSkillBonus(Player, TEXT("HeatHardening")) + (HasEffect(Character, TEXT("Cool")) ? OWGSettings::Get(TEXT("PotionCooling")) : 0.f);
 	if (Temperature > ComfortTemperature)
 	{
@@ -448,7 +471,7 @@ void AOWGGameMode::TickSurvival()
 		}
 		UpdateMoveSpeed(Character);
 		DiscoverItems(*It, Character);
-		if (OWGBiomeMap::Explore(It->ActiveCharacter->Explored, Character->GetActorLocation(), OWGSettings::Get(TEXT("MapRevealMeters")) * 100.0))
+		if (OWGBiomeMap::Explore(It->ActiveCharacter->Explored, Character->GetActorLocation(), OWGSettings::Get(TEXT("MapRevealMeters")) * 100.0 * (Character->SailedBoat.IsSet() ? 1.0 + GetSkillBonus(*It, TEXT("Seafaring")) : 1.0)))
 		{
 			SyncPlayer(*It);
 		}
@@ -471,7 +494,9 @@ void AOWGGameMode::TickSurvival()
 			{
 				return Building.IsLit() && Building.GetRow()->Function == EOWGBuildFunction::OpenFire;
 			});
-		Character->GetVitals()->TickSecond(Felt, bInSmoke, 1.f + GetSkillBonus(*It, TEXT("Endurance")) + (HasEffect(Character, TEXT("Vigor")) ? OWGSettings::Get(TEXT("PotionVigor")) : 0.f));
+		Character->GetVitals()->TickSecond(Felt, bInSmoke, GetStaminaFactor(*It, Character));
+		TickCondition(*It, Character, Felt, bInSmoke, bSwimming);
+		AnnounceWeather(*It, Character);
 		if (Character->GetVitals()->IsDead())
 		{
 			KillPlayer(*It, Character);
@@ -494,6 +519,8 @@ void AOWGGameMode::TickBuildings()
 	TickTunnels();
 	TickRain();
 	TickFire();
+	TickMutter();
+	TickSeason();
 }
 
 void AOWGGameMode::TickSpoilage()
@@ -519,6 +546,7 @@ void AOWGGameMode::TickSpoilage()
 			{
 				const bool bCool = Building->GetRow()->Function == EOWGBuildFunction::CoolStorage;
 				UOWGInventoryComponent::Spoil(Record.Contents, bCool ? FMath::RoundToInt32(Interval / CoolFactor) : Interval);
+				GnawAt(Building, Record);
 				Building->SetRecord(Record);
 				Database.SaveBuilding(Record);
 			}
@@ -538,8 +566,12 @@ void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 	const FOWGAnimalRow* Mount = Character->RiddenAnimal.IsSet() ? Data.Find<FOWGAnimalRow>(Data.Animals, Character->RiddenAnimal->Type) : nullptr;
 	const AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
 	const int32 Stage = Player && Player->ActiveCharacter.IsSet() ? Player->ActiveCharacter->Summary.Stage : 1;
+	// Ein Karren im Gepaeck haengt sich an jedes Lasttier.
+	const bool bCart = Mount && Mount->CarryBonus > 0 && Character->GetInventory()->CountItem(TEXT("Cart")) > 0;
 	Character->GetInventory()->SetCarryLimit(OWGSettings::Get(TEXT("CarryBase")) + (Stage - 1) * OWGSettings::Get(TEXT("CarryPerStage"))
-		+ GetSkillBonus(Player, TEXT("Carrying")) + (Mount ? Mount->CarryBonus : 0));
+		+ GetSkillBonus(Player, TEXT("Carrying")) + (Mount ? Mount->CarryBonus : 0) + (bCart ? OWGSettings::Get(TEXT("CartCarry")) : 0.f));
+	Character->SetCart(bCart);
+	Character->SetClimbAngle(OWGSettings::Get(TEXT("ClimbAngle")) * (1.f + GetSkillBonus(Player, TEXT("Climbing"))));
 
 	if (GetWorld()->GetTimeSeconds() < Character->HeldUntil)
 	{
@@ -555,11 +587,15 @@ void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 	}
 	if (Character->SailedBoat.IsSet())
 	{
-		Speed = bInWater ? Data.Find<FOWGBuildableRow>(Data.Buildables, Character->SailedBoat->Type)->Speed : StrandedSpeed;
+		Speed = bInWater ? Data.Find<FOWGBuildableRow>(Data.Buildables, Character->SailedBoat->Type)->Speed * (1.f + GetSkillBonus(Player, TEXT("Seafaring"))) : StrandedSpeed;
 	}
 	else if (Mount && !bInWater)
 	{
-		Speed = Mount->Speed * Character->GetInventory()->GetSpeedFactor() * (1.f + GetSkillBonus(Player, TEXT("Riding")));
+		Speed = Mount->Speed * Character->GetInventory()->GetSpeedFactor() * (1.f + GetSkillBonus(Player, TEXT("Riding"))) * (bCart ? OWGSettings::Get(TEXT("CartSpeed")) : 1.f);
+	}
+	if (HasEffect(Character, TEXT("Poisoned")))
+	{
+		Speed *= 0.85f;
 	}
 	Character->SetMoveSpeed(Speed);
 }
@@ -573,7 +609,8 @@ void AOWGGameMode::DamagePlayer(AOWGCharacter* Character, float Damage)
 	}
 	const int32 Armor = FMath::Min(Character->GetInventory()->SumEquipped([](const FOWGItemRow& Row) { return Row.Armor; }),
 		FMath::RoundToInt32(OWGSettings::Get(TEXT("MaxArmor"))));
-	Character->GetVitals()->ApplyDamage(Damage * (100 - Armor) / 100.f);
+	const float Guard = Armor * (HasEffect(Character, TEXT("Rage")) ? 0.8f : 1.f); // Im Rausch deckt man sich schlechter.
+	Character->GetVitals()->ApplyDamage(Damage * (100.f - Guard) / 100.f);
 	if (Character->GetVitals()->IsDead())
 	{
 		KillPlayer(Player, Character);
@@ -626,6 +663,10 @@ void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Chara
 	Vitals.Food = OWGSettings::Get(TEXT("RespawnFood"));
 	Vitals.Water = OWGSettings::Get(TEXT("RespawnWater"));
 	Character->GetVitals()->SetVitals(Vitals);
+	Character->Effects.Reset();
+	Character->Poison = 0.f;
+	Character->BleedUntil = 0.0;
+	GiveEffect(Player, Character, TEXT("Weakness"), OWGSettings::Get(TEXT("WeaknessMinutes")) * 60.0);
 	Character->TeleportTo(GetWakeUpLocation(Record), FRotator::ZeroRotator);
 	UpdateMoveSpeed(Character);
 
@@ -640,9 +681,7 @@ void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Chara
 		return true;
 	});
 	SyncPlayer(Player);
-	Player->ClientNotify(bHadBelongings
-		? TEXT("Du bist gestorben. Deine Sachen liegen in deinem Grab, die Stelle steht auf der Karte (M).")
-		: TEXT("Du bist gestorben."));
+	ShowStoryText(Player, TEXT("Death"), FName(), bHadBelongings ? 1 : 2);
 }
 
 // ---------------------------------------------------------------- Interaktion
@@ -668,6 +707,10 @@ AActor* AOWGGameMode::FindTarget(const AOWGCharacter* Character, bool bAttack) c
 
 	auto IsInteractive = [&](AActor* Actor)
 	{
+		if (Cast<AOWGMaster>(Actor))
+		{
+			return !bAttack;
+		}
 		if (const AOWGResourceNode* Node = Cast<AOWGResourceNode>(Actor))
 		{
 			return !Node->IsDepleted();
@@ -689,8 +732,9 @@ AActor* AOWGGameMode::FindTarget(const AOWGCharacter* Character, bool bAttack) c
 			{
 				return true; // Loeschen darf jeder.
 			}
-			return (Function != EOWGBuildFunction::Structure && Function != EOWGBuildFunction::Station && Function != EOWGBuildFunction::Trap)
-				&& !bHarmful;
+			// Tueren und Lager des Feindes: vielleicht sind sie offen oder das Schloss gibt nach.
+			const bool bOpens = Function == EOWGBuildFunction::Door || Function == EOWGBuildFunction::Storage || Function == EOWGBuildFunction::CoolStorage;
+			return Function != EOWGBuildFunction::Structure && Function != EOWGBuildFunction::Trap && (bOpens || !bHarmful);
 		}
 		if (const AOWGCharacter* Other = Cast<AOWGCharacter>(Actor))
 		{
@@ -734,6 +778,11 @@ void AOWGGameMode::Interact(AOWGCharacter* Character, FName SelectedItem)
 	Character->LastInteractTime = Now;
 
 	const FName Item = Character->GetInventory()->CountItem(SelectedItem) > 0 ? SelectedItem : FName();
+	const FOWGItemRow* InHand = Character->GetInventory()->GetWorn(EOWGEquipSlot::MainHand);
+	if (InHand && InHand->ToolType == EOWGToolType::Hammer && RepairBuilding(Player, Character))
+	{
+		return;
+	}
 	AActor* Target = FindTarget(Character, /*bAttack*/ false);
 	if (Target && !Character->GetVitals()->SpendStamina(StaminaCost))
 	{
@@ -744,6 +793,10 @@ void AOWGGameMode::Interact(AOWGCharacter* Character, FName SelectedItem)
 	if (AOWGResourceNode* Node = Cast<AOWGResourceNode>(Target))
 	{
 		HarvestNode(Player, Character, Node);
+	}
+	else if (const AOWGMaster* Master = Cast<AOWGMaster>(Target))
+	{
+		TalkToMaster(Player, Master);
 	}
 	else if (AOWGAnimal* Animal = Cast<AOWGAnimal>(Target))
 	{
@@ -774,9 +827,11 @@ void AOWGGameMode::Interact(AOWGCharacter* Character, FName SelectedItem)
 		{
 			Character->GetVitals()->Eat(0, 25);
 		}
-		const bool bTaken = Character->GetInventory()->AddItem(bFresh ? TEXT("FreshWater") : TEXT("SaltWater"), 1);
-		Player->ClientNotify(FString::Printf(TEXT("%s%s"), bFresh ? TEXT("Du trinkst.") : TEXT("Salzwasser kannst du nicht trinken."),
-			bTaken ? TEXT(" +1 Wasser geschöpft") : TEXT("")));
+		// Mit Gefaess gleich alles vollmachen
+		const int32 Free = Character->GetInventory()->GetFreeVessels();
+		const bool bTaken = Free > 0 && Character->GetInventory()->AddItem(bFresh ? TEXT("FreshWater") : TEXT("SaltWater"), Free);
+		Player->ClientNotify(FString::Printf(TEXT("%s %s"), bFresh ? TEXT("Du trinkst.") : TEXT("Salzwasser kannst du nicht trinken."),
+			bTaken ? *FString::Printf(TEXT("+%d Wasser geschöpft."), Free) : TEXT("Mitnehmen geht nur mit freiem Eimer, Schlauch oder Krug.")));
 	}
 }
 
@@ -784,6 +839,21 @@ void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Char
 {
 	const FOWGResourceNodeRow* Row = Node->GetRow();
 	UOWGInventoryComponent* Inventory = Character->GetInventory();
+	if (!Row->ReadKind.IsNone())
+	{
+		ReadInscription(Player, Row->ReadKind, Node->GetNodeId());
+		return;
+	}
+	const bool bWater = Row->DropItem == TEXT("FreshWater") || Row->DropItem == TEXT("SaltWater");
+	if (Row->DropItem == TEXT("FreshWater"))
+	{
+		Character->GetVitals()->Eat(0, 25);
+	}
+	if (bWater && Inventory->GetFreeVessels() <= 0)
+	{
+		Player->ClientNotify(TEXT("Kein Gefäß zur Hand. Wasser trägt man nicht in bloßen Händen."));
+		return;
+	}
 	constexpr int32 PerTier = 1000; // Erst zaehlt die Stufe, dann das Tempo.
 	int32 ToolDamage = Row->RequiredTool == EOWGToolType::None ? 1 : Inventory->TakeInHand(
 		[&](const FOWGItemRow& Tool) { return Tool.ToolType == Row->RequiredTool ? Tool.Tier * PerTier + Tool.ToolPower : 0; });
@@ -827,7 +897,7 @@ void AOWGGameMode::HarvestNode(AOWGPlayerController* Player, AOWGCharacter* Char
 	}
 
 	const float Share = (bByHand && Row->RequiredTool != EOWGToolType::None ? 0.5f : 1.f) * (Skill == TEXT("Gathering") ? 1.f + GetSkillBonus(Player, Skill) : 1.f);
-	const int32 Count = ScaleYield(float(Row->DropCount) * Share);
+	const int32 Count = bWater ? FMath::Min(Inventory->GetFreeVessels(), ScaleYield(float(Row->DropCount))) : ScaleYield(float(Row->DropCount) * Share);
 	if (!Inventory->AddItem(Row->DropItem, Count))
 	{
 		Player->ClientNotify(TEXT("Dein Inventar ist voll."));
@@ -863,6 +933,35 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 		InteractWithTrap(Player, Character, Building);
 		return;
 	}
+	const EOWGBuildFunction Function = Building->GetRow()->Function;
+	const bool bStorage = Function == EOWGBuildFunction::Storage || Function == EOWGBuildFunction::CoolStorage;
+	if (bStorage || Function == EOWGBuildFunction::Door)
+	{
+		if (HandleLock(Player, Character, Building, Item))
+		{
+			return;
+		}
+		if (!CanOpen(Player, Character, Building))
+		{
+			Player->ClientNotify(TEXT("Verschlossen."));
+		}
+		else if (bStorage)
+		{
+			Player->OpenStorage = Building;
+			ShowStorage(Player, Character, Building);
+		}
+		else
+		{
+			ToggleDoor(Player, Building);
+		}
+		return;
+	}
+	if (Function == EOWGBuildFunction::Inscription)
+	{
+		const FName Epoch = Building->GetRow()->Epoch;
+		ReadInscription(Player, Epoch == TEXT("Roman") ? TEXT("Tablet") : Epoch == TEXT("Medieval") ? TEXT("Chronicle") : TEXT("Runes"), Building->GetRecord().Id.ToString());
+		return;
+	}
 	if (CanHarm(Self, Building->GetRecord().Owner))
 	{
 		AttackBuilding(Player, Character, Building);
@@ -873,19 +972,13 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 		InteractWithField(Player, Character, Building, Item);
 		return;
 	}
-	const EOWGBuildFunction Function = Building->GetRow()->Function;
-	const bool bStorage = Function == EOWGBuildFunction::Storage || Function == EOWGBuildFunction::CoolStorage;
 	const bool bSiege = Function == EOWGBuildFunction::Siege || Function == EOWGBuildFunction::Ballista;
 	const bool bBed = Function == EOWGBuildFunction::Bed;
-	if (bStorage || bSiege || bBed || Function == EOWGBuildFunction::Boat || Function == EOWGBuildFunction::Door)
+	if (bSiege || bBed || Function == EOWGBuildFunction::Boat)
 	{
 		if (!CanAccess(Self, Building))
 		{
-			Player->ClientNotify(Function == EOWGBuildFunction::Door ? TEXT("Verschlossen.") : TEXT("Das gehört jemand anderem."));
-		}
-		else if (Function == EOWGBuildFunction::Door)
-		{
-			ToggleDoor(Player, Building);
+			Player->ClientNotify(TEXT("Das gehört jemand anderem."));
 		}
 		else if (bBed)
 		{
@@ -894,11 +987,6 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 		else if (bSiege)
 		{
 			FireSiege(Player, Character, Building);
-		}
-		else if (bStorage)
-		{
-			Player->OpenStorage = Building;
-			ShowStorage(Player, Character, Building);
 		}
 		else
 		{
@@ -953,7 +1041,7 @@ void AOWGGameMode::InteractWithField(AOWGPlayerController* Player, AOWGCharacter
 	if (Record.Crop.IsNone())
 	{
 		const FOWGItemRow* Row = FindItem(Item);
-		const bool bFertilizer = Item == TEXT("Manure") || Item == TEXT("Compost") || Item == TEXT("Ash");
+		const bool bFertilizer = Item == TEXT("TurboFertilizer") || Item == TEXT("Manure") || Item == TEXT("Compost") || Item == TEXT("Ash");
 		if (bFertilizer && !Record.bFertilized)
 		{
 			Record.bFertilized = true;
@@ -983,6 +1071,12 @@ void AOWGGameMode::InteractWithField(AOWGPlayerController* Player, AOWGCharacter
 			return;
 		}
 		Inventory->RemoveItems({ { Item, 1 } });
+	}
+	else if (Record.RipeAt > Now && Item == TEXT("TurboFertilizer") && !Record.bFertilized && Inventory->RemoveItems({ { Item, 1 } }))
+	{
+		Record.bFertilized = true;
+		Record.RipeAt = Now + int64((Record.RipeAt - Now) / OWGSettings::Get(TEXT("TurboGrowth")));
+		Player->ClientNotify(TEXT("Der Dünger schießt in die Halme."));
 	}
 	else if (Record.RipeAt > Now)
 	{
@@ -1035,7 +1129,12 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 	}
 
 	const FString Name = Animal->GetDisplayName();
-	const bool bCanCollect = AreFriends(Self, Animal->OwnerCharacter) && !Row->Renewables.IsEmpty() && !Animal->IsYoung();
+	if (AreFriends(Self, Animal->OwnerCharacter) && FeedTamed(Player, Character, Animal, Item))
+	{
+		return;
+	}
+	const bool bHungry = NeedsFood(*Animal) && Animal->FedUntil < Now;
+	const bool bCanCollect = !bHungry && AreFriends(Self, Animal->OwnerCharacter) && !Row->Renewables.IsEmpty() && !Animal->IsYoung();
 	if (bCanCollect && Now >= Animal->ProductReadyAt)
 	{
 		for (const FName Product : Row->Renewables)
@@ -1052,7 +1151,7 @@ void AOWGGameMode::InteractWithAnimal(AOWGPlayerController* Player, AOWGCharacte
 		MountAnimal(Player, Character, Animal);
 		return;
 	}
-	const FString More = bCanCollect ? FString::Printf(TEXT(", liefert in %d Minuten wieder etwas"), int32((Animal->ProductReadyAt - Now) / 60 + 1)) : FString();
+	const FString More = bHungry ? FString(TEXT(", hungrig. Füttere es oder füll einen Futtertrog.")) : bCanCollect ? FString::Printf(TEXT(", liefert in %d Minuten wieder etwas"), int32((Animal->ProductReadyAt - Now) / 60 + 1)) : FString();
 	Player->ClientNotify(FString::Printf(TEXT("%s: %d / %d Leben%s"), *Name, Animal->GetHealth(), Animal->GetMaxHealth(), *More));
 }
 
@@ -1066,8 +1165,22 @@ void AOWGGameMode::KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal)
 
 	if (Hunter)
 	{
-		Hunter->ClientNotify(FString::Printf(TEXT("%s erlegt."), *Animal->GetDisplayName()));
-		Butcher(Hunter, Animal, Products, Count);
+		if (Row->bHuman)
+		{
+			Hunter->ClientNotify(FString::Printf(TEXT("%s bricht zusammen. Du durchsuchst, was bleibt."), *Row->DisplayName));
+			for (const FName Product : Products)
+			{
+				Hunter->GetPawn<AOWGCharacter>()->GetInventory()->AddItem(Product, 1);
+			}
+		}
+		else
+		{
+			Hunter->ClientNotify(FString::Printf(TEXT("%s erlegt."), *Animal->GetDisplayName()));
+			Butcher(Hunter, Animal, Products, Count);
+			Hunter->GetPawn<AOWGCharacter>()->DirtyAt -= OWGSettings::Get(TEXT("BloodyMinutes")) * 60.0;
+		}
+		AddLuckyFind(Hunter, Row->RandomDrops);
+		HandleStoryKill(Hunter, Animal);
 		AddProgress(Hunter, EOWGQuestType::Hunt, Animal->GetType(), 1);
 		if (Row->Category == EOWGAnimalCategory::Boss)
 		{
@@ -1195,7 +1308,7 @@ void AOWGGameMode::MoveStorage(AOWGPlayerController* Player, FName Item, bool bS
 	const FOWGItemRow* Row = FindItem(Item);
 	// Zugriff neu pruefen: Seit dem Oeffnen kann ein Krieg begonnen haben.
 	if (!Character || !Storage || !Row || FVector::Dist(Storage->GetActorLocation(), Character->GetActorLocation()) > Range
-		|| !CanAccess(Player->ActiveCharacter->Summary.Id, Storage))
+		|| !CanOpen(Player, Character, Storage))
 	{
 		return;
 	}
@@ -1243,12 +1356,16 @@ void AOWGGameMode::UseItem(AOWGPlayerController* Player, FName Item)
 		}
 		return;
 	}
+	if (Character->GetInventory()->CountItem(Item) > 0 && UseSpecial(Player, Character, Item))
+	{
+		return;
+	}
 	if (Item == TEXT("RecipeFragment"))
 	{
 		ReadFragments(Player, Character);
 		return;
 	}
-	if (Row->Food <= 0 && Row->Water <= 0 && Row->Heal <= 0 && !Row->bCuresPoison && Row->Effect.IsNone())
+	if (Row->Food <= 0 && Row->Water <= 0 && Row->Heal <= 0 && !Row->bCuresPoison && !Row->bStopsBleeding && !Row->bCuresSickness && Row->Effect.IsNone())
 	{
 		Player->ClientNotify(FString::Printf(TEXT("%s kannst du nicht essen, trinken oder anlegen."), *Row->DisplayName));
 		return;
@@ -1257,6 +1374,10 @@ void AOWGGameMode::UseItem(AOWGPlayerController* Player, FName Item)
 	{
 		Character->GetVitals()->Eat(Row->Food, Row->Water);
 		ApplyRemedy(Player, Character, *Row);
+		if (Row->Food >= FMath::RoundToInt32(OWGSettings::Get(TEXT("MealFood"))))
+		{
+			GiveEffect(Player, Character, TEXT("WellFed"), OWGSettings::Get(TEXT("WellFedMinutes")) * 60.0);
+		}
 	}
 }
 
@@ -1543,7 +1664,7 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const 
 	Record.Style = Player->ActiveCharacter->Summary.Epoch;
 	Record.Location = Location;
 	Record.Yaw = Yaw;
-	Record.Health = Row->Health;
+	Record.Health = FMath::RoundToInt32(Row->Health * (1.f + GetSkillBonus(Player, TEXT("Building")))); // Wer gut baut, baut haltbarer.
 	Record.FuelUntil = bBurns ? UnixNow() + InitialBurnTime : 0;
 	UpdateSupport({ SpawnBuilding(Record) });
 	Player->ClientNotify(FString::Printf(TEXT("Gebaut: %s"), *Row->DisplayName));
@@ -1552,9 +1673,18 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const 
 		Character->GetInventory()->WearTool(EOWGToolType::Hammer, 1);
 		TrainSkill(Player, TEXT("Mason"));
 	}
+	TrainSkill(Player, TEXT("Building"));
 	AddProgress(Player, EOWGQuestType::Build, BuildableId, 1);
 	CountForeignGoods(Player, Row->Cost);
 	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
+	if (Row->Function == EOWGBuildFunction::Field)
+	{
+		PloughBeside(Player, Character, Record);
+	}
+	if (BuildableId == TEXT("GrandCathedral"))
+	{
+		CompleteMonument(Player);
+	}
 }
 
 void AOWGGameMode::RemoveBuilding(AOWGBuilding* Building)
@@ -1609,7 +1739,7 @@ void AOWGGameMode::Demolish(AOWGPlayerController* Player)
 
 	for (const TPair<FName, int32>& Cost : Nearest->GetRow()->Cost)
 	{
-		const int32 Refund = int32(Cost.Value * OWGSettings::Get(TEXT("DemolishRefund")) / 100.f);
+		const int32 Refund = int32(Cost.Value * OWGSettings::Get(TEXT("DemolishRefund")) / 100.f * (1.f + GetSkillBonus(Player, TEXT("Building"))));
 		if (Refund > 0)
 		{
 			Character->GetInventory()->AddItem(Cost.Key, Refund);

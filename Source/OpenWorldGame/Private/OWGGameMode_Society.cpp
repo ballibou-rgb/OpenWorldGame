@@ -57,6 +57,10 @@ void AOWGGameMode::DiscoverItems(AOWGPlayerController* Player, const AOWGCharact
 		return;
 	}
 	SyncPlayer(Player);
+	if (New.Contains(FName(TEXT("Ether"))))
+	{
+		AddProgress(Player, EOWGQuestType::Discover, TEXT("Ether"), 1);
+	}
 
 	// Neu ist, was jetzt vollstaendig bekannt ist und mindestens eins der neuen Materialien braucht.
 	TArray<FString> Unlocked;
@@ -141,7 +145,8 @@ void AOWGGameMode::AddProgress(AOWGPlayerController* Player, EOWGQuestType Type,
 	FOWGCharacterRecord& Record = Player->ActiveCharacter.GetValue();
 	Data.Quests->ForeachRow<FOWGQuestRow>(TEXT("AddProgress"), [&](const FName& Id, const FOWGQuestRow& Quest)
 	{
-		if (Quest.Epoch != Record.Summary.Epoch || Quest.Stage != Record.Summary.Stage || Quest.Type != Type || Quest.Target != Target)
+		// Aufgaben ohne Epoche gelten fuer alle und jederzeit.
+		if ((!Quest.Epoch.IsNone() && (Quest.Epoch != Record.Summary.Epoch || Quest.Stage != Record.Summary.Stage)) || Quest.Type != Type || Quest.Target != Target)
 		{
 			return;
 		}
@@ -169,6 +174,8 @@ void AOWGGameMode::AddProgress(AOWGPlayerController* Player, EOWGQuestType Type,
 	case EOWGQuestType::Harvest: Each = OWGSettings::Get(TEXT("XpHarvest")); break;
 	case EOWGQuestType::Tame: Each = OWGSettings::Get(TEXT("XpTame")); break;
 	case EOWGQuestType::Hunt: Each = OWGSettings::Get(TEXT("XpHunt")); break;
+	case EOWGQuestType::Learn:
+	case EOWGQuestType::Discover: Each = OWGSettings::Get(TEXT("XpDiscover")); break;
 	default: Each = OWGSettings::Get(TEXT("XpExchange")); break;
 	}
 	// Grosse Mengen auf einmal zaehlen nicht endlos, sonst waere Pfeile schnitzen der schnellste Weg nach oben.

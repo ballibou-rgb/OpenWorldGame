@@ -6,6 +6,7 @@
 #include "OWGCharacter.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGGameState.h"
 #include "OWGInventoryComponent.h"
 #include "OWGPlayerController.h"
 #include "OWGServerConfig.h"
@@ -91,6 +92,11 @@ int32 AOWGGameMode::CountFreeProfessions(const FOWGCharacterRecord& Record)
 	return FMath::Max(0, Allowed - Taken);
 }
 
+bool AOWGGameMode::IsFreeChoice()
+{
+	return GetDefault<UOWGServerConfig>()->MaxProfessions > 2;
+}
+
 void AOWGGameMode::ChooseProfession(AOWGPlayerController* Player, FName Profession)
 {
 	const FOWGSkillRow* Row = FindProfession(Profession);
@@ -99,6 +105,12 @@ void AOWGGameMode::ChooseProfession(AOWGPlayerController* Player, FName Professi
 		return;
 	}
 	FOWGCharacterRecord& Record = Player->ActiveCharacter.GetValue();
+	// Auf Servern mit vielen Berufen, etwa zum Testen allein, muss man die Meister nicht suchen.
+	if (!IsFreeChoice() && !IsNearMaster(Player, Profession))
+	{
+		Player->ClientNotify(TEXT("Einen Beruf lernt man nur bei seinem Meister. Such seine Rauchfahne."));
+		return;
+	}
 	if (CountFreeProfessions(Record) <= 0)
 	{
 		Player->ClientNotify(Record.Summary.Stage < 2 ? TEXT("Einen Beruf lernst du erst ab der zweiten Stufe.")
@@ -111,6 +123,12 @@ void AOWGGameMode::ChooseProfession(AOWGPlayerController* Player, FName Professi
 	SyncPlayer(Player);
 	SavePlayer(Player);
 	Player->ClientNotify(FString::Printf(TEXT("Du bist jetzt %s, vorerst als Lehrling."), *Row->DisplayName));
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	if (const FOWGMasterRow* Master = Data.Find<FOWGMasterRow>(Data.Masters, Profession))
+	{
+		Player->ClientShowText(Master->DisplayName, Master->Teach, FName());
+	}
+	AddProgress(Player, EOWGQuestType::Learn, FName(), 1);
 }
 
 void AOWGGameMode::AddExperience(AOWGPlayerController* Player, int32 Amount)
@@ -143,7 +161,8 @@ void AOWGGameMode::TryAdvance(AOWGPlayerController* Player)
 		}
 		bHasQuests = true;
 		const FOWGQuestProgress* Entry = Record.Quests.FindByPredicate([&](const FOWGQuestProgress& Candidate) { return Candidate.Quest == Id; });
-		bPassed &= (Quest.Type == EOWGQuestType::Exchange && bNoForeigners) || (Entry && Entry->Count >= Quest.Count);
+		// Wer schon alle Berufe hat, die Stufe und Server erlauben, muss keinen weiteren lernen.
+		bPassed &= (Quest.Type == EOWGQuestType::Exchange && bNoForeigners) || (Quest.Type == EOWGQuestType::Learn && CountFreeProfessions(Record) <= 0) || (Entry && Entry->Count >= Quest.Count);
 	});
 	const int32 Index = Record.Summary.Stage - 1;
 	const int32 Needed = Epoch->StageExperience.IsValidIndex(Index) ? Epoch->StageExperience[Index] : 0;
@@ -153,14 +172,18 @@ void AOWGGameMode::TryAdvance(AOWGPlayerController* Player)
 	}
 	++Record.Summary.Stage;
 	Player->SyncProgress();
-	Player->ClientNotify(FString::Printf(TEXT("Aufstieg! Du bist jetzt %s.%s"), *Epoch->Stages[Record.Summary.Stage - 1],
-		CountFreeProfessions(Record) > 0 ? TEXT(" Mit J kannst du einen Beruf wählen.") : TEXT("")));
+	Player->ClientNotify(FString::Printf(TEXT("Aufstieg! Du bist jetzt %s."), *Epoch->Stages[Record.Summary.Stage - 1]));
+	ShowStoryText(Player, TEXT("StageUp"), Record.Summary.Epoch, Record.Summary.Stage);
 }
 
 // ---------------------------------------------------------------- Handwerk
 
 FString AOWGGameMode::FindRecipeProblem(const AOWGPlayerController* Player, const AOWGCharacter* Character, const FOWGRecipeRow& Recipe) const
 {
+	if (Recipe.MinEra > GetWorldState()->Era)
+	{
+		return TEXT("Das gelingt erst in einem neuen Zeitalter. Noch steht kein Prunkbau auf dieser Welt.");
+	}
 	if (const FOWGSkillRow* Profession = FindProfession(Recipe.Profession))
 	{
 		const FOWGSkill* Known = Player->ActiveCharacter->Skills.FindByPredicate([&](const FOWGSkill& Entry) { return Entry.Skill == Recipe.Profession; });
@@ -249,8 +272,13 @@ void AOWGGameMode::AddExtraDrops(AOWGPlayerController* Player, AOWGCharacter* Ch
 	{
 		Inventory->AddItem(Pair.Key, ScaleYield(float(Pair.Value) * Share)); // Was nicht passt, bleibt liegen.
 	}
-	const FName Lucky = PickWeighted(Row.RandomDrops);
-	if (!Lucky.IsNone() && Inventory->AddItem(Lucky, 1))
+	AddLuckyFind(Player, Row.RandomDrops);
+}
+
+void AOWGGameMode::AddLuckyFind(AOWGPlayerController* Player, const TMap<FName, int32>& Weights)
+{
+	const FName Lucky = PickWeighted(Weights);
+	if (!Lucky.IsNone() && Player->GetPawn<AOWGCharacter>()->GetInventory()->AddItem(Lucky, 1))
 	{
 		Player->ClientNotify(FString::Printf(TEXT("Gefunden: %s"), *FindItemRow(Lucky)->DisplayName));
 	}
@@ -273,7 +301,7 @@ void AOWGGameMode::Fish(AOWGPlayerController* Player, AOWGCharacter* Character, 
 	{
 		if (Row.Category == EOWGAnimalCategory::Catch && Row.CatchTool == Tool && Row.Biomes.Contains(Biome) && (!AOWGAnimal::IsAbroad || AOWGAnimal::IsAbroad(Row)))
 		{
-			Weights.Add(Id, Row.PerBiome);
+			Weights.Add(Id, FMath::Max(1, FMath::RoundToInt32(Row.PerBiome * (GetWorldState()->GetSeason() == EOWGSeason::Autumn ? Row.AutumnFactor : 1.f))));
 		}
 	});
 	const FName Caught = PickWeighted(Weights);
@@ -334,8 +362,18 @@ bool AOWGGameMode::ApplyRemedy(AOWGPlayerController* Player, AOWGCharacter* Char
 	}
 	if (!Row.Effect.IsNone())
 	{
-		Character->Effects.Add(Row.Effect, GetWorld()->GetTimeSeconds() + double(Row.EffectMinutes) * 60.0);
-		Player->ClientNotify(FString::Printf(TEXT("%s wirkt %d Minuten."), *Row.DisplayName, FMath::RoundToInt32(Row.EffectMinutes)));
+		GiveEffect(Player, Character, Row.Effect, double(Row.EffectMinutes) * 60.0);
+		bUsed = true;
+	}
+	if (Row.bStopsBleeding)
+	{
+		Character->BleedUntil = 0.0;
+		Character->Effects.Remove(TEXT("Bleeding"));
+		bUsed = true;
+	}
+	if (Row.bCuresSickness)
+	{
+		Character->Effects.Remove(TEXT("Sick"));
 		bUsed = true;
 	}
 	return bUsed;
@@ -398,8 +436,12 @@ void AOWGGameMode::TickEffects(AOWGPlayerController* Player, AOWGCharacter* Char
 	{
 		if (Now >= It.Value())
 		{
+			static const TSet<FName> Potions = { TEXT("Warm"), TEXT("Cool"), TEXT("SmokeProof"), TEXT("FireProof"), TEXT("Rage"), TEXT("Vigor"), TEXT("Royal") };
+			if (Potions.Contains(It.Key()))
+			{
+				Player->ClientNotify(TEXT("Die Wirkung ist vorbei."));
+			}
 			It.RemoveCurrent();
-			Player->ClientNotify(TEXT("Die Wirkung eines Tranks ist vorbei."));
 		}
 	}
 }

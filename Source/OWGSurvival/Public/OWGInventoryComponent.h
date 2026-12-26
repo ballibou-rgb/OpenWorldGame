@@ -59,6 +59,8 @@ public:
 	bool WearTool(EOWGToolType ToolType, int32 Amount);
 	/** Nur Server. Gute Arbeit haelt laenger: Das zuletzt hinzugefuegte Teil bekommt so viel mehr Haltbarkeit, 0.3 = 30 Prozent. */
 	void ImproveLast(FName Item, float Share);
+	/** So viele Portionen Wasser passen noch in Eimer, Schlaeuche und Kruege. */
+	int32 GetFreeVessels() const;
 	/** Abgenutzt bis auf den Rest aus BluntBelow */
 	bool IsBlunt(EOWGEquipSlot Slot) const;
 

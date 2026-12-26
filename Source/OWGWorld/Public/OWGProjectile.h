@@ -32,6 +32,8 @@ public:
 	float Knockback = 0.f;
 	float Venom = 0.f;
 	bool bIncendiary = false;
+	bool bBarbed = false;
+	bool bSmoke = false;
 	/** Fertigkeit, die ein Treffer uebt */
 	FName Skill;
 	/** Geworfene Waffe, die man wieder aufheben kann. None bei Pfeilen. */

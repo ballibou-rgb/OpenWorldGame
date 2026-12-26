@@ -24,6 +24,9 @@ void UOWGDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Buildables = LoadTable(TEXT("Buildables"), FOWGBuildableRow::StaticStruct());
 	Quests = LoadTable(TEXT("Quests"), FOWGQuestRow::StaticStruct());
 	Skills = LoadTable(TEXT("Skills"), FOWGSkillRow::StaticStruct());
+	Texts = LoadTable(TEXT("Texts"), FOWGTextRow::StaticStruct());
+	Masters = LoadTable(TEXT("Masters"), FOWGMasterRow::StaticStruct());
+	Effects = LoadTable(TEXT("Effects"), FOWGEffectRow::StaticStruct());
 	Settings = LoadTable(TEXT("Settings"), FOWGSettingRow::StaticStruct());
 }
 

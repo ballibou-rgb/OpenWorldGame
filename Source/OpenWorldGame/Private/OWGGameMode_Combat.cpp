@@ -46,7 +46,7 @@ void AOWGGameMode::ToggleDoor(AOWGPlayerController* Player, AOWGBuilding* Door)
 	FOWGBuildingRecord Record = Door->GetRecord();
 	Record.bOpen = !Record.bOpen;
 	UpdateBuilding(Door, Record);
-	Player->ClientNotify(Record.bOpen ? TEXT("Geöffnet.") : TEXT("Geschlossen. Nur du, deine Gruppe und Verbündete können öffnen."));
+	Player->ClientNotify(Record.bOpen ? TEXT("Geöffnet.") : Record.Lock > 0 ? TEXT("Geschlossen und verriegelt.") : TEXT("Geschlossen. Ohne Schloss kann hier jeder hinein."));
 }
 
 void AOWGGameMode::AttackBuilding(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building)
@@ -60,7 +60,7 @@ void AOWGGameMode::HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Bu
 {
 	const FOWGBuildableRow* Row = Building->GetRow();
 	FOWGBuildingRecord Record = Building->GetRecord();
-	const bool bFirstHit = Record.Health == Row->Health;
+	const bool bFirstHit = Record.Health >= Row->Health;
 	Record.Health -= Damage;
 
 	const FGuid Defender = GetPartyOf(Record.Owner);
@@ -435,6 +435,7 @@ void AOWGGameMode::TriggerTrap(AOWGBuilding* Trap, AActor* Victim)
 		}
 		if (Row->Damage > 0)
 		{
+			Character->BleedUntil = Now + OWGSettings::Get(TEXT("BleedSeconds"));
 			DamagePlayer(Character, float(Row->Damage));
 		}
 	}

@@ -56,6 +56,7 @@ void AOWGPlayerController::SyncProgress()
 	Progress.KnownItems = Record.KnownItems;
 	Progress.Skills = Record.Skills;
 	Progress.Experience = Record.Experience;
+	Progress.bFreeChoice = AOWGGameMode::IsFreeChoice();
 	Progress.FreeProfessions = AOWGGameMode::CountFreeProfessions(Record);
 }
 
@@ -169,6 +170,16 @@ void AOWGPlayerController::ServerDismount_Implementation()
 void AOWGPlayerController::ServerMoveStorage_Implementation(FName Item, bool bStore)
 {
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->MoveStorage(this, Item, bStore);
+}
+
+void AOWGPlayerController::ClientShowText_Implementation(const FString& Title, const FString& Text, FName Profession)
+{
+	OnShowText.Broadcast(Title, Text, Profession);
+}
+
+void AOWGPlayerController::ServerWriteRecipe_Implementation(FName Recipe, bool bBook)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->WriteRecipe(this, Recipe, bBook);
 }
 
 void AOWGPlayerController::ClientShowEvents_Implementation(const TArray<FString>& Lines)

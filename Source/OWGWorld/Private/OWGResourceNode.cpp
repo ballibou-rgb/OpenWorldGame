@@ -144,19 +144,19 @@ void AOWGResourceNode::OnRep_NodeType()
 void AOWGResourceNode::UpdateLook()
 {
 	const FOWGResourceNodeRow* Row = GetRow();
-	if (Row->Look.IsEmpty())
+	if (Row->Look.IsEmpty() && !OWGSurface::FindProp(NodeType, FName()))
 	{
 		return;
 	}
 	const uint32 Place = GetPlaceNumber(GetActorLocation());
-	bHasLook = OWGSurface::FindModel(Row->Look[int32(Place % uint32(Row->Look.Num()))]) != nullptr;
+	bHasLook = OWGSurface::FindProp(NodeType, FName()) || OWGSurface::FindModel(Row->Look[int32(Place % uint32(Row->Look.Num()))]);
 	if (!bHasLook)
 	{
 		return;
 	}
 	ShowDepleted(/*bAnimate*/ false);
 	Look->SetRelativeRotation(FRotator(0.0, double(Place / 11u % 360u), 0.0));
-	if (Row->RequiredTool == EOWGToolType::Pickaxe)
+	if (Row->RequiredTool == EOWGToolType::Pickaxe && !OWGSurface::FindProp(NodeType, FName()))
 	{
 		// Erze erkennt man an ihrer Farbe, sonst saehen alle Felsen gleich aus.
 		constexpr float Strength = 0.7f;
@@ -175,7 +175,9 @@ void AOWGResourceNode::UpdateLook()
 
 bool AOWGResourceNode::SetLook(FName Model, float Height)
 {
-	UStaticMesh* Mesh = OWGSurface::FindModel(Model);
+	// Ein eigenes Modell dieser Pflanze geht den Scans vor, nur der Stumpf bleibt.
+	UStaticMesh* Own = Model == TEXT("Stump_A") ? nullptr : OWGSurface::FindProp(NodeType, FName());
+	UStaticMesh* Mesh = Own ? Own : OWGSurface::FindModel(Model);
 	if (!Mesh)
 	{
 		return false;
@@ -199,7 +201,7 @@ void AOWGResourceNode::ShowShape(bool bTrunk, bool bCrown, bool bStump)
 		return;
 	}
 	const uint32 Place = GetPlaceNumber(GetActorLocation());
-	const FName Whole = Row->Look[int32(Place % uint32(Row->Look.Num()))];
+	const FName Whole = Row->Look.IsEmpty() ? FName() : Row->Look[int32(Place % uint32(Row->Look.Num()))];
 	const bool bFound = bStump ? SetLook(TEXT("Stump_A"), FMath::Clamp(Row->Width, 0.4f, 0.9f))
 		: SetLook(Whole, Row->LookHeight * (0.85f + float(Place / 7u % 100u) * 0.003f));
 	Look->SetVisibility(bTrunk && bFound);

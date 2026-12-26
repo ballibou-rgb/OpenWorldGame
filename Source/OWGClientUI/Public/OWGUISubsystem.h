@@ -46,6 +46,9 @@ private:
 	/** Wie weit ist die Landschaft gebaut? 0 bis 1 */
 	float GetWorldProgress() const;
 	void ShowEvents(const TArray<FString>& Lines);
+	/** Mehrere Texte kommen nacheinander. */
+	void ShowText(const FString& Title, const FString& Text, FName Profession);
+	void ShowNextText();
 	void ShowGameMenu();
 	void ShowMap();
 	void ShowPause();
@@ -86,6 +89,8 @@ private:
 	FText GetInventoryText() const;
 	FText GetWorldText() const;
 	FText GetBodyText() const;
+	/** Was gerade auf die Figur wirkt, je Zeile ein Zustand */
+	FText GetEffectText() const;
 	/** Leben, Essen, Wasser, Ausdauer von 0 bis 1 */
 	float GetVital(int32 Index) const;
 	const UOWGVitalsComponent* FindVitals() const;
@@ -121,6 +126,14 @@ private:
 	FString LastError;
 	/** Ereignisse koennen vor der eigenen Figur ankommen, dann warten sie hier auf die Spielanzeige. */
 	TArray<FString> PendingEvents;
+	struct FStoryText
+	{
+		FString Title;
+		FString Text;
+		FName Profession;
+	};
+	TArray<FStoryText> StoryTexts;
+	bool bReading = false;
 	bool bInWorld = false;
 	FString Notice;
 	double NoticeTime = 0.0;

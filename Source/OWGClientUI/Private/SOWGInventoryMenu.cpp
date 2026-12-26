@@ -29,7 +29,7 @@ void SOWGInventoryMenu::Construct(const FArguments& InArgs)
 	AddRow(Left, MakeText(TEXT("Inventar"), 20));
 	AddRow(Left, MakeSlots());
 	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSummaryText).Font(GetTextFont(13)));
-	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSelectedText).Font(GetTextFont(13)));
+	AddRow(Left, MakeWrappedText([this] { return GetSelectedText(); }, 13, SlotsPerRow * (SlotSize + 4.f)));
 	AddRow(Left, SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4.f)
 		[
@@ -146,6 +146,7 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeRecipes()
 {
 	const TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const bool bCanWrite = GetInventory() && GetInventory()->CountItem(TEXT("Paper")) > 0 && GetInventory()->CountItem(TEXT("Ink")) > 0;
 	// Nach Geraet geordnet, so wie man sie der Reihe nach braucht: erst von Hand, dann in der Reihenfolge der Bauteile
 	TArray<FName> Stations = { FName() };
 	Stations.Append(Data.Buildables->GetRowNames());
@@ -174,6 +175,19 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeRecipes()
 				[
 					MakeWithIcon(TEXT("Items"), Row->Output, GetEpoch(Player), 40.f, MakeText(Label, 11))
 				], 2.f);
+			// Was nur das eigene Volk weiss, laesst sich am Schreibpult fuer andere festhalten.
+			if (!Row->Epoch.IsNone() && bCanWrite)
+			{
+				AddRow(List, SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGInventoryMenu::Write, Id, false)[MakeText(TEXT("Auf Rolle schreiben"), 10)]
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGInventoryMenu::Write, Id, true)[MakeText(TEXT("In Buch schreiben"), 10)]
+					], 1.f);
+			}
 		}
 	}
 	if (List->GetChildren()->Num() == 0)
@@ -216,7 +230,9 @@ FText SOWGInventoryMenu::GetSlotText(int32 Slot) const
 FText SOWGInventoryMenu::GetSlotTip(int32 Slot) const
 {
 	const FOWGItemStack* Stack = GetStack(Slot);
-	return Stack ? FText::FromString(GetItemName(Stack->Item)) : FText::GetEmpty();
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGItemRow* Row = Stack ? Data.Find<FOWGItemRow>(Data.Items, Stack->Item) : nullptr;
+	return Row ? FText::FromString(Row->Description.IsEmpty() ? Row->DisplayName : Row->DisplayName + TEXT("\n") + Row->Description) : FText::GetEmpty();
 }
 
 const FSlateBrush* SOWGInventoryMenu::GetSlotIcon(int32 Slot) const
@@ -291,6 +307,14 @@ FText SOWGInventoryMenu::GetSelectedText() const
 	if (Row->Durability > 0)
 	{
 		Text += FString::Printf(TEXT(",  Zustand %d %%"), FMath::Max(0, 100 - Stack->Wear * 100 / Row->Durability));
+	}
+	if (const FOWGRecipeRow* Written = Data.Find<FOWGRecipeRow>(Data.Recipes, Stack->Note))
+	{
+		Text += FString::Printf(TEXT("\nDarauf steht: %s"), *GetItemName(Written->Output));
+	}
+	if (!Row->Description.IsEmpty())
+	{
+		Text += TEXT("\n") + Row->Description;
 	}
 	return FText::FromString(Text);
 }
@@ -386,6 +410,15 @@ FReply SOWGInventoryMenu::Craft(FName Recipe)
 	if (Player.IsValid())
 	{
 		Player->ServerCraft(Recipe);
+	}
+	return FReply::Handled();
+}
+
+FReply SOWGInventoryMenu::Write(FName Recipe, bool bBook)
+{
+	if (Player.IsValid())
+	{
+		Player->ServerWriteRecipe(Recipe, bBook);
 	}
 	return FReply::Handled();
 }

@@ -10,6 +10,7 @@ class AOWGAnimal;
 class AOWGBuilding;
 class AOWGCharacter;
 class AOWGGameState;
+class AOWGMaster;
 class AOWGPlayerController;
 class AOWGPlayerState;
 class AOWGResourceNode;
@@ -31,6 +32,8 @@ struct FOWGHit
 	float Damage = 0.f;
 	EOWGDamageType Type{};
 	float Knockback = 0.f;
+	/** Laesst bluten */
+	bool bBleed = false;
 	/** Schaden durch Gift, verteilt ueber mehrere Sekunden */
 	float Venom = 0.f;
 	/** Wer zuschlaegt: Spieler oder Tier */
@@ -45,6 +48,8 @@ struct FOWGHit
  * OWGGameMode_Chat.cpp: Chat, Spielerliste. OWGGameMode_Staff.cpp: Rollen, Strafen, Zugang.
  * OWGGameMode_Agent.cpp: Anmeldung ueber die Zentrale, Meldungen an den Agent.
  * OWGGameMode_Craft.cpp: Berufe, Erfahrung, Zerlegen, Angeln, Traenke und Gift.
+ * OWGGameMode_Story.cpp: Texte, Meister, Zurueckgelassene, Prunkbau, Rezeptrollen, Brieftauben.
+ * OWGGameMode_Life.cpp: Zustaende, Futter, Nachwuchs, Ratten, Schloesser, Reparieren, besondere Gegenstaende.
  * OWGGameMode_Society.cpp: Aufgaben, Wissen, Handel, Gruppen, Diplomatie.
  */
 UCLASS()
@@ -109,10 +114,16 @@ public:
 	void Repair(AOWGPlayerController* Player);
 	void ChooseProfession(AOWGPlayerController* Player, FName Profession);
 	static int32 CountFreeProfessions(const FOWGCharacterRecord& Record);
+	/** Berufe ueberall waehlbar statt nur beim Meister */
+	static bool IsFreeChoice();
 	void Dig(AOWGCharacter* Character, const FVector& Point, bool bFill);
 
 	/** Schaden aus der Umgebung. Ruestung mindert ihn, blocken laesst er sich nicht. */
 	void DamagePlayer(AOWGCharacter* Character, float Damage);
+	/** Aufprall nach einem Sturz, Speed in cm pro Sekunde */
+	void HandleFall(AOWGCharacter* Character, double Speed);
+	/** Schreibt ein Rezept der eigenen Epoche auf eine Rolle oder in ein Buch. */
+	void WriteRecipe(AOWGPlayerController* Player, FName RecipeId, bool bBook);
 	void SavePlayer(AOWGPlayerController* Player);
 
 private:
@@ -133,7 +144,11 @@ private:
 	AOWGGameState* GetWorldState() const;
 
 	// --- Welt
-	void SpawnResourceNodes();
+	/** NewEra 0: alles, was es in dieser Aera gibt. Sonst nur, was mit ihr neu dazukommt */
+	void SpawnResourceNodes(int32 NewEra = 0);
+	void SpawnMasters();
+	/** Die Zurueckgelassenen hausen neben den Schriften der Vorgaenger. */
+	void SpawnRemnants();
 	void SpawnBuildings();
 	void SpawnAnimals();
 	AOWGBuilding* SpawnBuilding(const FOWGBuildingRecord& Record);
@@ -197,6 +212,48 @@ private:
 	/** Hunter ist nullptr, wenn eine Falle das Tier erlegt hat. Dann bleibt die Beute liegen. */
 	void KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal);
 
+	// --- Geschichte, siehe OWGGameMode_Story.cpp
+	/** Zeigt den ersten passenden Text. Stage 0 = egal */
+	void ShowStoryText(AOWGPlayerController* Player, FName Kind, FName Target, int32 Stage);
+	void ReadInscription(AOWGPlayerController* Player, FName Kind, const FString& Place);
+	void TalkToMaster(AOWGPlayerController* Player, const AOWGMaster* Master);
+	bool IsNearMaster(const AOWGPlayerController* Player, FName Profession) const;
+	void NotifyNearby(const FVector& Location, double Range, const FString& Message) const;
+	void HandleAlert(AOWGAnimal& Animal, AActor& Target);
+	void HandleStoryKill(AOWGPlayerController* Hunter, const AOWGAnimal* Animal);
+	void TickMutter();
+	void CompleteMonument(AOWGPlayerController* Player);
+	void ReadScroll(AOWGPlayerController* Player, AOWGCharacter* Character, FName Item);
+	bool SendPigeon(AOWGPlayerController* Player, const FString& Text);
+
+	// --- Alltag, siehe OWGGameMode_Life.cpp
+	/** Verlaengert auch. Die Meldung kommt nur, wenn er neu beginnt. */
+	void GiveEffect(AOWGPlayerController* Player, AOWGCharacter* Character, FName Effect, double Seconds) const;
+	void TickCondition(AOWGPlayerController* Player, AOWGCharacter* Character, float Felt, bool bInSmoke, bool bSwimming);
+	void AnnounceWeather(AOWGPlayerController* Player, AOWGCharacter* Character);
+	/** Wie schnell sich die Ausdauer erholt, 1 = normal */
+	float GetStaminaFactor(const AOWGPlayerController* Player, const AOWGCharacter* Character) const;
+	AActor* FindPrey(const AOWGAnimal& Hunter) const;
+	bool NeedsFood(const AOWGAnimal& Animal) const;
+	bool FeedTamed(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal, FName Item);
+	void TickLivestock();
+	/** Jahreszeit: Wanderungen, Brunft, hungrige Raubtiere */
+	void TickSeason();
+	/** Ratten in der Nacht. true, wenn etwas fehlt */
+	bool GnawAt(AOWGBuilding* Storage, FOWGBuildingRecord& Record);
+	/** true, wenn ein beschaedigtes Teil vor der Figur steht */
+	bool RepairBuilding(AOWGPlayerController* Player, AOWGCharacter* Character);
+	/** Freunde, Schluesselbesitzer und bei unverschlossenen Teilen jeder, ausser der Server kennt kein PvP */
+	bool CanOpen(const AOWGPlayerController* Player, const AOWGCharacter* Character, const AOWGBuilding* Building) const;
+	/** true, wenn es hier um das Schloss ging und nicht ums Oeffnen */
+	bool HandleLock(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building, FName Item);
+	bool UseSpecial(AOWGPlayerController* Player, AOWGCharacter* Character, FName Item);
+	void ScareAnimals(const FVector& Location, double Range);
+	void SendFalcon(AOWGPlayerController* Player, AOWGCharacter* Character);
+	void BurstSmoke(const FVector& Location);
+	/** Mit Pflug und Zugtier entstehen drei Aecker auf einmal. */
+	void PloughBeside(AOWGPlayerController* Player, AOWGCharacter* Character, const FOWGBuildingRecord& First);
+
 	// --- Handwerk, Berufe, Erfahrung, Traenke, siehe OWGGameMode_Craft.cpp
 	/** Leer, wenn dem Rezept nichts im Weg steht ausser vielleicht Zutaten */
 	FString FindRecipeProblem(const AOWGPlayerController* Player, const AOWGCharacter* Character, const FOWGRecipeRow& Recipe) const;
@@ -210,6 +267,8 @@ private:
 	void Fish(AOWGPlayerController* Player, AOWGCharacter* Character, EOWGToolType Tool);
 	/** Feine und seltene Zugaben aus einem abgebauten Rohstoff */
 	void AddExtraDrops(AOWGPlayerController* Player, AOWGCharacter* Character, const FOWGResourceNodeRow& Row, float Share);
+	/** Ein Fund nach Gewichten, oder nichts bei leerer Liste */
+	void AddLuckyFind(AOWGPlayerController* Player, const TMap<FName, int32>& Weights);
 	bool HasEffect(const AOWGCharacter* Character, FName Effect) const;
 	/** Heilung, Gegengift und Traenke */
 	bool ApplyRemedy(AOWGPlayerController* Player, AOWGCharacter* Character, const FOWGItemRow& Row);
@@ -366,6 +425,9 @@ private:
 	/** Naechster erlaubter Schuss je Geschuetz, naechste Ausloesung je Dauerfalle, naechstes Bellen je Hund */
 	TMap<FGuid, double> ReadyAt;
 	int64 LastWarCheck = 0;
+	/** Zuletzt gesehene Jahreszeit, -1 = noch keine */
+	int32 LastSeason = -1;
+	FTimerHandle LivestockTimer;
 	UPROPERTY()
 	TMap<int32, TObjectPtr<AOWGTerrainChunk>> Chunks;
 
