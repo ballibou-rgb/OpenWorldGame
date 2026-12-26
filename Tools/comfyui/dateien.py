@@ -117,7 +117,7 @@ def main():
             todo.append((part, url, target, size, mark))
 
     others = []
-    places = [p for p in models.rglob("*") if p.is_file()] + [p for p in args.comfy.iterdir() if p.is_file()]
+    places = [p for folder in (models, args.comfy / "custom_nodes") for p in folder.rglob("*") if p.is_file()] + [p for p in args.comfy.iterdir() if p.is_file()]
     for path in places:
         if path not in ours and path.suffix.lower() in ENDINGS:
             others.append((path.stat().st_size, path))
