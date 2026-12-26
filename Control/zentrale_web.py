@@ -1,0 +1,258 @@
+"""Webseiten der Zentrale: /verwaltung fuer uns, /konto fuer Spieler und Mieter. Reines HTML ohne JavaScript."""
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import struct
+import time
+from html import escape
+from urllib.parse import quote
+
+from regeln import SETTINGS, Problem, clean_text, digest
+from zentrale_kern import HOST_SECONDS, NOBODY, check_password, now
+
+STYLE = """body{background:#1b1510;color:#eadfc8;font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:1150px;padding:16px}
+a{color:#e8b85c}h1,h2{color:#e8b85c;font-weight:600}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #4a3a26;padding:6px;text-align:left;vertical-align:top}
+input,select,button{background:#2a2018;color:inherit;border:1px solid #7a5c2e;border-radius:4px;padding:6px;font:inherit}button{cursor:pointer}form{display:inline-block;margin:3px}
+.box{background:#241b14;border:1px solid #4a3a26;border-radius:6px;padding:12px;margin:12px 0}.bad{color:#ff8f7a}.good{color:#9fd68a}.mono{font-family:monospace;white-space:pre-wrap}label{display:block;margin:6px 0}"""
+STATES = {"new": "wird angelegt", "starting": "startet", "ready": "bereit", "stopping": "fährt herunter", "stopped": "aus", "crashed": "abgestürzt", "deleted": "gelöscht",
+          "refused": "abgelehnt"}
+
+
+def page(title, body, message="", good=False):
+    note = f'<p class="{"good" if good else "bad"}">{escape(message)}</p>' if message else ""
+    return (f'<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{escape(title)}</title>'
+            f"<style>{STYLE}</style><h1>{escape(title)}</h1>{note}{body}</html>")
+
+
+def table(head, rows):
+    return "<table><tr>" + "".join(f"<th>{escape(h)}</th>" for h in head) + "</tr>" + "".join(
+        "<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows) + "</table>"
+
+
+def when(seconds):
+    return time.strftime("%d.%m.%Y %H:%M", time.localtime(seconds)) if seconds else "-"
+
+
+def totp_code(secret, step):
+    mac = hmac.new(base64.b32decode(secret), struct.pack(">Q", step), hashlib.sha1).digest()
+    offset = mac[-1] & 15
+    return f"{(struct.unpack('>I', mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**6:06d}"
+
+
+class Web:
+    def __init__(self, kern):
+        self.kern = kern
+
+    # Jedes Formular traegt ein Kennzeichen der eigenen Sitzung. Fremde Seiten koennen damit nichts ausloesen.
+    @staticmethod
+    def csrf(token):
+        return digest(f"formular:{token}")
+
+    def form(self, token, action, button, fields="", **hidden):
+        inputs = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(str(v))}">' for k, v in hidden.items())
+        return (f'<form method="post"><input type="hidden" name="csrf" value="{self.csrf(token)}"><input type="hidden" name="action" value="{action}">'
+                f"{inputs}{fields}<button>{escape(button)}</button></form>")
+
+    # ------------------------------------------------------------ Anmeldung
+
+    def staff_login(self, form):
+        entry = self.kern.row("SELECT * FROM staff WHERE name = ?", form.get("name", ""))
+        valid = check_password(form.get("password", "")[:200], entry["password"] if entry else NOBODY)
+        step = int(time.time()) // 30
+        used = next((s for s in (step - 1, step, step + 1) if entry and s > entry["last_code"]
+                     and hmac.compare_digest(totp_code(entry["totp"], s), form.get("code", "").strip().rjust(6, "0")[:6])), None)
+        if not entry or not valid or used is None:
+            self.kern.log("fehler", "Anmeldung an der Verwaltung fehlgeschlagen")
+            raise Problem("Name, Passwort oder Code stimmt nicht")
+        with self.kern.transaction() as db:  # jeder Code gilt nur einmal
+            db.execute("UPDATE staff SET last_code = ? WHERE name = ?", (used, entry["name"]))
+        return self.kern.open_web_session(staff=entry["name"])
+
+    def login_page(self, kind, message=""):
+        if kind == "verwaltung":
+            fields = '<label>Name <input name="name" autocomplete="username"></label><label>Passwort <input name="password" type="password"></label><label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code"></label>'
+            return page("Verwaltung", f'<form method="post" class="box">{fields}<button name="action" value="login">Anmelden</button></form>', message)
+        mail = '<label>E-Mail <input name="email" type="email" autocomplete="username"></label>'
+        password = '<label>Passwort (mindestens 10 Zeichen) <input name="password" type="password"></label>'
+        body = (f'<form method="post" class="box"><h2>Anmelden</h2>{mail}{password}<button name="action" value="login">Anmelden</button></form>'
+                f'<form method="post" class="box"><h2>Neues Konto</h2>{mail}{password}<label>Key, falls du schon damit gespielt hast <input name="key" size="36" placeholder="OWG-..."></label><button name="action" value="register">Konto anlegen</button></form>'
+                f'<form method="post" class="box"><h2>Code aus der Mail</h2>{mail}<label>Code <input name="code"></label>'
+                '<label>Neues Passwort, nur wenn du es vergessen hast <input name="password" type="password"></label>'
+                '<button name="action" value="code">Bestätigen</button> <button name="action" value="send">Code neu schicken</button></form>')
+        return page("Dein Konto", body, message)
+
+    # ------------------------------------------------------------ Verwaltung
+
+    def staff_page(self, token, message="", good=False):
+        kern = self.kern
+        hosts = kern.rows("SELECT * FROM host ORDER BY name")
+        servers = kern.rows("SELECT server.*, host.name AS host_name, host.address, host.seen_at, account.email FROM server JOIN host ON host.id = server.host "
+                            "LEFT JOIN account ON account.id = server.owner WHERE server.state <> 'deleted' ORDER BY host.name, server.created_at")
+        playing = kern.row("SELECT count(*) FROM session")[0]
+        accounts = kern.row("SELECT count(*) FROM account")[0]
+        parts = [f'<p>Spieler online: {playing}. Konten: {accounts}. {self.form(token, "logout", "Abmelden")}</p>']
+
+        rows = []
+        for row in hosts:
+            info = json.loads(row["info"])
+            alive = row["seen_at"] > now() - HOST_SECONDS
+            rows.append([escape(row["name"]), escape(row["address"]), f'<span class="{"good" if alive else "bad"}">{"verbunden" if alive else "weg seit " + when(row["seen_at"])}</span>',
+                         escape(f'{info.get("freeRamMb", "?")} MB RAM frei, {info.get("freeDiskGb", "?")} GB Platte frei'),
+                         self.form(token, "host_toggle", "Freigeben" if row["disabled"] else "Aussperren", id=row["id"])])
+        parts.append('<div class="box"><h2>Rechner</h2>' + table(["Name", "Adresse", "Verbindung", "Frei", ""], rows)
+                     + self.form(token, "host_add", "Rechner hinzufügen", '<input name="name" placeholder="Name"> <input name="address" placeholder="Adresse für Spieler"> ') + "</div>")
+
+        rows = [self.server_row(token, row, staff=True) for row in servers]
+        options = "".join(f'<option value="{row["id"]}">{escape(row["name"])}</option>' for row in hosts)
+        parts.append('<div class="box"><h2>Server</h2>' + table(["Name", "Adresse", "Zustand", "Spieler", "Mieter", ""], rows)
+                     + self.form(token, "server_add", "Server erstellen", f'<select name="host">{options}</select> <input name="name" placeholder="Name"> <input name="maxPlayers" size="4" value="16"> Plätze ') + "</div>")
+
+        parts.append('<div class="box"><h2>Keys</h2>' + self.form(token, "keys_add", "Keys erzeugen", '<input name="count" size="4" value="1"> <input name="note" placeholder="Notiz"> ')
+                     + table(["Ende", "Zustand", "Notiz", "Bestellung", "Konto", ""], [
+                         ["…" + row["hint"], {"free": "frei", "used": "eingelöst", "revoked": "zurückgezogen"}[row["state"]], escape(row["note"]), escape(row["order_id"] or ""),
+                          escape(row["email"] or ""), "" if row["state"] == "revoked" else self.form(token, "key_revoke", "Zurückziehen", hash=row["hash"])]
+                         for row in kern.rows("SELECT game_key.*, email FROM game_key LEFT JOIN account ON account.id = account ORDER BY game_key.created_at DESC LIMIT 50")]) + "</div>")
+
+        banned = kern.rows("SELECT ban.*, email, public FROM ban JOIN account ON account.id = ban.account WHERE lifted_at = 0 AND (ends_at = 0 OR ends_at > ?) ORDER BY ban.created_at DESC", now())
+        parts.append('<div class="box"><h2>Überall gesperrt</h2>'
+                     + self.form(token, "ban", "Sperren", '<input name="who" placeholder="E-Mail oder Kontonummer"> <input name="hours" size="5" placeholder="Stunden"> (leer = dauerhaft) <input name="reason" placeholder="Grund"> ')
+                     + table(["Konto", "Grund", "Von", "Bis", ""], [[escape(row["email"] or row["public"][:20]), escape(row["reason"]), escape(row["issuer"]), when(row["ends_at"]) if row["ends_at"] else "dauerhaft",
+                                                                    self.form(token, "unban", "Aufheben", account=row["account"])] for row in banned]) + "</div>")
+        parts.append('<div class="box"><h2>Ereignisse</h2>' + table(["Zeit", "Art", "Was"], [
+            [when(row["at"]), escape(row["kind"]), escape(row["text"])] for row in kern.rows("SELECT * FROM event ORDER BY id DESC LIMIT 100")]) + "</div>")
+        return page("Verwaltung", "".join(parts), message, good)
+
+    def server_row(self, token, row, staff):
+        spec = json.loads(row["spec"])
+        server = {"id": row["id"]}
+        state = STATES.get(row["state"], row["state"]) if row["seen_at"] > now() - HOST_SECONDS else "Rechner nicht erreichbar"
+        error = json.loads(row["status"]).get("error", "")
+        buttons = ""
+        if not spec["locked"]:
+            buttons += self.form(token, "server_stop" if spec["desired"] == "running" else "server_start", "Stoppen" if spec["desired"] == "running" else "Starten", **server)
+            if spec["desired"] == "running":
+                buttons += self.form(token, "server_restart", "Neu starten", **server)
+        buttons += f'<details><summary>Regeln</summary>{self.settings_form(token, spec)}</details>'
+        if staff:
+            buttons += self.form(token, "server_unlock" if spec["locked"] else "server_lock", "Freigeben" if spec["locked"] else "Sperren", **server)
+            buttons += ("<details><summary>Mieter, Löschen</summary>" + self.form(token, "server_owner", "Setzen", f'<input name="email" placeholder="E-Mail des Mieters" value="{escape(row["email"] or "")}"> <input name="days" size="4" placeholder="Tage"> ', **server)
+                        + self.form(token, "server_delete", "Löschen", '<input name="confirm" placeholder="Name zur Bestätigung"> ', **server) + "</details>")
+        paid = f'<br>bis {when(row["paid_until"])}' if row["paid_until"] else ""
+        cells = [escape(spec["name"]), escape(f'{row["address"]}:{row["port"] or "?"}'), escape(state) + (" (gesperrt)" if spec["locked"] else "") + (f'<br><span class="bad">{escape(str(error))}</span>' if error else ""),
+                 f'{row["players"]} / {spec["settings"]["maxPlayers"]}']
+        return cells + ([escape(row["email"] or "-") + paid] if staff else [paid.removeprefix("<br>")]) + [buttons]
+
+    def settings_form(self, token, spec):
+        fields = f'<label>Name <input name="name" value="{escape(spec["name"])}"></label><label>Beschreibung <input name="description" size="50" value="{escape(spec["description"])}"></label>'
+        for name, (_, kind, allowed, _) in SETTINGS.items():
+            value = spec["settings"][name]
+            if kind is str:
+                control = f'<select name="{name}">' + "".join(f'<option{" selected" if v == value else ""}>{v}</option>' for v in allowed) + "</select>"
+            else:
+                control = f'<input name="{name}" size="6" value="{value}"> ({allowed[0]} bis {allowed[1]})'
+            fields += f"<label>{name} {control}</label>"
+        fields += f'<label><input type="checkbox" name="public" value="1"{" checked" if spec["public"] else ""}> in der Serverliste zeigen</label>'
+        return self.form(token, "server_settings", "Speichern und neu starten", fields, id=spec["id"])
+
+    def staff_action(self, token, staff, form):
+        """Fuehrt aus und liefert die Meldung fuer die naechste Seite."""
+        kern, action, actor = self.kern, form.get("action"), f"Verwaltung ({staff})"
+        server = form.get("id", "")
+        if action == "host_add":
+            return "Kennzeichen für den Agent, wird nur jetzt angezeigt: " + kern.add_host(form.get("name", ""), form.get("address", ""))
+        if action == "host_toggle":
+            with kern.transaction() as db:
+                db.execute("UPDATE host SET disabled = 1 - disabled WHERE id = ?", (server,))
+        elif action == "server_add":
+            kern.create_server(int(form.get("host") or 0), form.get("name", ""), {"maxPlayers": form.get("maxPlayers", 16)})
+        elif action in ("server_lock", "server_unlock"):
+            kern.change_server(server, actor, locked=action == "server_lock")
+        elif action == "server_owner":
+            days = int(form.get("days") or 0)
+            kern.assign_owner(server, form.get("email", ""), now() + days * 86400 if days > 0 else 0)
+        elif action == "server_delete":
+            row = kern.row("SELECT spec FROM server WHERE id = ?", server)
+            if not row or json.loads(row["spec"])["name"] != form.get("confirm"):
+                raise Problem("Zum Löschen bitte den genauen Namen eingeben")
+            kern.change_server(server, actor, desired="deleted")
+        elif action == "keys_add":
+            count = int(form.get("count") or 0)
+            if not 1 <= count <= 1000:
+                raise Problem("1 bis 1000 Keys auf einmal")
+            return "Neue Keys, werden nur jetzt angezeigt:\n" + "\n".join(kern.create_keys(count, form.get("note", "")))
+        elif action == "key_revoke":
+            kern.revoke_key(form.get("hash", ""), actor)
+        elif action == "ban":
+            who = clean_text(form.get("who", ""), 200)
+            digits = who.replace("-", "").upper()
+            matches = kern.rows("SELECT id FROM account WHERE email = ? OR (length(?) >= 20 AND substr(public, 1, length(?)) = ?)", who, digits, digits, digits)
+            if len(matches) != 1:
+                raise Problem("Dieses Konto gibt es nicht")
+            hours = form.get("hours", "").replace(",", ".").strip()
+            kern.ban(matches[0]["id"], max(1, round(float(hours) * 60)) if hours else 0, form.get("reason", ""), actor)
+        elif action == "unban":
+            kern.lift_ban(int(form.get("account") or 0), actor)
+        else:
+            return self.server_action(actor, server, form)
+        return "Erledigt."
+
+    def server_action(self, actor, server, form):
+        """Was auch ein Mieter mit seinem Server darf"""
+        kern, action = self.kern, form.get("action")
+        if action in ("server_start", "server_stop"):
+            kern.change_server(server, actor, desired="running" if action == "server_start" else "stopped")
+        elif action == "server_restart":
+            kern.change_server(server, actor, restart=True)
+        elif action == "server_settings":
+            kern.update_settings(server, actor, {name: form[name] for name in SETTINGS if name in form}, form.get("name"), form.get("description"), form.get("public") == "1")
+        else:
+            raise Problem("Unbekannte Aktion")
+        return "Erledigt. Der Server übernimmt es in wenigen Sekunden."
+
+    # ------------------------------------------------------------ Konto
+
+    def account_page(self, token, account, message="", good=False):
+        state = self.kern.describe_account(account)
+        number = "-".join(account["public"][i:i + 4] for i in range(0, 20, 4))
+        parts = [f'<div class="box"><p>{escape(account["email"] or "")}<br>Kontonummer: {number}</p>']
+        if state["ban"]:
+            parts.append(f'<p class="bad">{escape(state["ban"])}</p>')
+        if state["hasGame"]:
+            parts.append('<p class="good">Das Spiel ist freigeschaltet.</p>')
+        else:
+            parts.append(self.form(token, "redeem", "Key einlösen", '<input name="key" size="36" placeholder="OWG-..."> '))
+        parts.append(self.form(token, "logout", "Abmelden") + "</div>")
+        servers = self.kern.rows("SELECT server.*, host.address, host.seen_at, NULL AS email FROM server JOIN host ON host.id = server.host WHERE owner = ? AND server.state <> 'deleted'", account["id"])
+        if servers:
+            parts.append('<div class="box"><h2>Deine Server</h2>' + table(["Name", "Adresse", "Zustand", "Spieler", "Bezahlt", ""], [self.server_row(token, row, staff=False) for row in servers]) + "</div>")
+        devices = self.kern.rows("SELECT * FROM device WHERE account = ? ORDER BY used_at DESC", account["id"])
+        parts.append('<div class="box"><h2>Angemeldete Geräte</h2>' + table(["Name", "Zuletzt", ""], [
+            [escape(row["name"]), when(row["used_at"]), self.form(token, "device_remove", "Abmelden", hash=row["hash"])] for row in devices]) + "</div>")
+        return page("Dein Konto", "".join(parts), message, good)
+
+    def account_action(self, account, form):
+        kern, action = self.kern, form.get("action")
+        if action == "redeem":
+            kern.redeem(account["id"], form.get("key", ""))
+            return "Viel Spaß! Du kannst dich jetzt im Spiel anmelden."
+        if action == "device_remove":
+            with kern.transaction() as db:
+                db.execute("DELETE FROM device WHERE hash = ? AND account = ?", (form.get("hash", ""), account["id"]))
+            return "Das Gerät ist abgemeldet."
+        if not kern.row("SELECT 1 FROM server WHERE id = ? AND owner = ?", form.get("id", ""), account["id"]):
+            raise Problem("Dieser Server gehört dir nicht")
+        # Name, Regeln, Start und Stopp. Plaetze sind Teil des Pakets und bleiben, wie sie sind.
+        spec = json.loads(kern.row("SELECT spec FROM server WHERE id = ?", form["id"])["spec"])
+        if spec["locked"]:
+            raise Problem("Dieser Server ist gesperrt. Bitte wende dich an den Betreiber.")
+        return self.server_action("Mieter", form["id"], {**form, "maxPlayers": str(spec["settings"]["maxPlayers"])})
+
+
+def new_totp():
+    return base64.b32encode(secrets.token_bytes(20)).decode()
+
+
+def totp_uri(name, secret):
+    return f"otpauth://totp/OpenWorldGame:{quote(name)}?secret={secret}&issuer=OpenWorldGame"

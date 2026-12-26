@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Bedient den Agent auf diesem Rechner.
+
+owgctl liste
+owgctl erstellen "Midgard" [maxPlayers=16 pvp=War ...] [--privat] [--welt PFAD]   --welt uebernimmt einen vorhandenen Spielstand (Kopie)
+owgctl start|stop|neustart|sperren|freigeben NAME
+owgctl regeln NAME [maxPlayers=8 ...]        ohne Werte: anzeigen
+owgctl sichern NAME | sicherungen NAME | zurueckspielen NAME DATEI
+owgctl loeschen NAME --ja                    wandert in den Papierkorb
+"""
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+STATES = {"new": "neu", "starting": "startet", "ready": "bereit", "stopping": "fährt herunter", "stopped": "aus", "crashed": "abgestürzt", "refused": "abgelehnt", "deleted": "gelöscht"}
+
+
+def call(config, **data):
+    token = (Path(config["ordner"]) / "steuerung.txt").read_text(encoding="utf-8").strip()
+    request = urllib.request.Request(f"http://127.0.0.1:{config.get('lausch_port', 7790)}/control", json.dumps(data).encode(), {"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        sys.exit(json.loads(error.read())["error"])
+    except OSError as error:
+        sys.exit(f"Der Agent antwortet nicht: {error}. Läuft er? systemctl --user status owg-agent")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("befehl", choices=["liste", "erstellen", "start", "stop", "neustart", "sperren", "freigeben", "regeln", "sichern", "sicherungen", "zurueckspielen", "loeschen"])
+    parser.add_argument("werte", nargs="*")
+    parser.add_argument("--privat", action="store_true", help="nicht in der Serverliste zeigen")
+    parser.add_argument("--welt", help="vorhandenen Spielstand (.db) uebernehmen")
+    parser.add_argument("--ja", action="store_true", help="Loeschen bestaetigen")
+    args = parser.parse_intermixed_args()
+    path = Path(os.environ.get("OWG_AGENT", Path.home() / ".config/owg/agent.json"))
+    try:
+        config = json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
+        sys.exit(f"{path} fehlt. Zuerst: Control/agent-einrichten.sh")
+
+    if args.befehl == "liste":
+        servers = call(config, command="liste")
+        for entry in servers:
+            spec = entry["spec"]
+            print(f"{spec['name']:<24} {entry['id']}  Port {entry['port'] or '-':<6} {STATES.get(entry['state'], entry['state'])}{' (gesperrt)' if spec['locked'] else ''}, "
+                  f"{entry['players']}/{spec['settings']['maxPlayers']} Spieler, {entry['ticks']} pro Sekunde" + (f"\n    {entry['error']}" if entry["error"] else ""))
+        if not servers:
+            print("Noch keine Server. Anlegen: owgctl erstellen \"Name\"")
+        return
+    if not args.werte:
+        parser.error("Name fehlt")
+    name, rest = args.werte[0], args.werte[1:]
+    settings = dict(value.split("=", 1) for value in rest if "=" in value)
+    if args.befehl == "erstellen":
+        answer = call(config, command="erstellen", name=name, settings=settings, public=not args.privat, world=str(Path(args.welt).resolve()) if args.welt else "")
+        print(f"Angelegt: {name} ({answer['id']}). Er startet in wenigen Sekunden, siehe: owgctl liste")
+    elif args.befehl == "regeln" and not settings:
+        for entry in call(config, command="liste"):
+            if name in (entry["id"], entry["spec"]["name"]):
+                print("\n".join(f"{key}={value}" for key, value in entry["spec"]["settings"].items()))
+    elif args.befehl == "regeln":
+        call(config, command="regeln", server=name, settings=settings)
+        print("Übernommen, der Server startet neu.")
+    elif args.befehl == "sichern":
+        print(call(config, command="sichern", server=name)["file"])
+    elif args.befehl == "sicherungen":
+        print("\n".join(call(config, command="sicherungen", server=name)) or "Keine Sicherungen.")
+    elif args.befehl == "zurueckspielen":
+        call(config, command="zurueckspielen", server=name, file=rest[0] if rest else "")
+        print("Zurückgespielt. Der vorherige Stand wurde gesichert.")
+    elif args.befehl == "loeschen" and not args.ja:
+        sys.exit(f"Zum Bestätigen: owgctl loeschen \"{name}\" --ja")
+    else:
+        call(config, command=args.befehl, server=name)
+        print("Erledigt, der Agent setzt es in wenigen Sekunden um.")
+
+
+if __name__ == "__main__":
+    main()
