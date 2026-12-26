@@ -104,7 +104,7 @@ Ersetzt die einzelnen Downloads in A3, B1 und D1. Vergleicht jede Datei mit dem 
 ~/OpenWorldGame/Tools/comfyui/dateien.py --laden
 ```
 
-Erfolg: `Fertig: alles geladen und geprueft.`
+Erfolg: `Fertig: alles geladen und geprueft.` `./grafik` prüft bei jedem Lauf selbst und lädt nur, was für diesen Schritt fehlt (`dateien.py --fehlt`).
 
 ### A5. ComfyUI aktualisieren und starten
 Die 3D-Modelle brauchen eine Fassung ab September 2026. **Nach jedem `git pull` im Projekt ComfyUI neu starten**, sonst läuft das alte Zusatzmodul.
@@ -294,6 +294,7 @@ Tools/comfyui/modelle.py
 ```
 
 Wände, Böden, Dächer, Türen und Boote bekommen mit Absicht keine: Sie müssen auf den Zentimeter aneinander passen, auf Booten steht man. Sie haben Fototexturen.
+`modelle.py --fast` rechnet 4 Durchläufe je Schritt und backt halb so große Bilder, `modelle.py --improve` ersetzt diese Modelle später.
 Zweiter Versuch: `modelle.py --only Chest --variants 2`, das beste in `Chest.glb` umbenennen.
 
 ### D3b. Tiere, Menschen, Pflanzen

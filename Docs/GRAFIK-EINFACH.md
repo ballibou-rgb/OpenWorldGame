@@ -2,7 +2,7 @@
 
 Du brauchst nur **einen Befehl**: `./grafik`. Alles andere erledigt er selbst.
 
-**Er löscht nie ein Bild.** Du kannst nichts kaputt machen.
+**Er löscht kein Bild,** außer du sagst `--gut`: Dann ersetzt die gute Fassung die schnelle.
 
 ---
 
@@ -18,6 +18,28 @@ Vergessen, wie etwas geht? Das zeigt alle Befehle:
 ```bash
 ./grafik
 ```
+
+---
+
+## Der schnelle Weg: alles einmal grob, später richtig
+**Zuerst alles schnell** (nur 4 Durchläufe je Bild und 3D-Modell statt 12 bis 30):
+
+```bash
+./grafik neu alles --fast
+```
+
+Damit siehst du früh alles einmal im Spiel. Die 3D-Modelle können dabei grob oder schief sein.
+
+**Später alles richtig.** Ersetzt nur, was schnell gemacht wurde, und macht Modelle neu, deren Bild sich geändert hat:
+
+```bash
+./grafik neu alles --gut
+```
+
+`--fast` und `--gut` gehen hinter jedem `neu`, zum Beispiel `./grafik neu 3d tiere --fast`. `--fast` geht auch bei `versuch` und `3d`.
+Wie viel noch „nur schnell“ ist, zeigt `./grafik stand`. Das gute Bild wird ähnlich wie das schnelle, aber nicht genau gleich.
+
+**Fehlt ComfyUI eine Modelldatei, lädt `./grafik` sie selbst.** Beim ersten 3D-Lauf sind das etwa 8 GB.
 
 ---
 

@@ -181,6 +181,12 @@ def load_fast(out):
     return set(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else set()
 
 
+def load_origins(out):
+    """Nach ./grafik nimm liegt Versuch 3 unter Nummer 1. Hier steht, welcher Versuch in einer Datei wirklich steckt."""
+    path = out / "herkunft.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
 def write_overview(out, prompts):
     parts = ['<!DOCTYPE html><meta charset="utf-8"><title>OWG-Bilder</title><style>body{background:#181818;color:#ddd;'
              "font-family:sans-serif}figure{display:inline-block;margin:6px;width:200px;vertical-align:top}"
@@ -234,7 +240,7 @@ def main():
     if args.improve and (args.fast or args.variants):
         parser.error("--improve geht nicht zusammen mit --fast oder --variants")
 
-    fast = load_fast(args.out)
+    fast, origins = load_fast(args.out), load_origins(args.out)
     jobs = []
     for section in sections:
         for name, text in prompts[section]["prompts"].items():
@@ -257,13 +263,14 @@ def main():
     started = time.monotonic()
     for index, (section, name, text, number) in enumerate(jobs, 1):
         # Fester Startwert je Name und Versuch, damit sich ein Bild spaeter wiederholen laesst
-        seed = zlib.crc32(f"{section}/{name}/{number}".encode())
+        file = f"{name}.png" if number == 1 else f"{name}_{number}.png"
+        seed = zlib.crc32(f"{section}/{name}/{origins.get(f'{section}/{file}', number)}".encode())
         if prompts[section].get("kind") == "parts":
             graph = part_workflow(prompts[section], text, args)
         else:
             graph = workflow(prompts[section], text, seed, args)
         image, normal = render(graph, args)
-        target = args.out / section / (f"{name}.png" if number == 1 else f"{name}_{number}.png")
+        target = args.out / section / file
         if normal:
             save(target.with_name(f"{target.stem}_N.png"), normal)
         save(target, image)

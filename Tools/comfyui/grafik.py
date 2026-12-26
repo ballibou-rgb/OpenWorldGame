@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Einfache Bedienung fuer alle Bilder und Modelle. Ruft generate.py, modelle.py, uebernehmen.py, bauteile.py und senden.sh auf."""
-import difflib, functools, http.server, json, os, re, shutil, socket, subprocess, sys, urllib.request
+import difflib, functools, http.server, json, os, re, shutil, socket, subprocess, sys, urllib.parse, urllib.request
 from pathlib import Path
 
-from generate import DATA, EPOCHS, FIGURES, add_own_texts, base_name, load_fast, variants
+from generate import DATA, EPOCHS, FIGURES, add_own_texts, base_name, load_fast, load_origins, variants
 
 HERE = Path(__file__).resolve().parent
 ROOT = DATA.parent.parent.parent
@@ -18,6 +18,9 @@ MODELS = {"bauteile": "Buildables", "tiere": "Animals", "menschen": "People", "p
 # Was man nach "neu" noch schreiben darf -> Art in Items.json oder Reiter in Buildables.json
 GROUPS = {"waffen": ("Weapon",), "kleidung": ("Clothing",), "werkzeug": ("Tool",), "essen": ("Food",), "pflanzen": ("Crop", "Fiber", "Wood"), "medizin": ("Alchemy",),
           "tierisches": ("AnimalProduct",), "steine": ("Stone", "Ore"), "material": ("Material", "Liquid"), "werkstaetten": ("Handwerk",)}
+
+# Aus --fast oder --gut hinter dem Befehl, setzt main()
+SPEED = ""
 
 HELP = """
 SO GEHT'S  (immer im Ordner OpenWorldGame)
@@ -38,6 +41,12 @@ SO GEHT'S  (immer im Ordner OpenWorldGame)
     ./grafik neu texturen       Boeden und Waende (meist unnoetig, wir haben Fotos)
     ./grafik neu menue          Rahmen und Knoepfe der Menues
     ./grafik neu hintergruende  die drei Bilder im Hauptmenue
+
+  SCHNELL ODER GUT - hinten anhaengen, geht bei neu, versuch und 3d
+    ./grafik neu alles --fast   alles einmal schnell, nur 4 Durchlaeufe je Bild und Modell
+    ./grafik neu 3d --fast      nur die 3D-Modelle schnell
+    ./grafik neu alles --gut    danach alles Schnelle durch gute Fassungen ersetzen
+    Fehlende Modelldateien fuer ComfyUI laedt der Befehl selbst.
 
   ANSEHEN
     ./grafik stand              was ist fertig, was fehlt
@@ -80,6 +89,30 @@ def tool(name, *arguments, **options):
     return run(sys.executable, "-B", HERE / name, *arguments, "--out", OUT, "--url", URL, **options)
 
 
+def paint(name, *arguments):
+    """generate.py oder modelle.py, je nach --fast oder --gut. Gut heisst: Fehlendes malen, dann Schnelles ersetzen."""
+    tool(name, *arguments, *(["--fast"] if SPEED == "fast" else []))
+    if SPEED == "gut":
+        tool(name, *arguments, "--improve")
+
+
+def need_files(*tags):
+    """Laedt fehlende Modelldateien in den Ordner von ComfyUI. Es bemerkt neue Dateien ohne Neustart."""
+    folder = comfy_folder()
+    if folder and urllib.parse.urlparse(URL).hostname in ("127.0.0.1", "localhost"):
+        run(sys.executable, "-B", HERE / "dateien.py", "--fehlt", *tags, "--comfy", folder)
+
+
+def need_painting():
+    need_comfy()
+    need_files("malen", *(["schnell"] if SPEED == "fast" else []))
+
+
+def need_models():
+    need_comfy()
+    need_files("3d")
+
+
 def need_comfy():
     try:
         urllib.request.urlopen(f"{URL}/api/system_stats", timeout=10).read()
@@ -87,10 +120,16 @@ def need_comfy():
         stop("ComfyUI laeuft nicht. Als root starten:  systemctl restart comfyui   Dann 1 Minute warten und noch einmal versuchen.")
 
 
-def comfy_python():
+def comfy_folder():
     for folder in (os.environ.get("COMFY"), Path.home() / "ComfyUI", "/media/games/ComfyUI"):
         if folder and (Path(folder) / "venv/bin/python").exists():
-            return Path(folder) / "venv/bin/python"
+            return Path(folder)
+    return None
+
+
+def comfy_python():
+    if comfy_folder():
+        return comfy_folder() / "venv/bin/python"
     stop("Ich finde ComfyUI nicht. So sagst du mir den Ordner:  export COMFY=/PFAD/ZU/ComfyUI")
 
 
@@ -177,10 +216,17 @@ def take(section, name, number):
     swap(folder, name, number)
     if file_of(folder, name, number, "_N.png").exists():
         swap(folder, name, number, "_N.png")
-    # generate.py merkt sich, welche Bilder mit --fast entstanden sind.
-    fast, first, second = load_fast(OUT), f"{section}/{name}.png", f"{section}/{name}_{number}.png"
+    swap_marks(section, name, number)
+
+
+def swap_marks(section, name, number, ending=".png"):
+    """Merkt sich beim Tauschen, welche Fassung schnell war und aus welchem Versuch sie stammt. Sonst malt --gut spaeter die verworfene."""
+    fast, first, second = load_fast(OUT), f"{section}/{name}{ending}", f"{section}/{name}_{number}{ending}"
     if (first in fast) != (second in fast):
         (OUT / "schnell.json").write_text(json.dumps(sorted(fast ^ {first, second}), indent=1), "utf-8")
+    origins = load_origins(OUT)
+    origins[first], origins[second] = origins.get(second, number), origins.get(first, 1)
+    (OUT / "herkunft.json").write_text(json.dumps(origins, indent=1), "utf-8")
 
 
 def tell_next(section, name, shown):
@@ -193,9 +239,9 @@ def tell_next(section, name, shown):
 
 
 def try_again(section, name, shown):
-    need_comfy()
+    need_painting()
     before = set(variants(OUT / section, name))
-    tool("generate.py", section, "--only", name, "--variants", 4)
+    tool("generate.py", section, "--only", name, "--variants", 4, *(["--fast"] if SPEED == "fast" else []))
     new = sorted(set(variants(OUT / section, name)) - before)
     print(f"\nNeue Versuche: {', '.join(map(str, new))}\nAnsehen:    ./grafik zeigen\nAuswaehlen: ./grafik nimm {shown} {new[0] if new else 1}")
 
@@ -205,65 +251,69 @@ def try_again(section, name, shown):
 def make(words, names):
     what = plain(words[0]) if words else ""
     if what in ("tiere", "menschen", "natur", "pflanzenmodelle"):
-        need_comfy()
-        tool("generate.py", MODELS[what])
+        need_painting()
+        paint("generate.py", MODELS[what])
         print(f"\nFERTIG GEMALT.  Ansehen: ./grafik zeigen     Danach die Modelle: ./grafik neu 3d {what}")
         return
     if what in ("3d", "modelle") and len(words) > 1:
         part = plain(words[1])
         if part not in MODELS:
             stop(f"Welche Modelle? Zum Beispiel:  ./grafik neu 3d tiere     Es gibt: {', '.join(MODELS)}")
-        need_comfy()
-        tool("modelle.py", "--section", MODELS[part])
+        need_models()
+        paint("modelle.py", "--section", MODELS[part])
         print("\nFERTIG.  Danach ins Spiel: ./grafik fertig")
         return
     steps = {"alles": ["icons", "figures", "3d"], "figuren": ["figures"], "icons": ["icons"], "symbole": ["icons"], "bilder": ["icons"], "gegenstaende": ["items"], "bauteile": ["buildables"], "epochen": ["epochs"],
              "3d": ["3d"], "modelle": ["3d"], "texturen": ["textures"], "menue": ["menu"], "menu": ["menu"], "hintergruende": ["scenes"]}.get(what)
     if what in GROUPS:
-        need_comfy()
+        need_painting()
         for section, field in (("Items", "Category"), ("Buildables", "Category")):
             kinds = {row["Name"]: row[field] for row in json.loads((DATA / f"{section}.json").read_text("utf-8"))}
             wanted = [name for name in names[section] if kinds[name if name in kinds else base_name(name)] in GROUPS[what]]
             if wanted:
-                tool("generate.py", section, "--only", *wanted)
+                paint("generate.py", section, "--only", *wanted)
         print("\nFERTIG GEMALT.  Ansehen: ./grafik zeigen     Danach ins Spiel: ./grafik fertig")
         return
     if not steps:
         stop("Was denn neu? Zum Beispiel:  ./grafik neu icons     Alles Moegliche zeigt:  ./grafik")
-    need_comfy()
+    if steps != ["3d"]:
+        need_painting()
+    if "3d" in steps:
+        need_models()
     for step in steps:
         if step == "icons":
-            tool("generate.py", "Items", "Buildables")
+            paint("generate.py", "Items", "Buildables")
         elif step == "items":
-            tool("generate.py", "Items")
+            paint("generate.py", "Items")
         elif step == "buildables":
-            tool("generate.py", "Buildables")
+            paint("generate.py", "Buildables")
         elif step == "epochs":
-            tool("generate.py", "Items", "Buildables", "--epochen")
+            paint("generate.py", "Items", "Buildables", "--epochen")
         elif step == "textures":
-            tool("generate.py", "Textures")
+            paint("generate.py", "Textures")
         elif step == "scenes":
-            tool("generate.py", "Scenes", "--only", *names["Scenes"])
+            paint("generate.py", "Scenes", "--only", *names["Scenes"])
         elif step == "menu":
-            tool("generate.py", "UI_Materials")
-            tool("generate.py", "UI_Parts")
+            paint("generate.py", "UI_Materials")
+            paint("generate.py", "UI_Parts")
         elif step == "figures":
-            tool("generate.py", *FIGURES)
+            paint("generate.py", *FIGURES)
         elif step == "3d":
-            tool("modelle.py")
+            paint("modelle.py")
     print("\nFERTIG GEMALT.  Ansehen: ./grafik zeigen     Danach ins Spiel: ./grafik fertig")
 
 
 def model_again(section, name, shown):
     if not (OUT / section / f"{name}.png").exists():
         stop(f"Es gibt noch kein Bild davon. Zuerst:  ./grafik versuch {shown}")
-    need_comfy()
+    need_models()
     folder = OUT / "Modelle"
     before = variants_glb(folder, name)
-    tool("modelle.py", "--only", name, *(["--variants", 1] if before else []))
+    tool("modelle.py", "--only", name, *(["--variants", 1] if before else []), *(["--fast"] if SPEED == "fast" else []))
     new = [number for number in variants_glb(folder, name) if number not in before]
     if before and new:
         swap(folder, name, new[0], ".glb")
+        swap_marks("Modelle", name, new[0], ".glb")
         print("Das neue Modell gilt ab jetzt, das alte liegt noch daneben.")
     print("Weiter mit:  ./grafik fertig")
 
@@ -282,13 +332,15 @@ def finish_models(names, only=(), turn=None):
         return
     python = comfy_python()
     if not run(python, "-c", "import meshoptimizer", may_fail=True):
-        stop(f"Ein kleines Zusatzpaket fehlt noch, einmalig:  {python} -m pip install meshoptimizer")
+        print("Ein kleines Zusatzpaket fehlt noch, ich installiere es einmalig.", flush=True)
+        run(python, "-m", "pip", "install", "--quiet", "meshoptimizer")
     run(python, "-B", ROOT / "Tools/models/bauteile.py", "--roh", raw, *(["--turn", f"{due[0]}={turn}"] if turn is not None else ["--only", *due]))
 
 
 def finish(names):
     if any((OUT / section).is_dir() for section in ("Items", "Buildables")):
         need_comfy()
+        need_files("frei")
         tool("uebernehmen.py", "Items", "Buildables")
     for section in ("UI_Parts", "Scenes"):
         if (OUT / section).is_dir():
@@ -309,6 +361,9 @@ def state(names):
         print(f"{title:24}{sum((OUT / section / f'{n}.png').exists() for n in names[section]):>7} von {len(names[section]):<4}     (Vorlage fuer 3D)")
     figures = {name for section in ("Buildables", *FIGURES) for name in names[section]}
     print(f"{'3D-Modelle':24}{len([p for p in (OUT / 'Modelle').glob('*.glb') if p.stem in figures]):>7}{'':9}{len(list((ROOT / 'Tools/models/bauteile').glob('*_LOD0.glb'))):>7}")
+    fast = load_fast(OUT)
+    if fast:
+        print(f"Davon nur schnell gemacht: {sum(not n.startswith('Modelle/') for n in fast)} Bilder, {sum(n.startswith('Modelle/') for n in fast)} Modelle. Richtig machen:  ./grafik neu alles --gut")
     own = sorted(p.stem for p in (ROOT / "Tools/textures/eigene").glob("*.png") if not p.stem.endswith("_N"))
     print(f"Eigene Texturen statt Fotos: {', '.join(own) or 'keine'}\nBilder liegen in {OUT}\n")
 
@@ -386,11 +441,18 @@ def own_picture(section, name, shown, path):
 
 
 def main():
-    words = sys.argv[1:]
+    global SPEED
+    known = {"--fast": "fast", "--schnell": "fast", "--gut": "gut"}
+    flags, words = [w for w in sys.argv[1:] if w.startswith("--")], [w for w in sys.argv[1:] if not w.startswith("--")]
+    if flags and (len(flags) > 1 or flags[0] not in known):
+        stop(f"{' '.join(flags)} kenne ich nicht. Es gibt --fast und --gut, immer nur eines davon.")
+    SPEED = known[flags[0]] if flags else ""
     command = plain(words.pop(0)) if words else "hilfe"
     if command in ("hilfe", "help", "h"):
         print(HELP)
         return
+    if SPEED and command not in ("neu", "versuch", "versuche", "nochmal", "3d"):
+        stop("--fast und --gut gehen nur bei neu, versuch und 3d.")
     names, prompts = load_names()
     if command == "neu":
         make(words, names)

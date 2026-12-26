@@ -5,16 +5,19 @@ modelle.py --list                     was ein Modell bekommt und was schon ferti
 modelle.py --only Workbench Chest     nur diese
 modelle.py                            alle, die noch fehlen
 modelle.py --only Chest --variants 2  zwei weitere Versuche, sie heissen Chest_2.glb und Chest_3.glb
+modelle.py --fast                     nur 4 Durchlaeufe je Schritt, gut zum Ausprobieren
+modelle.py --improve                  schnelle Modelle neu und richtig, ebenso alle, deren Bild inzwischen neuer ist
 Eingang: ~/owg-bilder/Buildables, Animals, People oder Nature/<Name>.png   Ergebnis: ~/owg-bilder/Modelle/<Name>.glb, danach Tools/models/bauteile.py
 """
 import argparse, json, sys, time, urllib.parse, zlib
 from pathlib import Path
 
-from generate import DATA, FIGURES, base_name, call, save, upload
+from generate import DATA, FIGURES, base_name, call, load_fast, save, upload
 
 # Waende, Boeden und Tueren bleiben Kaesten mit Fototextur, sonst passen sie nicht nahtlos aneinander. Boote ebenso, dort steht man auf dem Kasten.
 FUNCTIONS = ("OpenFire", "Light", "Station", "Storage", "CoolStorage", "Siege", "Ballista", "Bed", "Inscription")
 EXTRA = ("Grave", "StoneHearth", "BearTrap", "Windmill", "PigeonLoft", "WritingDesk", "WarBanner", "RatTrap", "SpineTrap", "WindowWall", "GrandCathedral")
+FAST_STEPS = 4
 FILES = {"UNETLoader": ("unet_name", "diffusion_models"), "VAELoader": ("vae_name", "vae"), "CLIPVisionLoader": ("clip_name", "clip_vision"),
          "LoadBackgroundRemovalModel": ("bg_removal_name", "background_removal"), "LoadMoGeModel": ("model_name", "geometry_estimation")}
 
@@ -28,6 +31,7 @@ def workflow(image, seed, args):
         return node("KSampler", model=[model, 0], positive=[stage, 0], negative=[stage, 1], latent_image=[stage, 2], seed=seed, steps=steps, cfg=cfg,
                     sampler_name="euler", scheduler=scheduler, denoise=1.0)
 
+    steps = (lambda count: FAST_STEPS) if args.fast else (lambda count: count)
     graph = {
         "image": node("LoadImage", image=image),
         "cutter": node("LoadBackgroundRemovalModel", bg_removal_name="birefnet.safetensors"),
@@ -43,20 +47,20 @@ def workflow(image, seed, args):
         "a2": node("RescaleCFG", model=["a1", 0], multiplier=0.7),
         "a3": node("ModelSamplingSD3", model=["a2", 0], shift=5.0),
         "a4": node("EmptyTrellis2LatentStructure", batch_size=1),
-        "a5": node("KSampler", model=["a3", 0], positive=["view", 0], negative=["view", 1], latent_image=["a4", 0], seed=seed, steps=12, cfg=7.5,
+        "a5": node("KSampler", model=["a3", 0], positive=["view", 0], negative=["view", 1], latent_image=["a4", 0], seed=seed, steps=steps(12), cfg=7.5,
                    sampler_name="euler", scheduler="normal", denoise=1.0),
         "a6": node("VaeDecodeStructureTrellis2", samples=["a5", 0], vae=["shape_vae", 0], resolution="32"),
         # 2. genaue Form in zwei Stufen
         "b1": node("CFGOverride", model=["model", 0], cfg=1.0, start_percent=0.769, end_percent=1.0),
         "b2": node("RescaleCFG", model=["b1", 0], multiplier=0.5),
         "b3": node("Trellis2ShapeStage", positive=["view", 0], negative=["view", 1], voxel=["a6", 0]),
-        "b4": sampler("b2", "b3", seed + 1, 20),
+        "b4": sampler("b2", "b3", seed + 1, steps(20)),
         "b5": node("Trellis2UpsampleStage", positive=["b3", 0], negative=["b3", 1], shape_latent=["b4", 0], vae=["shape_vae", 0], target_resolution=args.detail),
-        "b6": sampler("b2", "b5", seed + 1, 12, "simple"),
+        "b6": sampler("b2", "b5", seed + 1, steps(12), "simple"),
         "b7": node("VaeDecodeShapeTrellis", samples=["b6", 0], vae=["shape_vae", 0]),
         # 3. Farbe, Metall und Rauheit
         "c1": node("Trellis2TextureStage", positive=["b5", 0], negative=["b5", 1], shape_latent=["b6", 0]),
-        "c2": sampler("model", "c1", seed + 2, 12, cfg=1.0),
+        "c2": sampler("model", "c1", seed + 2, steps(12), cfg=1.0),
         "c3": node("VaeDecodeTextureTrellis", samples=["c2", 0], vae=["texture_vae", 0], shape_subdivides=["b7", 1]),
     }
     if args.pixal:
@@ -65,7 +69,7 @@ def workflow(image, seed, args):
         graph["geometry"] = node("MoGeInference", moge_model=["depth", 0], image=["crop", 0], resolution_level=9, fov_x_degrees=0.0, batch_size=4, force_projection=True, apply_mask=True, refine_steps=3)
         graph["angle"] = node("MoGeGeometryToFOV", moge_geometry=["geometry", 0], axis="horizontal", unit="degrees")
         graph["view"] = node("Pixal3DConditioning", clip_vision_model=["eyes", 0], image=["crop", 0], camera_angle_x=["angle", 0])
-    graph.update(finish(["b7", 0], ["c3", 0], args.triangles))
+    graph.update(finish(["b7", 0], ["c3", 0], args.triangles, 1024 if args.fast else 2048))
     return graph
 
 
@@ -134,11 +138,15 @@ def main():
     parser.add_argument("--detail", type=int, default=1024, choices=[1024, 1536], help="1536 ist genauer, braucht aber mehr Grafikspeicher")
     parser.add_argument("--triangles", type=int, default=15000, help="Dreiecke in der Nahansicht")
     parser.add_argument("--pixal", action="store_true", help="Pixal3D statt TRELLIS.2: naeher am Bild, das Modell steht aber oft schief")
+    parser.add_argument("--fast", action="store_true", help=f"nur {FAST_STEPS} Durchlaeufe je Schritt")
+    parser.add_argument("--improve", action="store_true", help="schnelle und veraltete Modelle durch gute ersetzen")
     parser.add_argument("--out", type=Path, default=Path.home() / "owg-bilder")
     parser.add_argument("--url", default="http://127.0.0.1:8188")
     args = parser.parse_args()
     if args.variants and args.only is wanted:
         parser.error("--variants geht nur zusammen mit --only")
+    if args.improve and (args.fast or args.variants):
+        parser.error("--improve geht nicht zusammen mit --fast oder --variants")
     if args.section:
         args.only = [name for name in args.only if folder_of[name] == args.section]
     models = args.out / "Modelle"
@@ -148,10 +156,15 @@ def main():
             print(f"{name:24} {'fertig' if (models / f'{name}.glb').exists() else 'Bild da, Modell fehlt' if picture(name).exists() else 'Bild fehlt'}")
         return
 
-    jobs = []
+    jobs, fast = [], load_fast(args.out)
     for name in args.only:
         if not picture(name).exists():
             print(f"{name}: kein Bild. Zuerst: Tools/comfyui/generate.py {folder_of[name]} --only {name}")
+            continue
+        if args.improve:
+            old = models / f"{name}.glb"
+            if old.exists() and (f"Modelle/{old.name}" in fast or old.stat().st_mtime < picture(name).stat().st_mtime):
+                jobs.append((name, 1))
             continue
         number = 1
         while (models / (f"{name}.glb" if number == 1 else f"{name}_{number}.glb")).exists():
@@ -169,6 +182,8 @@ def main():
             failed.append(name)
             print(f"{index}/{len(jobs)} [FEHLER] {name}: {error}", flush=True)
             continue
+        (fast.add if args.fast else fast.discard)(f"Modelle/{target.name}")
+        save(args.out / "schnell.json", json.dumps(sorted(fast), indent=1).encode())
         left = (time.monotonic() - started) / index * (len(jobs) - index)
         print(f"{index}/{len(jobs)} {target} | noch etwa {left / 60:.0f} min", flush=True)
     print(f"Fertig: {len(jobs) - len(failed)} Modelle in {models}")
