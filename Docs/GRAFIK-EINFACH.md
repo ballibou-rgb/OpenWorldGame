@@ -44,7 +44,7 @@ Wie viel noch „nur schnell“ ist, zeigt `./grafik stand`. Das gute Bild wird 
 
 ---
 
-## Der normale Ablauf: 5 Schritte
+## Der normale Ablauf: 6 Schritte
 
 **1. Malen lassen** (dauert Stunden, der Rechner macht das allein)
 
@@ -104,28 +104,22 @@ Gut geworden? Dann alle. Das sind 473 Modelle und dauert **mehrere Tage**. Du da
 ./grafik fertig
 ```
 
-**5. Zum Bau-Rechner bringen.** Zwei Wege, nimm immer nur einen.
-
-**Über GitHub:** hier `./hochladen`, auf dem Bau-Rechner im Projektordner `./holen`. Beim ersten Mal richtet `./hochladen` den Zugang mit dir ein.
+**5. Hochladen.** Beim ersten Mal richtet der Befehl den Zugang zu GitHub mit dir ein.
 
 ```bash
-./hochladen
+./grafik-push
 ```
 
-**Oder direkt,** besser für viele 3D-Modelle, denn GitHub behält jede alte Fassung für immer. Beim **ersten Mal** mit Ziel, danach merkt er es sich:
+**6. Auf dem anderen Rechner holen**, im Projektordner:
 
 ```bash
-./grafik schicken dmant@10.10.1.1:/media/raid1/OpenWorldGame
+./grafik-pull
 ```
 
-```bash
-./grafik schicken
-```
-
-Dann auf `datanet` das Spiel neu bauen, vorher `tmux new -As bauen`:
+Dann dort das Spiel neu bauen, vorher `tmux new -As bauen`:
 
 ```bash
-cd /media/raid1/OpenWorldGame && Scripts/alles-bauen.sh grafik
+Scripts/build.sh client
 ```
 
 ---

@@ -1,110 +1,177 @@
 #!/usr/bin/env bash
-# Tauscht nur die fertigen Unreal-Grafiken (Boeden, Baeume, Bauteile) ueber GitHub, ohne Code und ohne neuen Import.
-# Bedienung ueber ./grafik-push (hochladen) und ./grafik-pull (holen). Beide fragen vorher nach und loeschen nie etwas.
-# Die Grafiken liegen bei GitHub neben "main" unter refs/owg/grafik. "git pull" und ./holen laden sie deshalb nicht mit. Es gibt dort immer nur
-# den neuesten Stand und den davor (refs/owg/grafik-vorher), sonst wuerde das Projekt mit jedem Import um hunderte MB wachsen.
-# Nicht dabei: die Figuren in Content/Characters. Sie gehoeren Epic, jeder Rechner holt sie mit Scripts/figur-holen.sh aus seiner Engine.
+# ./grafik-push laedt auf jedem Rechner alle Grafiken hoch, die er hat. ./grafik-pull holt auf jedem Rechner alle Grafiken. Kein Code, keine Rueckfragen.
+# Zwei Sorten:
+#   Vorlagen (Symbole, Modelle, Texturen, SOURCES): liegen in "main" wie alles andere.
+#   Fertige Unreal-Dateien daraus (READY): liegen bei GitHub neben "main" unter refs/owg/fertig/<Kennung der Vorlagen>, immer nur der neueste Satz.
+#     "git pull" laedt sie nicht mit. Gibt es zu den Vorlagen keinen passenden Satz, stellt grafik-pull ihn mit der Engine dieses Rechners selbst her.
+# Nicht dabei: Content/Characters. Die Figuren gehoeren Epic, jeder Rechner holt sie mit Scripts/figur-holen.sh aus seiner Engine.
+# Fuer andere Skripte: "stempel" merkt sich, woraus importiert wurde. "bekannt" nennt geholte Vorlagen, die der eigene Codestand noch nicht kennt,
+# "aufraeumen" nimmt sie zurueck, bevor git sie selbst bringt.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 halt() { printf '\n[HALT] %s\n\n' "$1" >&2; exit 1; }
 MODE="${1:-}"
-case "$MODE" in push|pull) ;; *) halt "Bitte ./grafik-pull oder ./grafik-push benutzen." ;; esac
-FOLDERS=(Content/OWG/World Content/OWG/Nature Content/OWG/Props)
-REF=refs/owg/grafik
+case "$MODE" in push|pull|stempel|bekannt|aufraeumen) ;; *) halt "Bitte ./grafik-pull oder ./grafik-push benutzen." ;; esac
+SOURCES=(Content/OWG/UI Tools/models/natur Tools/models/bauteile Tools/textures/eigene)
+READY=(Content/OWG/World Content/OWG/Nature Content/OWG/Props)
 LIMIT_FILE=$((95 * 1000 * 1000))      # GitHub nimmt keine Datei ueber 100 MB
 LIMIT_ALL=$((1900 * 1000 * 1000))     # und hoechstens 2 GB auf einmal
+STORE="$(git rev-parse --absolute-git-dir)/owg-grafik"
+FETCHED="$STORE/geholt"               # Vorlagen, die grafik-pull oder grafik-push neben dem Codestand abgelegt hat: "BLOB<Tab>PFAD"
+mkdir -p "$STORE"; touch "$FETCHED"
+WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+export LC_ALL=C
+q() { git -c core.quotePath=false "$@"; }
+
+# Alle Listen haben die Form "BLOB<Tab>PFAD"
+in_commit() { q ls-tree -r "$1" -- "${SOURCES[@]}" | awk '{ blob = $3; sub(/^[^\t]*\t/, ""); print blob "\t" $0 }'; }
+in_folder() {
+  q ls-files -co --exclude-standard -- "${@:-${SOURCES[@]}}" | sort -u | while IFS= read -r file; do if [ -f "$file" ]; then printf '%s\n' "$file"; fi; done > "$WORK/namen"
+  git hash-object --stdin-paths < "$WORK/namen" | paste - "$WORK/namen"
+}
+without() { awk 'NR == FNR { seen[$0]; next } !($0 in seen)' "$2" "$1"; }   # Zeilen aus $1, die nicht in $2 stehen
+paths() { cut -f2-; }
+size() { tr '\n' '\0' | xargs -0 -r stat -c %s | awk '{ t += $1 } END { printf "%.0f", t / 1e6 }'; }
+remember() { # neue Eintraege von der Eingabe, je Pfad zaehlt nur der letzte
+  cat "$FETCHED" - | awk -F'\t' '{ last[$2] = $0 } END { for (p in last) print last[p] }' | sort > "$WORK/geholt"
+  mv "$WORK/geholt" "$FETCHED"
+}
+known_here() { # was dieser Rechner nur bekommen hat: zuletzt Geholtes, sonst der eigene Codestand. Alles andere ist hier entstanden.
+  in_commit "$(git merge-base HEAD origin/main)" | awk -F'\t' 'NR == FNR { seen[$2]; print; next } !($2 in seen)' "$FETCHED" -
+}
+id_of_sources() { in_folder Tools/models/natur Tools/models/bauteile Tools/textures/eigene | git hash-object --stdin; }
+have_ready() { [ -f Content/OWG/World/M_Ground.uasset ] && [ -d Content/OWG/Nature ]; }
+have_engine() ( # shellcheck disable=SC1091
+  . Scripts/env.sh; [ -x "$UE_DIR/Engine/Binaries/Linux/UnrealEditor-Cmd" ] )
+
+case "$MODE" in
+  stempel) if have_ready; then id_of_sources > "$STORE/stempel"; fi; exit 0 ;;
+  bekannt|aufraeumen)
+    in_folder > "$WORK/hier"; in_commit HEAD > "$WORK/stand"
+    without "$WORK/hier" "$WORK/stand" | awk 'NR == FNR { seen[$0]; next } $0 in seen' "$FETCHED" - | paths > "$WORK/liste"
+    if [ "$MODE" = bekannt ]; then cat "$WORK/liste"; exit 0; fi
+    paths < "$WORK/stand" > "$WORK/namen_stand"
+    grep -vxFf "$WORK/namen_stand" "$WORK/liste" | tr '\n' '\0' | xargs -0 -r rm -f -- || true
+    { grep -xFf "$WORK/namen_stand" "$WORK/liste" || true; } > "$WORK/zurueck"
+    if [ -s "$WORK/zurueck" ]; then git --literal-pathspecs restore --worktree --source=HEAD --pathspec-from-file="$WORK/zurueck"; fi
+    : > "$FETCHED"
+    exit 0 ;;
+esac
 
 if [ "$MODE" = push ]; then
   # shellcheck source=Scripts/github-zugang.sh
   . Scripts/github-zugang.sh
 fi
-
-# Eigene Ablage neben dem Projekt, damit weder "git status" noch Git LFS etwas davon merken
 URL="$(git remote get-url origin)"
-STATE="$(git log -1 --format=%h)"
+get_main() { git fetch -q origin "+main:refs/remotes/origin/main" || halt "GitHub ist nicht erreichbar, oder dieser Rechner darf nicht lesen."; }
+echo "Frage GitHub ..."
+get_main
+online="$(git ls-remote "$URL" 'refs/owg/fertig/*')"
+
+# Fuer die fertigen Dateien eine eigene Ablage, damit weder "git status" noch Git LFS etwas davon merken
 SSH_COMMAND="$(git config core.sshCommand || true)"
 [ -z "$SSH_COMMAND" ] || export GIT_SSH_COMMAND="$SSH_COMMAND"
-STORE="$(git rev-parse --absolute-git-dir)/owg-grafik"
-[ -d "$STORE" ] || git init -q --bare "$STORE"
-mkdir -p "$STORE/info"
-echo '* -text -filter -diff -merge' > "$STORE/info/attributes"
-g() { git --git-dir="$STORE" --work-tree="$PWD" "$@"; }
-g config core.bare false
-g config gc.auto 0
-rm -f "$STORE/index" "$STORE/index.lock"
-
-echo "Frage GitHub ..."
-online="$(g ls-remote "$URL" "$REF")" || halt "GitHub ist nicht erreichbar, oder dieser Rechner darf nicht lesen."
-online="${online%%[[:space:]]*}"
-if [ -n "$online" ]; then
-  g cat-file -e "$online^{tree}" 2>/dev/null && g rev-parse -q --verify refs/online >/dev/null && [ "$(g rev-parse refs/online)" = "$online" ] ||
-    g fetch --progress --depth 1 "$URL" "+$REF:refs/online" || halt "Das Holen ist abgebrochen. Einfach noch einmal starten."
-  g read-tree "$online"
-  g update-index -q --refresh >/dev/null || true
-fi
-
-# Liest "GROESSE ORDNER/..." und zeigt je Ordner Anzahl und Groesse
-show() {
-  awk '{ split($2, p, "/"); d = p[1] "/" p[2] "/" p[3]; n[d]++; b[d] += $1; t += $1 }
-    END { for (d in n) printf "  %5d Dateien  %6.0f MB  %s\n", n[d], b[d] / 1e6, d; printf "  Zusammen %.0f MB\n", t / 1e6 }' | sort
+BOX="$STORE/ablage"
+g() { git --git-dir="$BOX" --work-tree="$PWD" "$@"; }
+open_box() { # nach jedem Lauf wieder weg, sonst laege jede Datei doppelt auf der Platte
+  rm -rf "$BOX"; git init -q --bare "$BOX"; mkdir -p "$BOX/info"
+  echo '* -text -filter -diff -merge' > "$BOX/info/attributes"
+  g config core.bare false; g config core.compression 1
+  trap 'rm -rf "$WORK" "$BOX"' EXIT
 }
-ask() { local answer; read -r -p "$1 (j/n) " answer || answer=n; [[ "$answer" =~ ^[jJyY] ]] || halt "Nichts kopiert, nichts veraendert."; }
 
 if [ "$MODE" = pull ]; then
-  [ -n "$online" ] || halt "Auf GitHub liegen noch keine Grafiken. Auf dem Rechner, der sie hat (datanet), zuerst:  ./grafik-push"
-  changed="$(g diff-files --name-only)"
-  if [ -z "$changed" ]; then
-    echo "Schon alles da, nichts zu tun."
-  else
-    echo "=== Das wird geholt  ($(g log -1 --format=%s "$online"))"
-    g ls-files -s | awk '{print $2, $4}' > "$STORE/liste"
+  # 1. Vorlagen
+  in_folder > "$WORK/hier"; in_commit origin/main > "$WORK/dort"
+  without "$WORK/dort" "$WORK/hier" > "$WORK/holen"
+  if [ -s "$WORK/holen" ]; then
+    paths < "$WORK/holen" > "$WORK/liste"
+    # Eigenes, das noch nirgends hochgeladen ist, wandert zur Seite.
+    known_here > "$WORK/fremd"
+    without "$WORK/hier" "$WORK/fremd" | paths > "$WORK/eigen"
+    old="Dist/grafik-vorher-$(date +%F-%H%M%S)"; moved=0
     while IFS= read -r file; do
-      echo "$(g cat-file -s "$(awk -v f="$file" '$2 == f {print $1}' "$STORE/liste")") $file"
-    done <<<"$changed" | show
-    old="Dist/grafik-vorher-$(date +%F-%H%M%S)"
-    mapfile -t replaced < <(g diff-files --name-only --diff-filter=M)
-    [ "${#replaced[@]}" -eq 0 ] || echo "  ${#replaced[@]} davon gibt es hier schon anders. Die bisherigen werden in $old aufgehoben."
-    ask "Holen?"
-    for file in "${replaced[@]}"; do mkdir -p "$old/$(dirname "$file")"; mv -- "$file" "$old/$file"; done
-    g checkout-index --stdin <<<"$changed" || halt "Nicht alle Dateien konnten geschrieben werden. Ist die Platte voll?  df -h ."
+      mkdir -p "$old/$(dirname "$file")"; mv -- "$file" "$old/$file"; moved=$((moved + 1))
+    done < <(grep -xFf "$WORK/liste" "$WORK/eigen" || true)
+    [ "$moved" -eq 0 ] || echo "$moved eigene Dateien waren noch nicht hochgeladen. Sie liegen jetzt in $old"
+    git --literal-pathspecs restore --worktree --source=origin/main --pathspec-from-file="$WORK/liste" || halt "Nicht alle Dateien konnten geschrieben werden. Ist die Platte voll?  df -h ."
+    remember < "$WORK/holen"
+    echo "Bilder und Modelle: $(wc -l < "$WORK/liste") neue Dateien geholt."
+  else
+    echo "Bilder und Modelle: schon auf dem neuesten Stand."
   fi
-  g update-ref refs/abgeglichen "$online"
-  if [ -x Scripts/figur-holen.sh ]; then Scripts/figur-holen.sh || true; fi
-  printf '\nGRAFIKEN SIND DA.  Sichtbar werden sie nach dem Bauen:  Scripts/build.sh client\n'
+
+  # 2. Fertige Unreal-Dateien: passen schon, liegen auf GitHub, oder selbst herstellen
+  id="$(id_of_sources)"
+  if have_ready && [ "$(cat "$STORE/stempel" 2>/dev/null || true)" = "$id" ]; then
+    echo "Unreal-Dateien: schon auf dem neuesten Stand."
+  elif grep -q "refs/owg/fertig/$id\$" <<<"$online"; then
+    echo "Unreal-Dateien: hole sie von GitHub ..."
+    open_box
+    g fetch --progress --depth 1 "$URL" "+refs/owg/fertig/$id:refs/online" || halt "Das Holen ist abgebrochen. Einfach noch einmal starten:  ./grafik-pull"
+    g read-tree refs/online
+    g checkout-index -a -f || halt "Nicht alle Dateien konnten geschrieben werden. Ist die Platte voll?  df -h ."
+    echo "$id" > "$STORE/stempel"
+  elif have_engine; then
+    echo "Unreal-Dateien: stelle ich jetzt hier mit der Engine her. Das dauert, eventuell kommt mehrmals die Frage nach deinem Passwort."
+    if ! { Scripts/import-textures.sh && Scripts/import-nature.sh; }; then halt "Der Import hat nicht geklappt. Schick Claude diese Ausgabe."; fi
+    id_of_sources > "$STORE/stempel"
+  else
+    printf '\nALLES GEHOLT.  Dieser Rechner hat keine Unreal Engine, mehr ist hier nicht zu tun.\n'
+    exit 0
+  fi
+  if [ -x Scripts/figur-holen.sh ] && have_engine; then Scripts/figur-holen.sh || true; fi
+  printf '\nALLE GRAFIKEN SIND DA.  Sichtbar werden sie nach dem Bauen:  Scripts/build.sh client\n'
   exit 0
 fi
 
-here=(); for folder in "${FOLDERS[@]}"; do if [ -d "$folder" ]; then here+=("$folder"); fi; done
-[ "${#here[@]}" -gt 0 ] || halt "Hier gibt es keine fertigen Grafiken. Entweder holen mit ./grafik-pull oder selbst machen mit Scripts/alles-bauen.sh grafik"
-big="$(find "${here[@]}" -type f -size +"$LIMIT_FILE"c)"
-[ -z "$big" ] || halt "Zu gross fuer GitHub (hoechstens 95 MB je Datei):"$'\n'"$big"
+# ---- push, 1. Vorlagen: ein Commit direkt auf dem neuesten "main", der eigene Codestand bleibt, wie er ist
+for try in 1 2 3; do
+  in_folder > "$WORK/hier"; in_commit origin/main > "$WORK/dort"
+  known_here | cat - "$WORK/dort" > "$WORK/fremd"
+  without "$WORK/hier" "$WORK/fremd" > "$WORK/neu"
+  if ! [ -s "$WORK/neu" ]; then echo "Bilder und Modelle: auf GitHub ist schon alles."; break; fi
+  paths < "$WORK/neu" > "$WORK/liste"
+  big="$(tr '\n' '\0' < "$WORK/liste" | xargs -0 -r stat -c '%s %n' | awk -v m="$LIMIT_FILE" '$1 > m')"
+  [ -z "$big" ] || halt "Zu gross fuer GitHub (hoechstens 95 MB je Datei):"$'\n'"$big"
+  echo "Bilder und Modelle: lade $(wc -l < "$WORK/liste") Dateien hoch ($(size < "$WORK/liste") MB) ..."
+  rm -f "$WORK/index"
+  GIT_INDEX_FILE="$WORK/index" git read-tree origin/main
+  GIT_INDEX_FILE="$WORK/index" git --literal-pathspecs add -f --pathspec-from-file="$WORK/liste"
+  tree="$(GIT_INDEX_FILE="$WORK/index" git write-tree)"
+  export GIT_AUTHOR_NAME=OpenWorldGame GIT_AUTHOR_EMAIL=owg@localhost GIT_COMMITTER_NAME=OpenWorldGame GIT_COMMITTER_EMAIL=owg@localhost
+  new="$(git commit-tree "$tree" -p origin/main -m "Grafiken von $(hostname), $(date '+%d.%m.%Y %H:%M')")"
+  if git push -q origin "$new:refs/heads/main"; then
+    git update-ref refs/remotes/origin/main "$new"
+    remember < "$WORK/neu"
+    break
+  fi
+  [ "$try" -lt 3 ] || halt "Das Hochladen klappt gerade nicht. Einfach spaeter noch einmal:  ./grafik-push"
+  sleep 3; get_main   # jemand war schneller
+done
 
-echo "Sammle die Grafiken, das kann einige Minuten dauern ..."
-# --ignore-removal: Was hier fehlt, bleibt auf GitHub trotzdem erhalten.
-g add -f --ignore-removal -- "${here[@]}"
-empty="$(g hash-object -t tree -w /dev/null)"
-base="${online:-$empty}"
-changed="$(g diff-index --cached --name-only "$base")"
-if [ -z "$changed" ]; then g update-ref refs/abgeglichen "$online"; echo "Auf GitHub ist schon alles davon, nichts zu tun."; exit 0; fi
-echo "=== Das wird hochgeladen (oeffentlich sichtbar)"
-xargs -d '\n' stat -c '%s %n' <<<"$changed" | show
-total="$(xargs -d '\n' stat -c %s <<<"$changed" | awk '{t += $1} END {printf "%.0f", t}')"
-[ "$total" -le "$LIMIT_ALL" ] || halt "Zusammen $((total / 1000000)) MB, GitHub nimmt hoechstens 2 GB auf einmal. Schick Claude diese Ausgabe."
-swapped="$(g diff-index --cached --name-only --diff-filter=M "$base" | wc -l)"
-if [ "$swapped" -gt 0 ]; then
-  echo "  $swapped davon ersetzen eine andere Fassung auf GitHub."
-  if [ "$(g rev-parse -q --verify refs/abgeglichen || true)" != "$online" ]; then
-    echo "  ACHTUNG: Ein anderer Rechner hat inzwischen etwas hochgeladen, das hier noch fehlt. Im Zweifel n druecken und zuerst ./grafik-pull starten."
+# ---- push, 2. fertige Unreal-Dateien, falls es sie hier passend zu den Vorlagen gibt
+id="$(id_of_sources)"
+if grep -q "refs/owg/fertig/$id\$" <<<"$online"; then
+  echo "Unreal-Dateien: auf GitHub ist schon alles."
+elif ! have_ready; then
+  echo "Unreal-Dateien: hat dieser Rechner nicht, das ist in Ordnung."
+elif [ "$(cat "$STORE/stempel" 2>/dev/null || true)" != "$id" ]; then
+  echo "Unreal-Dateien: hier sind sie aelter als die Bilder und Modelle, deshalb lasse ich sie weg. ./grafik-pull stellt neue her."
+else
+  here=(); for folder in "${READY[@]}"; do if [ -d "$folder" ]; then here+=("$folder"); fi; done
+  total="$(find "${here[@]}" -type f -printf '%s\n' | awk '{ t += $1 } END { printf "%.0f", t }')"
+  if [ -n "$(find "${here[@]}" -type f -size +"$LIMIT_FILE"c)" ] || [ "$total" -gt "$LIMIT_ALL" ]; then
+    echo "Unreal-Dateien: zu gross fuer GitHub ($((total / 1000000)) MB). Nicht schlimm, ./grafik-pull stellt sie auf dem anderen Rechner selbst her."
+  else
+    echo "Unreal-Dateien: lade $((total / 1000000)) MB hoch, das kann dauern ..."
+    open_box
+    g add -f -- "${here[@]}"
+    new="$(GIT_AUTHOR_NAME=OpenWorldGame GIT_AUTHOR_EMAIL=owg@localhost GIT_COMMITTER_NAME=OpenWorldGame GIT_COMMITTER_EMAIL=owg@localhost \
+      g commit-tree "$(g write-tree)" -m "Unreal-Dateien von $(hostname), $(date '+%d.%m.%Y %H:%M')")"
+    refs=("$new:refs/owg/fertig/$id")
+    while read -r _ name; do [ -z "$name" ] || refs+=(":$name"); done <<<"$online"
+    g push --progress "$URL" "${refs[@]}" || halt "Das Hochladen der Unreal-Dateien hat nicht geklappt. Einfach noch einmal starten:  ./grafik-push"
   fi
 fi
-ask "Hochladen?"
-new="$(GIT_AUTHOR_NAME=OpenWorldGame GIT_AUTHOR_EMAIL=owg@localhost GIT_COMMITTER_NAME=OpenWorldGame GIT_COMMITTER_EMAIL=owg@localhost \
-  g commit-tree "$(g write-tree)" -m "Grafiken von $(hostname), $(date '+%d.%m.%Y %H:%M'), Code $STATE")"
-refs=("+$new:$REF"); [ -z "$online" ] || refs+=("+$online:$REF-vorher")
-# lease: bricht ab, falls genau jetzt ein anderer Rechner hochlaedt
-g push --progress --force-with-lease="$REF:$online" "$URL" "${refs[@]}" ||
-  halt "Das Hochladen hat nicht geklappt. Einfach noch einmal starten. Kommt es wieder, schick Claude diese Ausgabe."
-g update-ref refs/online "$new"
-g update-ref refs/abgeglichen "$new"
-g prune --expire=now || true
-printf '\nGRAFIKEN HOCHGELADEN.  Auf dem anderen Rechner jetzt:  ./grafik-pull\n'
+printf '\nALLES HOCHGELADEN.  Auf jedem anderen Rechner:  ./grafik-pull\n'

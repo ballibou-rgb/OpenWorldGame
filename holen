@@ -6,6 +6,8 @@ halt() { printf '\n[HALT] %s\n\n' "$1" >&2; exit 1; }
 [ "$(git branch --show-current)" = main ] || halt "Hier ist gerade nicht der Stand 'main' aktiv. Schick Claude die Ausgabe von:  git status"
 git fetch -q origin main || halt "GitHub ist nicht erreichbar, oder dieser Rechner darf nicht lesen."
 
+# Was ./grafik-pull schon vorab geholt hat, bringt git jetzt selbst.
+Scripts/grafik-tausch.sh aufraeumen
 # Kam eine Datei schon mit ./grafik schicken an, wuerde git abbrechen. Sie wandert deshalb zur Seite, geloescht wird nichts.
 ASIDE="Dist/vor-holen-$(date +%F-%H%M%S)"; moved=0
 while IFS= read -r -d '' file; do

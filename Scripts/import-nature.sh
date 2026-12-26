@@ -24,3 +24,5 @@ fi
 grep -E "OWG:.*(ohne|:.*:)" "$LOG" | sed 's/^.*OWG:/Hinweis:/' | sort -u | head -n 10 || true
 echo "Fertig: $(cat "$RESULT") in Content/OWG"
 rm -f "$RESULT"
+# Merkt sich, aus welchen Vorlagen das entstand, damit ./grafik-push und ./grafik-pull wissen, ob es noch passt.
+"$ROOT/Scripts/grafik-tausch.sh" stempel || true

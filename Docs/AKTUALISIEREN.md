@@ -14,10 +14,9 @@ ComfyUI sind davon unabhängig und kommen später dazu, siehe `COMFYUI.md`.
 **Dateien zwischen den Rechnern:** `./hochladen` veröffentlicht alles Neue eines Rechners auf GitHub, `./holen` holt es auf einem anderen und sagt, was zu bauen ist.
 Nicht dabei: das fertige Spiel (`Dist`, zu groß, siehe Schritt 3), Spielstände, `Config/DefaultEngine.ini` und die großen Originale in `~/owg-bilder`.
 
-**Nur die Grafiken:** Fertig importierte Böden, Bäume und Bauteile kommen mit `./holen` nicht mit. Fehlen sie auf einem Rechner, der selbst baut (einfarbiger Boden,
-Kegel statt Bäume): Auf dem Rechner, der sie hat, `./grafik-push`, auf dem anderen `./grafik-pull`, danach dort `Scripts/build.sh client`. Beides läuft über GitHub,
-ändert keinen Code, fragt vorher nach und löscht nichts. GitHub behält nur den neuesten Stand und den davor. Die Figuren sind nicht dabei, sie gehören Epic:
-Jeder Rechner holt sie mit `Scripts/figur-holen.sh` aus seiner eigenen Engine.
+**Nur die Grafiken, auf jedem Rechner gleich:** `./grafik-push` lädt alle Grafiken dieses Rechners zu GitHub hoch, `./grafik-pull` holt alle Grafiken von GitHub. Der
+Code bleibt, wie er ist. Hat der Rechner die Engine, macht `./grafik-pull` auch die Unreal-Dateien fertig: entweder liegen sie schon auf GitHub, oder er stellt sie
+selbst her. Danach nur noch `Scripts/build.sh client`. Die Figuren gehören Epic und kommen nicht über GitHub, sondern aus der Engine des Rechners.
 
 ## 1. datanet: bauen
 **Belastung:** mehrere Stunden 3 von 4 Threads und bis etwa 14 GB RAM, dazu rund 400 MB Download beim ersten Mal. Die RAM-Grenze schützt die anderen Dienste.

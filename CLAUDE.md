@@ -3,7 +3,7 @@
 Servergestütztes Open-World-Survival-Spiel in Unreal Engine 5.8.4 (C++), Stil *Valheim*, mit drei Epochen
 (Rom, Mittelalter, Wikinger). Stand und Phasen: `Docs/STATUS.md`. Entscheidungen zum Spiel: `Docs/ENTSCHEIDUNGEN.md`.
 Linux-Pakete und RAM-Grenze: `Docs/LINUX.md`. Alles neu bauen: `Docs/AKTUALISIEREN.md`. Figuren: `Docs/FIGUR.md`. Grafiken: `Docs/GRAFIK-EINFACH.md`
-(Befehl `./grafik`, für den Nutzer; `./hochladen` und `./holen` tauschen Dateien über GitHub, `./grafik-push` und `./grafik-pull` nur die importierten Grafiken, ebenfalls über GitHub) und `Docs/COMFYUI.md` (Einzelheiten). Welt und Grundlage der Geschichte: `Docs/SPIELWELT.md`.
+(Befehl `./grafik`, für den Nutzer; `./hochladen` und `./holen` tauschen Dateien über GitHub, `./grafik-push` und `./grafik-pull` nur die Grafiken, auf jedem Rechner gleich) und `Docs/COMFYUI.md` (Einzelheiten). Welt und Grundlage der Geschichte: `Docs/SPIELWELT.md`.
 **Verbindliche Geschichte und Texte: `Docs/Geschichte/`** (zuerst `1-masterplan.md`), im Spiel in `Texts.json`, `Masters.json`, `Quests.json`, `Effects.json`.
 **Verbindliche Vorgabe für Rohstoffe, Ränge, Berufe, Werkzeug, Ketten und Tiere: `Docs/Spielsystem/`**, Umsetzung und Abweichungen in `STAND.md` dort.
 

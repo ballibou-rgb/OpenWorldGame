@@ -18,6 +18,9 @@ halt() { printf '\n[HALT] %s\n\n' "$1" >&2; exit 1; }
 
 git add -A -- . "$KEEP"
 trap 'git reset -q' EXIT   # Bei jedem Abbruch bleibt alles, wie es war.
+# Mit ./grafik-pull Geholtes ist schon auf GitHub.
+known="$(Scripts/grafik-tausch.sh bekannt)"
+[ -z "$known" ] || git --literal-pathspecs reset -q --pathspec-from-file=- <<<"$known"
 total=0; big=""; secret=""
 while IFS= read -r -d '' file; do
   size=$(stat -c %s "$file"); total=$((total + size))
@@ -42,6 +45,7 @@ else
   trap - EXIT
 fi
 
+Scripts/grafik-tausch.sh aufraeumen
 for try in 1 2 3; do
   if ! git pull -q --rebase --autostash origin main; then
     git rebase --abort 2>/dev/null || true
