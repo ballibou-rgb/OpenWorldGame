@@ -37,6 +37,7 @@ Damit siehst du früh alles einmal im Spiel. Die 3D-Modelle können dabei grob o
 ```
 
 `--fast` und `--gut` gehen hinter jedem `neu`, zum Beispiel `./grafik neu 3d tiere --fast`. `--fast` geht auch bei `versuch` und `3d`.
+**Noch schneller:** `--blitz` rechnet die 3D-Modelle zusätzlich mit halber Auflösung. Die Farben können dabei leiden, deshalb erst eines probieren: `./grafik 3d Wolf --blitz`.
 Wie viel noch „nur schnell“ ist, zeigt `./grafik stand`. Das gute Bild wird ähnlich wie das schnelle, aber nicht genau gleich.
 
 **Fehlt ComfyUI eine Modelldatei, lädt `./grafik` sie selbst.** Beim ersten 3D-Lauf sind das etwa 8 GB.

@@ -19,7 +19,7 @@ MODELS = {"bauteile": "Buildables", "tiere": "Animals", "menschen": "People", "p
 GROUPS = {"waffen": ("Weapon",), "kleidung": ("Clothing",), "werkzeug": ("Tool",), "essen": ("Food",), "pflanzen": ("Crop", "Fiber", "Wood"), "medizin": ("Alchemy",),
           "tierisches": ("AnimalProduct",), "steine": ("Stone", "Ore"), "material": ("Material", "Liquid"), "werkstaetten": ("Handwerk",)}
 
-# Aus --fast oder --gut hinter dem Befehl, setzt main()
+# Aus --fast, --blitz oder --gut hinter dem Befehl, setzt main()
 SPEED = ""
 
 HELP = """
@@ -46,6 +46,7 @@ SO GEHT'S  (immer im Ordner OpenWorldGame)
   SCHNELL ODER GUT - hinten anhaengen, geht bei neu, versuch und 3d
     ./grafik neu alles --fast   alles einmal schnell, nur 4 Durchlaeufe je Bild und Modell
     ./grafik neu 3d --fast      nur die 3D-Modelle schnell
+    ./grafik neu 3d --blitz     noch schneller: halbe Aufloesung, nur bei 3D anders als --fast
     ./grafik neu alles --gut    danach alles Schnelle durch gute Fassungen ersetzen
     Fehlende Modelldateien fuer ComfyUI laedt der Befehl selbst.
 
@@ -90,9 +91,14 @@ def tool(name, *arguments, **options):
     return run(sys.executable, "-B", HERE / name, *arguments, "--out", OUT, "--url", URL, **options)
 
 
+def speed_flags(name):
+    """generate.py kennt kein --blitz, dort ist es dasselbe wie --fast."""
+    return {"fast": ["--fast"], "blitz": ["--blitz" if name == "modelle.py" else "--fast"]}.get(SPEED, [])
+
+
 def paint(name, *arguments):
     """generate.py oder modelle.py, je nach --fast oder --gut. Gut heisst: Fehlendes malen, dann Schnelles ersetzen."""
-    tool(name, *arguments, *(["--fast"] if SPEED == "fast" else []))
+    tool(name, *arguments, *speed_flags(name))
     if SPEED == "gut":
         tool(name, *arguments, "--improve")
 
@@ -106,7 +112,7 @@ def need_files(*tags):
 
 def need_painting():
     need_comfy()
-    need_files("malen", *(["schnell"] if SPEED == "fast" else []))
+    need_files("malen", *(["schnell"] if SPEED in ("fast", "blitz") else []))
 
 
 def need_models():
@@ -243,7 +249,7 @@ def tell_next(section, name, shown):
 def try_again(section, name, shown):
     need_painting()
     before = set(variants(OUT / section, name))
-    tool("generate.py", section, "--only", name, "--variants", 4, *(["--fast"] if SPEED == "fast" else []))
+    tool("generate.py", section, "--only", name, "--variants", 4, *speed_flags("generate.py"))
     new = sorted(set(variants(OUT / section, name)) - before)
     print(f"\nNeue Versuche: {', '.join(map(str, new))}\nAnsehen:    ./grafik zeigen\nAuswaehlen: ./grafik nimm {shown} {new[0] if new else 1}")
 
@@ -311,7 +317,7 @@ def model_again(section, name, shown):
     need_models()
     folder = OUT / "Modelle"
     before = variants_glb(folder, name)
-    tool("modelle.py", "--only", name, *(["--variants", 1] if before else []), *(["--fast"] if SPEED == "fast" else []))
+    tool("modelle.py", "--only", name, *(["--variants", 1] if before else []), *speed_flags("modelle.py"))
     new = [number for number in variants_glb(folder, name) if number not in before]
     if before and new:
         swap(folder, name, new[0], ".glb")
@@ -444,17 +450,17 @@ def own_picture(section, name, shown, path):
 
 def main():
     global SPEED
-    known = {"--fast": "fast", "--schnell": "fast", "--gut": "gut"}
+    known = {"--fast": "fast", "--schnell": "fast", "--blitz": "blitz", "--gut": "gut"}
     flags, words = [w for w in sys.argv[1:] if w.startswith("--")], [w for w in sys.argv[1:] if not w.startswith("--")]
     if flags and (len(flags) > 1 or flags[0] not in known):
-        stop(f"{' '.join(flags)} kenne ich nicht. Es gibt --fast und --gut, immer nur eines davon.")
+        stop(f"{' '.join(flags)} kenne ich nicht. Es gibt --fast, --blitz und --gut, immer nur eines davon.")
     SPEED = known[flags[0]] if flags else ""
     command = plain(words.pop(0)) if words else "hilfe"
     if command in ("hilfe", "help", "h"):
         print(HELP)
         return
     if SPEED and command not in ("neu", "versuch", "versuche", "nochmal", "3d"):
-        stop("--fast und --gut gehen nur bei neu, versuch und 3d.")
+        stop("--fast, --blitz und --gut gehen nur bei neu, versuch und 3d.")
     names, prompts = load_names()
     if command == "neu":
         make(words, names)

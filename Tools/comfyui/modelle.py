@@ -6,6 +6,7 @@ modelle.py --only Workbench Chest     nur diese
 modelle.py                            alle, die noch fehlen
 modelle.py --only Chest --variants 2  zwei weitere Versuche, sie heissen Chest_2.glb und Chest_3.glb
 modelle.py --fast                     nur 4 Durchlaeufe je Schritt, gut zum Ausprobieren
+modelle.py --blitz                    wie --fast, dazu halbe Aufloesung ohne die zweite Stufe, am schnellsten
 modelle.py --improve                  schnelle Modelle neu und richtig, ebenso alle, deren Bild inzwischen neuer ist
 Eingang: ~/owg-bilder/Buildables, Animals, People oder Nature/<Name>.png   Ergebnis: ~/owg-bilder/Modelle/<Name>.glb, danach Tools/models/bauteile.py
 """
@@ -72,7 +73,14 @@ def workflow(image, seed, args):
         graph["geometry"] = node("MoGeInference", moge_model=["depth", 0], image=["crop", 0], resolution_level=9, fov_x_degrees=0.0, batch_size=4, force_projection=True, apply_mask=True, refine_steps=3)
         graph["angle"] = node("MoGeGeometryToFOV", moge_geometry=["geometry", 0], axis="horizontal", unit="degrees")
         graph["view"] = node("Pixal3DConditioning", clip_vision_model=["eyes", 0], image=["crop", 0], camera_angle_x=["angle", 0])
+    if args.blitz:
+        # Ohne die Verfeinerung von 512 auf 1024. Form und Farbe rechnen dann mit etwa einem Viertel der Punkte.
+        del graph["b5"], graph["b6"]
+        graph["b7"]["inputs"]["samples"] = ["b4", 0]
+        graph["c1"]["inputs"].update(positive=["b3", 0], negative=["b3", 1], shape_latent=["b4", 0])
     graph.update(finish(["b7", 0], ["c3", 0], args.triangles, 1024 if args.fast else 2048))
+    if args.blitz:
+        graph["d1"]["inputs"]["resolution"] = 256
     return graph
 
 
@@ -147,10 +155,12 @@ def main():
     parser.add_argument("--triangles", type=int, default=15000, help="Dreiecke in der Nahansicht")
     parser.add_argument("--pixal", action="store_true", help="Pixal3D statt TRELLIS.2: naeher am Bild, das Modell steht aber oft schief")
     parser.add_argument("--fast", action="store_true", help=f"nur {FAST_STEPS} Durchlaeufe je Schritt")
+    parser.add_argument("--blitz", action="store_true", help="wie --fast, dazu halbe Aufloesung")
     parser.add_argument("--improve", action="store_true", help="schnelle und veraltete Modelle durch gute ersetzen")
     parser.add_argument("--out", type=Path, default=Path.home() / "owg-bilder")
     parser.add_argument("--url", default="http://127.0.0.1:8188")
     args = parser.parse_args()
+    args.fast |= args.blitz
     if args.variants and args.only is wanted:
         parser.error("--variants geht nur zusammen mit --only")
     if args.improve and (args.fast or args.variants):
