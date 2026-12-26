@@ -2,6 +2,8 @@
 
 Entwurf vom 26.12., mit dem Nutzer noch **nicht** abgestimmt und noch nicht gebaut. Offene Fragen stehen unten.
 
+Technischer Aufbau mit Zentrale, Agent und automatischen Servern: `ZENTRALE.md`.
+
 ## Heute
 Der Client denkt sich einen Schlüssel selbst aus und schickt ihn unverschlüsselt an den Spielserver. Der nimmt jeden, der richtig aussieht.
 Das ist nur zum Testen im eigenen Netz geeignet.
