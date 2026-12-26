@@ -5,6 +5,7 @@
 #include "OWGTypes.h"
 #include "OWGCharacter.generated.h"
 
+class AOWGBuilding;
 class UInputAction;
 class UInputMappingContext;
 class UOWGInventoryComponent;
@@ -49,6 +50,10 @@ public:
 	void SetMoveSpeed(float Speed);
 	TOptional<FOWGTamedAnimalRecord> RiddenAnimal;
 	TOptional<FOWGBuildingRecord> SailedBoat;
+
+	/** Steuerruder, an dem die Figur steht. Setzt nur der Server, sieht nur der Spieler selbst. */
+	UPROPERTY(ReplicatedUsing = OnRep_Helm)
+	TObjectPtr<AOWGBuilding> Helm;
 
 	/** Nur Server */
 	bool bSprinting = false;
@@ -123,6 +128,11 @@ private:
 	void HeavyAttack();
 	void StartBlock();
 	void StopBlock();
+	void StopMoving();
+	/** Beides -1, 0 oder 1 */
+	void Steer(int32 Throttle, int32 Turn);
+	/** Zuletzt an den Server geschickt: Fahrt und Ruder */
+	FIntPoint SentSteering = FIntPoint(0, 0);
 	/** Springt oder rollt beim Blocken zur Seite */
 	void JumpOrDodge();
 	void CommandPets();
@@ -153,6 +163,9 @@ private:
 	void ServerInteract(FName SelectedItem);
 
 	UFUNCTION(Server, Reliable)
+	void ServerSteer(int32 Throttle, int32 Turn);
+
+	UFUNCTION(Server, Reliable)
 	void ServerAttack(bool bHeavy);
 
 	/** Spannen beginnt und endet auf dem Server, damit niemand sofort voll gespannt schiesst. */
@@ -174,6 +187,8 @@ private:
 
 	bool bWantsBlock = false;
 
+	UFUNCTION()
+	void OnRep_Helm();
 	UFUNCTION()
 	void OnRep_Appearance();
 	UFUNCTION()

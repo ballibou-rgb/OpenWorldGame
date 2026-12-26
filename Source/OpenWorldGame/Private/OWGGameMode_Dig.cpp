@@ -420,7 +420,7 @@ FString AOWGGameMode::FindDigObstacle(const FGuid& Self, const FOWGDig& Dig) con
 	for (const AOWGBuilding* Building : Buildings)
 	{
 		const FOWGBuildableRow* Row = Building->GetRow();
-		if (FVector::Dist(Building->GetActorLocation(), Dig.GetCenter()) > Reach + FMath::Max(Row->SizeX, Row->SizeY) * 50.0)
+		if (!Building->GetShip() && FVector::Dist(Building->GetActorLocation(), Dig.GetCenter()) > Reach + FMath::Max(Row->SizeX, Row->SizeY) * 50.0)
 		{
 			continue;
 		}

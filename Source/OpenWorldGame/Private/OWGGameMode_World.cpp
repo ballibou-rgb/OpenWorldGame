@@ -21,6 +21,7 @@
 #include "OWGPlayerController.h"
 #include "OWGResourceNode.h"
 #include "OWGServerConfig.h"
+#include "OWGShip.h"
 #include "OWGTerrainChunk.h"
 #include "OWGVitalsComponent.h"
 #include "OWGWorldGenerator.h"
@@ -265,14 +266,48 @@ void AOWGGameMode::RespawnNode(AOWGResourceNode* Node)
 
 AOWGBuilding* AOWGGameMode::SpawnBuilding(const FOWGBuildingRecord& Record)
 {
-	const FTransform Transform(FRotator(0.0, Record.Yaw, 0.0), Record.Location);
+	AOWGShip* Ship = FindShip(Record.Ship);
+	const FTransform Place(FRotator(0.0, Record.Yaw, 0.0), Record.Location);
+	const FTransform Transform = Ship ? Place * Ship->GetActorTransform() : Place;
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const bool bKeel = Data.Find<FOWGBuildableRow>(Data.Buildables, Record.Type)->Function == EOWGBuildFunction::Keel;
 	AOWGBuilding* Building = GetWorld()->SpawnActorDeferred<AOWGBuilding>(
-		AOWGBuilding::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		bKeel ? AOWGShip::StaticClass() : AOWGBuilding::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	Building->InitBuilding(Record);
 	Building->FinishSpawning(Transform);
-	Building->bGrounded = FOWGPlacement::IsOnTerrain(GetWorld(), *Building->GetRow(), Record.Location, Record.Yaw);
+	if (Ship)
+	{
+		Building->PutOnShip(*Ship);
+	}
+	// Der Kiel ist fuer das, was darauf steht, der feste Boden.
+	Building->bGrounded = bKeel || (!Ship && FOWGPlacement::IsOnTerrain(GetWorld(), *Building->GetRow(), Record.Location, Record.Yaw));
 	Buildings.Add(Building);
 	return Building;
+}
+
+AOWGShip* AOWGGameMode::FindShip(const FGuid& Id) const
+{
+	for (AOWGBuilding* Building : Buildings)
+	{
+		if (Id.IsValid() && Building->GetRecord().Id == Id)
+		{
+			return Cast<AOWGShip>(Building);
+		}
+	}
+	return nullptr;
+}
+
+void AOWGGameMode::SaveShips(bool bAll)
+{
+	for (AOWGBuilding* Building : Buildings)
+	{
+		AOWGShip* Ship = Cast<AOWGShip>(Building);
+		if (Ship && Ship->bUnsaved && (bAll || !Ship->IsMoving()))
+		{
+			// Die Teile darauf stehen relativ zum Kiel in der Datenbank, also genuegt er.
+			Ship->bUnsaved = !Database.SaveBuilding(Ship->GetRecord());
+		}
+	}
 }
 
 void AOWGGameMode::SpawnBuildings()
@@ -280,12 +315,16 @@ void AOWGGameMode::SpawnBuildings()
 	TArray<FOWGBuildingRecord> Records;
 	Database.LoadBuildings(Records);
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
-	for (const FOWGBuildingRecord& Record : Records)
+	// Zuerst die Kiele, sonst faende das, was darauf steht, sein Schiff nicht.
+	for (const bool bOnShip : { false, true })
 	{
-		// Bauteile, die ein Update aus den Daten entfernt hat, bleiben in der Datenbank, erscheinen aber nicht.
-		if (Data.Find<FOWGBuildableRow>(Data.Buildables, Record.Type))
+		for (const FOWGBuildingRecord& Record : Records)
 		{
-			SpawnBuilding(Record);
+			// Bauteile, die ein Update aus den Daten entfernt hat, bleiben in der Datenbank, erscheinen aber nicht. Teile ohne ihr Schiff ebenso.
+			if (Record.Ship.IsValid() == bOnShip && Data.Find<FOWGBuildableRow>(Data.Buildables, Record.Type) && (!bOnShip || FindShip(Record.Ship)))
+			{
+				SpawnBuilding(Record);
+			}
 		}
 	}
 
@@ -486,6 +525,7 @@ void AOWGGameMode::TickSurvival()
 			TrainSkill(*It, TEXT("Sneaking"));
 		}
 
+		TickHelm(*It, Character);
 		TickEffects(*It, Character);
 		const float Felt = GetFeltTemperature(Character);
 		if (Felt < OWGSettings::Get(TEXT("FreezingBelow")) + 5.f || Felt > OWGSettings::Get(TEXT("HotAbove")) - 5.f)
@@ -517,6 +557,7 @@ void AOWGGameMode::TickBuildings()
 	{
 		Building->UpdateTimedState();
 	}
+	SaveShips(/*bAll*/ false);
 	TickLoot();
 	TickWars();
 	TickTunnels();
@@ -641,6 +682,12 @@ void AOWGGameMode::SyncPlayer(AOWGPlayerController* Player) const
 
 void AOWGGameMode::SetBed(AOWGPlayerController* Player, AOWGBuilding* Bed)
 {
+	if (Bed->GetShip())
+	{
+		// So gewollt: Sonst waere ein Hausboot ein Startplatz, der ueberall hinfaehrt.
+		Player->ClientNotify(TEXT("Ein Bett auf dem Schiff setzt keinen Startplatz. Dafür brauchst du eines an Land."));
+		return;
+	}
 	Player->ActiveCharacter->Bed = Bed->GetRecord().Id;
 	SyncPlayer(Player);
 	SavePlayer(Player);
@@ -738,7 +785,7 @@ AActor* AOWGGameMode::FindTarget(const AOWGCharacter* Character, bool bAttack) c
 			}
 			// Tueren und Lager des Feindes: vielleicht sind sie offen oder das Schloss gibt nach.
 			const bool bOpens = Function == EOWGBuildFunction::Door || Function == EOWGBuildFunction::Storage || Function == EOWGBuildFunction::CoolStorage;
-			return Function != EOWGBuildFunction::Structure && Function != EOWGBuildFunction::Trap && (bOpens || !bHarmful);
+			return Function != EOWGBuildFunction::Structure && Function != EOWGBuildFunction::Keel && Function != EOWGBuildFunction::Trap && (bOpens || !bHarmful);
 		}
 		if (const AOWGCharacter* Other = Cast<AOWGCharacter>(Actor))
 		{
@@ -780,6 +827,11 @@ void AOWGGameMode::Interact(AOWGCharacter* Character, FName SelectedItem)
 		return;
 	}
 	Character->LastInteractTime = Now;
+	if (Character->Helm)
+	{
+		ReleaseHelm(Character);
+		return;
+	}
 
 	const FName Item = Character->GetInventory()->CountItem(SelectedItem) > 0 ? SelectedItem : FName();
 	const FOWGItemRow* InHand = Character->GetInventory()->GetWorn(EOWGEquipSlot::MainHand);
@@ -976,6 +1028,11 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 	if (Building->GetRow()->Function == EOWGBuildFunction::Field)
 	{
 		InteractWithField(Player, Character, Building, Item);
+		return;
+	}
+	if (Function == EOWGBuildFunction::Helm)
+	{
+		TakeHelm(Player, Character, Building);
 		return;
 	}
 	const bool bSiege = Function == EOWGBuildFunction::Siege || Function == EOWGBuildFunction::Ballista;
@@ -1242,6 +1299,54 @@ void AOWGGameMode::MountAnimal(AOWGPlayerController* Player, AOWGCharacter* Char
 	Player->ClientNotify(TEXT("Aufgesessen. Mit C steigst du ab."));
 }
 
+void AOWGGameMode::TakeHelm(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Helm)
+{
+	if (!CanAccess(Player->ActiveCharacter->Summary.Id, Helm))
+	{
+		Player->ClientNotify(TEXT("Das gehört jemand anderem."));
+		return;
+	}
+	for (TActorIterator<AOWGCharacter> It(GetWorld()); It; ++It)
+	{
+		// Auch zwei Ruder auf einem Schiff bekommen nur einen Steuermann.
+		if (It->Helm && It->Helm->GetShip() == Helm->GetShip())
+		{
+			Player->ClientNotify(TEXT("Am Ruder steht schon jemand."));
+			return;
+		}
+	}
+	Character->Helm = Helm;
+	Player->ClientNotify(TEXT("Du stehst am Ruder. W und S: Fahrt, A und D: lenken, E oder C: loslassen."));
+}
+
+void AOWGGameMode::ReleaseHelm(AOWGCharacter* Character)
+{
+	if (AOWGShip* Ship = Character->Helm ? Cast<AOWGShip>(Character->Helm->GetAttachParentActor()) : nullptr)
+	{
+		Ship->Steer(nullptr, 0.f, 0.f);
+	}
+	Character->Helm = nullptr;
+}
+
+void AOWGGameMode::TickHelm(AOWGPlayerController* Player, AOWGCharacter* Character)
+{
+	constexpr double Reach = 300.0;
+	if (!Character->Helm)
+	{
+		return;
+	}
+	if (!IsValid(Character->Helm) || !Character->Helm->GetShip()
+		|| FVector::Dist(Character->Helm->GetActorLocation(), Character->GetActorLocation()) > Reach)
+	{
+		ReleaseHelm(Character);
+		return;
+	}
+	if (Character->Helm->GetShip()->IsMoving())
+	{
+		TrainSkill(Player, TEXT("Seafaring"));
+	}
+}
+
 void AOWGGameMode::MountBoat(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Boat)
 {
 	if (Character->RiddenAnimal.IsSet() || Character->SailedBoat.IsSet())
@@ -1263,6 +1368,7 @@ void AOWGGameMode::Dismount(AOWGPlayerController* Player)
 	{
 		return;
 	}
+	ReleaseHelm(Character);
 	// Beim Herunterfahren nur noch speichern, neue Objekte darf die Welt dann nicht mehr bekommen.
 	const bool bCanSpawn = !GetWorld()->bIsTearingDown;
 	const FVector Feet = Character->GetActorLocation() - FVector(0.0, 0.0, Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
@@ -1623,7 +1729,7 @@ TArray<FOWGItemStack> AOWGGameMode::GetLootOf(const FOWGBuildingRecord& Record) 
 	return Loot;
 }
 
-void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const FVector& Location, uint8 Rotation)
+void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const FVector& Location, uint8 Rotation, const AOWGShip* Ship)
 {
 	const int64 InitialBurnTime = int64(OWGSettings::Get(TEXT("FireStartMinutes")) * 60.f);
 
@@ -1651,7 +1757,14 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const 
 		return;
 	}
 	const float Yaw = Rotation % FOWGPlacement::RotationSteps * (360.f / FOWGPlacement::RotationSteps);
-	const FString Problem = Location.ContainsNaN() ? FString(TEXT("Ungültiger Platz.")) : FOWGPlacement::Check(*Character, *Row, Location, Yaw);
+	if (Ship && !CanAccess(Player->ActiveCharacter->Summary.Id, Ship))
+	{
+		Player->ClientNotify(TEXT("Das Schiff gehört jemand anderem."));
+		return;
+	}
+	const FVector Place = Ship ? Ship->GetActorTransform().TransformPosition(Location) : Location;
+	const FString Problem = Location.ContainsNaN() ? FString(TEXT("Ungültiger Platz."))
+		: FOWGPlacement::Check(*Character, *Row, Place, Yaw + (Ship ? float(Ship->GetActorRotation().Yaw) : 0.f), Ship);
 	if (!Problem.IsEmpty())
 	{
 		Player->ClientNotify(Problem);
@@ -1672,6 +1785,7 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const 
 	Record.Style = Player->ActiveCharacter->Summary.Epoch;
 	Record.Location = Location;
 	Record.Yaw = Yaw;
+	Record.Ship = Ship ? Ship->GetRecord().Id : FGuid();
 	Record.Health = FMath::RoundToInt32(Row->Health * (1.f + GetSkillBonus(Player, TEXT("Building")))); // Wer gut baut, baut haltbarer.
 	Record.FuelUntil = bBurns ? UnixNow() + InitialBurnTime : 0;
 	UpdateSupport({ SpawnBuilding(Record) });
@@ -1734,6 +1848,12 @@ void AOWGGameMode::Demolish(AOWGPlayerController* Player)
 		return;
 	}
 
+	const AOWGShip* Keel = Cast<AOWGShip>(Nearest);
+	if (Keel && !Keel->GetParts().IsEmpty())
+	{
+		Player->ClientNotify(TEXT("Bau erst alles ab, was auf dem Kiel steht."));
+		return;
+	}
 	if (!Nearest->GetRecord().Contents.IsEmpty())
 	{
 		Player->ClientNotify(TEXT("Räum das Lager erst aus."));

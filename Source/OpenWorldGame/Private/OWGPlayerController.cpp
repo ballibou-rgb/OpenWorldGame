@@ -13,6 +13,7 @@
 #include "OWGGameMode.h"
 #include "OWGPlayerState.h"
 #include "OWGSession.h"
+#include "OWGShip.h"
 
 namespace
 {
@@ -191,9 +192,9 @@ void AOWGPlayerController::ServerCraft_Implementation(FName Recipe)
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Craft(this, Recipe);
 }
 
-void AOWGPlayerController::ServerBuild_Implementation(FName Buildable, FVector Location, uint8 Rotation)
+void AOWGPlayerController::ServerBuild_Implementation(FName Buildable, FVector Location, uint8 Rotation, const AOWGShip* Ship)
 {
-	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Build(this, Buildable, Location, Rotation);
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Build(this, Buildable, Location, Rotation, Ship);
 }
 
 void AOWGPlayerController::ServerDismount_Implementation()

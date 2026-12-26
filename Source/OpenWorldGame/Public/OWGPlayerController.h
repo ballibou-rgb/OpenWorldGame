@@ -7,6 +7,7 @@
 #include "OWGTypes.h"
 #include "OWGPlayerController.generated.h"
 
+class AOWGShip;
 class UOWGInventoryComponent;
 class AOWGBuilding;
 class AOWGPlayerState;
@@ -201,8 +202,9 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerWriteRecipe(FName Recipe, bool bBook);
 
+	/** Auf einem Schiff gilt Location in dessen Koordinatensystem, denn es liegt beim Server vielleicht schon ein Stueck weiter. */
 	UFUNCTION(Server, Reliable)
-	void ServerBuild(FName Buildable, FVector Location, uint8 Rotation);
+	void ServerBuild(FName Buildable, FVector Location, uint8 Rotation, const AOWGShip* Ship);
 
 	/** Absteigen oder vom Boot gehen */
 	UFUNCTION(Server, Reliable)

@@ -7,6 +7,7 @@
 #include "Templates/Function.h"
 #include "OWGBuilding.generated.h"
 
+class AOWGShip;
 class UPointLightComponent;
 class UStaticMeshComponent;
 struct FOWGBuildableRow;
@@ -34,6 +35,13 @@ public:
 	static const AOWGBuilding* FindLadder(const UWorld* World, const FVector& Feet);
 	/** Einzelne Quader, aus denen eine Treppe, Schraege oder Leiter besteht, im Koordinatensystem des Teils. Skalierung in Metern */
 	static TArray<FTransform> GetPieces(const FOWGBuildableRow& Row);
+
+	/** Schwimmt frei: Boote und Kiele */
+	static bool IsFloating(const FOWGBuildableRow& Row);
+	/** Das selbst gebaute Schiff, zu dem dieses Teil gehoert, beim Kiel er selbst. nullptr = an Land */
+	const AOWGShip* GetShip() const;
+	/** Nur Server, nach dem Spawnen */
+	void PutOnShip(AOWGShip& Ship);
 
 	/** Ob diese Art Bauteil einrastet, traegt und andere an sich einrasten laesst */
 	static bool IsConstruction(const FOWGBuildableRow& Row);
@@ -64,6 +72,10 @@ public:
 	bool IsLit() const { return bLit; }
 	bool IsRipe() const { return bRipe; }
 	bool IsBurning() const { return bBurning; }
+
+protected:
+	/** Nur Server: Das Schiff merkt sich, wohin es gefahren ist. */
+	void SetPlace(const FVector& Location, float Yaw);
 
 private:
 	UFUNCTION()

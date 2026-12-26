@@ -131,6 +131,7 @@ private:
 	bool UpgradeToVersion15();
 	bool UpgradeToVersion16();
 	bool UpgradeToVersion17();
+	bool UpgradeToVersion18();
 	/** Erwartet die Spalten id, name, epoch, female, stage. */
 	bool ReadSummaries(FSQLitePreparedStatement& Statement, TArray<FOWGCharacterSummary>& Out);
 	/** Inventar, gelernte Rezepte und Aufgaben */

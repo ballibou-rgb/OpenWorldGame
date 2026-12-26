@@ -8,6 +8,7 @@
 
 class AOWGAnimal;
 class AOWGBuilding;
+class AOWGShip;
 class AOWGCharacter;
 class AOWGGameState;
 class AOWGMaster;
@@ -80,8 +81,9 @@ public:
 	void DropItem(AOWGPlayerController* Player, FName Item);
 	void Unequip(AOWGPlayerController* Player, EOWGEquipSlot Slot);
 	void Craft(AOWGPlayerController* Player, FName RecipeId);
-	void Build(AOWGPlayerController* Player, FName BuildableId, const FVector& Location, uint8 Rotation);
+	void Build(AOWGPlayerController* Player, FName BuildableId, const FVector& Location, uint8 Rotation, const AOWGShip* Ship);
 	void Dismount(AOWGPlayerController* Player);
+	void ReleaseHelm(AOWGCharacter* Character);
 	void MoveStorage(AOWGPlayerController* Player, FName Item, bool bStore);
 	void Demolish(AOWGPlayerController* Player);
 	void RequestTrade(AOWGPlayerController* Player, AOWGPlayerState* Target);
@@ -372,6 +374,12 @@ private:
 	/** Zahme Hunde schlagen an, wenn sich ein Feind naehert. */
 	void TickWatchdogs();
 	void MountAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal);
+	void TakeHelm(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Helm);
+	/** Haelt den Steuermann am Ruder, solange er dort steht. */
+	void TickHelm(AOWGPlayerController* Player, AOWGCharacter* Character);
+	/** Schreibt gefahrene Schiffe in die Datenbank, ohne bAll nur solche, die gerade liegen. */
+	void SaveShips(bool bAll);
+	AOWGShip* FindShip(const FGuid& Id) const;
 	void MountBoat(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Boat);
 	AOWGAnimal* SpawnTamedAnimal(const FOWGTamedAnimalRecord& Record);
 	void ShowStorage(AOWGPlayerController* Player, const AOWGCharacter* Character, const AOWGBuilding* Storage) const;

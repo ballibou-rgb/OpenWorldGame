@@ -556,6 +556,7 @@ void AOWGGameMode::SaveAll()
 	{
 		SavePlayer(*It);
 	}
+	SaveShips(/*bAll*/ true);
 	Database.SaveWorldTime(GetWorldState()->GetWorldTime());
 }
 

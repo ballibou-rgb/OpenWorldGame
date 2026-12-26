@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 class AOWGCharacter;
+class AOWGShip;
 struct FOWGBuildableRow;
 
 /**
@@ -17,6 +18,8 @@ struct OPENWORLDGAME_API FOWGPlacement
 	FVector Location = FVector::ZeroVector;
 	float Yaw = 0.f;
 	bool bSnapped = false;
+	/** Schiff, auf dem gebaut wird, sonst nullptr. Location und Yaw gelten trotzdem fuer die Welt. */
+	const AOWGShip* Ship = nullptr;
 	/** Leer = hier darf gebaut werden */
 	FString Problem;
 
@@ -24,7 +27,8 @@ struct OPENWORLDGAME_API FOWGPlacement
 	static FOWGPlacement Aim(const AOWGCharacter& Character, const FOWGBuildableRow& Row, uint8 Rotation, bool bSnap);
 
 	/** Was gegen diesen Platz spricht, leer = nichts */
-	static FString Check(const AOWGCharacter& Character, const FOWGBuildableRow& Row, const FVector& Location, float Yaw);
+	static FString Check(const AOWGCharacter& Character, const FOWGBuildableRow& Row, const FVector& Location, float Yaw,
+		const AOWGShip* Ship = nullptr);
 
 	/** Einrastpunkte eines Teils im eigenen Koordinatensystem: Ecken unten und oben, bei duennen Teilen deren Mittellinie */
 	static TArray<FVector> GetSnapPoints(const FOWGBuildableRow& Row);

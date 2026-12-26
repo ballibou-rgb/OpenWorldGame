@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 18;
+	constexpr int32 SchemaVersion = 19;
 	/** Steht bei jeder neuen Welt. Erhoehen, wenn sich die Landschaft so aendert, dass alte Welten nicht mehr passen. */
 	constexpr int32 TerrainVersion = 1;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
@@ -253,10 +253,23 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 18 && !UpgradeToVersion18())
+		{
+			return false;
+		}
+		// Version 19: selbst gebaute Schiffe
+		return Run(TEXT("ALTER TABLE building ADD COLUMN ship TEXT NOT NULL DEFAULT ''"))
+			&& Run(TEXT("PRAGMA user_version = 19"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion18()
+{
+	return Transaction([this]
+	{
 		// Version 18: Schnellleiste
 		return Run(TEXT("ALTER TABLE character ADD COLUMN hotbar TEXT NOT NULL DEFAULT ''"))
-			&& Run(TEXT("ALTER TABLE character ADD COLUMN hotbar_offered TEXT NOT NULL DEFAULT ''"))
-			&& Run(TEXT("PRAGMA user_version = 18"));
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN hotbar_offered TEXT NOT NULL DEFAULT ''"));
 	});
 }
 
@@ -688,12 +701,12 @@ bool FOWGWorldDatabase::SaveBuilding(const FOWGBuildingRecord& Record)
 {
 	return Transaction([&]
 	{
-		if (!Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning, job_recipe, job_count, job_started_at, style, lock) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)"),
+		if (!Run(TEXT("INSERT OR REPLACE INTO building (id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning, job_recipe, job_count, job_started_at, style, lock, ship) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)"),
 				Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
 				double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), double(Record.Yaw),
 				Record.Health, Record.FuelUntil, Record.Crop.ToString(), Record.RipeAt, int32(Record.bFertilized), int32(Record.bWatered),
 				int32(Record.bOpen), int32(Record.bArmed), int32(Record.bBurning),
-				Record.JobRecipe.ToString(), Record.JobCount, Record.JobStartedAt, Record.Style.ToString(), Record.Lock)
+				Record.JobRecipe.ToString(), Record.JobCount, Record.JobStartedAt, Record.Style.ToString(), Record.Lock, Record.Ship.ToString())
 			|| !Run(TEXT("DELETE FROM building_item WHERE building_id = ?1"), Record.Id.ToString()))
 		{
 			return false;
@@ -730,7 +743,7 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 	}
 
 	FSQLitePreparedStatement Statement = Prepare(
-		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning, job_recipe, job_count, job_started_at, style, lock FROM building"));
+		TEXT("SELECT id, type, owner, x, y, z, yaw, health, fuel_until, crop, ripe_at, fertilized, watered, open, armed, burning, job_recipe, job_count, job_started_at, style, lock, ship FROM building"));
 	return ReadRows(Statement, [&]
 	{
 		FOWGBuildingRecord& Record = Out.AddDefaulted_GetRef();
@@ -753,6 +766,7 @@ bool FOWGWorldDatabase::LoadBuildings(TArray<FOWGBuildingRecord>& Out)
 		Record.JobStartedAt = ReadInt64(Statement, 18);
 		Record.Style = ReadName(Statement, 19);
 		Record.Lock = ReadInt(Statement, 20);
+		Record.Ship = ReadGuid(Statement, 21);
 		if (TArray<FOWGItemStack>* Stacks = Contents.Find(Record.Id))
 		{
 			Record.Contents = MoveTemp(*Stacks);

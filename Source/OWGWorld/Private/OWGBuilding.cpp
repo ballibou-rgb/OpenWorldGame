@@ -10,6 +10,7 @@
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGShip.h"
 #include "OWGSurface.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -83,6 +84,12 @@ TArray<FTransform> AOWGBuilding::GetPieces(const FOWGBuildableRow& Row)
 		{
 			Add(FRotator::ZeroRotator, FVector(0.0, 0.0, Height), FVector(X, 0.05, 0.05));
 		}
+	}
+	else if (Row.Shape == EOWGBuildShape::Hull)
+	{
+		constexpr double Sprit = 2.0;
+		Add(FRotator::ZeroRotator, FVector(0.0, 0.0, Z * 0.5), FVector(X, Y, Z));
+		Add(FRotator(20.0, 0.0, 0.0), FVector(X * 0.5 + Sprit * 0.4, 0.0, Z), FVector(Sprit, 0.15, 0.15));
 	}
 	return Result;
 }
@@ -167,7 +174,32 @@ void AOWGBuilding::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 bool AOWGBuilding::IsConstruction(const FOWGBuildableRow& Row)
 {
 	return Row.Function == EOWGBuildFunction::Structure || Row.Function == EOWGBuildFunction::Door
-		|| (Row.Function == EOWGBuildFunction::Trap && Row.bReusable);
+		|| Row.Function == EOWGBuildFunction::Keel || (Row.Function == EOWGBuildFunction::Trap && Row.bReusable);
+}
+
+bool AOWGBuilding::IsFloating(const FOWGBuildableRow& Row)
+{
+	return Row.Function == EOWGBuildFunction::Boat || Row.Function == EOWGBuildFunction::Keel;
+}
+
+const AOWGShip* AOWGBuilding::GetShip() const
+{
+	const AOWGShip* Self = Cast<AOWGShip>(this);
+	return Self ? Self : Cast<AOWGShip>(GetAttachParentActor());
+}
+
+void AOWGBuilding::PutOnShip(AOWGShip& Ship)
+{
+	// Ruhende Teile koennten beim Client haengen bleiben, bevor er ihr Schiff kennt. Dafuer melden sie sich selten.
+	SetNetDormancy(DORM_Awake);
+	SetNetUpdateFrequency(2.f);
+	AttachToActor(&Ship, FAttachmentTransformRules::KeepWorldTransform);
+}
+
+void AOWGBuilding::SetPlace(const FVector& Location, float Yaw)
+{
+	Record.Location = Location;
+	Record.Yaw = Yaw;
 }
 
 bool AOWGBuilding::NeedsSupport(const FOWGBuildableRow& Row)

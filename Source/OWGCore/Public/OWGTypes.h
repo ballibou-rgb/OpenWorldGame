@@ -257,6 +257,10 @@ struct OWGCORE_API FOWGBuildingRecord
 	UPROPERTY()
 	FGuid Owner;
 
+	/** Kiel des Schiffs, auf dem das Teil steht. Location und Yaw gelten dann im Koordinatensystem des Kiels. */
+	UPROPERTY()
+	FGuid Ship;
+
 	/** Epoche des Erbauers, bestimmt nur das Aussehen. None = allgemein */
 	UPROPERTY()
 	FName Style;

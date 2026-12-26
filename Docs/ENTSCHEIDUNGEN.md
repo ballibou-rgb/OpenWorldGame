@@ -124,11 +124,15 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - **Was zusammenpasst (vom Nutzer gewünscht):** Heißes (`bHot`) darf nicht auf Brennbarem stehen, Holzboden also nur mit Steinboden darüber. Schweres und
   Eingegrabenes (`bGroundOnly`) steht nur auf dem Erdboden. Beides in `Buildables.json`. Was vorher schon stand, bleibt stehen.
 
-## Schiffe selbst bauen (Wunsch des Nutzers, noch kein Code)
+## Schiffe selbst bauen (Wunsch des Nutzers, erster Teil im Code)
 - Vom Nutzer: ganze Schiffe aus Einzelteilen, auch ein Hausboot mit Bett. Das Bett setzt dort **keinen** Startpunkt.
-- Vorschlag: Ein Kiel ist der Anfang, alles darauf Gebaute gehört zum Schiff und fährt mit. Ein Steuerruder lenkt, mehrere Leute können mitfahren.
-  Tragkraft aus dem Rumpf, Tempo aus Segel, Rudern und Gewicht. Die fertigen Boote bleiben als schneller Weg.
-- Schwierig ist, dass Personen auf einem fahrenden Schiff laufen. Das muss auf einem echten Server ausprobiert werden, bevor der Rest darauf aufbaut.
+- **Erster Teil, Code da:** Kleiner und großer Kiel (`AOWGShip`), darauf baut man wie an Land, höchstens `ShipMaxParts` Teile. Das Steuerruder lenkt, alle
+  anderen stehen frei auf dem Schiff und fahren mit. Gebaut wird nur, wenn es liegt. Es hält vor Land, fremden Bauten und dem Rand der Karte.
+- Teile an Bord stehen in der Datenbank relativ zum Kiel. Beim Fahren ändert sich nur er.
+- **Zweiter Teil, wenn der erste auf dem echten Server läuft:** Gewicht und Tragkraft, Segel und Ruder als Antrieb, Wellengang, Anker, einmal um die Welt fahren.
+- Die fertigen Boote bleiben als schneller Weg.
+- Offen: Wer sich an Bord abmeldet, wacht am selben Ort auf, auch wenn das Schiff inzwischen weg ist.
+- Schwierig ist, dass Personen auf einem fahrenden Schiff laufen. Das muss zuerst auf einem echten Server ausprobiert werden.
 
 ## Wetter und Feuer (Code da)
 - Wetter zieht als Fronten über die Karte und folgt allein aus Weltcode, Weltzeit und Ort (`OWGWeather`). Je Biom und Jahreszeit

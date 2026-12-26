@@ -13,7 +13,7 @@
 - Zugang mit Key und Konto, Sperren, Verschlüsselung und Verkauf, vor jedem öffentlichen Server: Entwurf in `KEYS.md`
 - Serverliste mit Online-Status und Spielerzahl
 - Rechte innerhalb einer Gruppe
-- Schiffe aus Einzelteilen, Hausboot, Mitfahrer, siehe `ENTSCHEIDUNGEN.md`
+- Selbst gebaute Schiffe, zweiter Teil: Gewicht, Segel, Anker, um die Welt fahren, siehe `ENTSCHEIDUNGEN.md`
 - Rüstung sichtbar an der Figur, siehe `FIGUR.md`
 - Bauteile: Bodenluke, Giebel, Dachfirst
 - Stufenweises Licht: Talg-/Wachskerzen, Laternen, Feuerschalen (bisher Fackel, Tranlampe, Feuer)

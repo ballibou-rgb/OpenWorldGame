@@ -229,15 +229,15 @@ void AOWGGameMode::TickRain()
 			continue;
 		}
 		// Ein Aquaedukt bewaessert, was in seiner Naehe waechst.
-		if (bThirsty && IsBuildingNear(Record.Location, OWGSettings::Get(TEXT("AqueductMeters")) * 100.0, [](const AOWGBuilding& Other) { return Other.GetRecord().Type == TEXT("AqueductArch"); }))
+		if (bThirsty && IsBuildingNear(Building->GetActorLocation(), OWGSettings::Get(TEXT("AqueductMeters")) * 100.0, [](const AOWGBuilding& Other) { return Other.GetRecord().Type == TEXT("AqueductArch"); }))
 		{
 			Record.bWatered = true;
 			Record.RipeAt = Now + int64((Record.RipeAt - Now) * OWGSettings::Get(TEXT("WateringFactor")));
 			UpdateBuilding(Building, Record);
 			continue;
 		}
-		const FOWGWeather Weather = GetWorldState()->GetWeather(Record.Location);
-		if (Weather.Rain <= 0.f || Weather.bSnow || IsCovered(FVector(Record.Location.X, Record.Location.Y, GetTop(*Building) + 10.0), Building))
+		const FOWGWeather Weather = GetWorldState()->GetWeather(Building->GetActorLocation());
+		if (Weather.Rain <= 0.f || Weather.bSnow || IsCovered(FVector(Building->GetActorLocation().X, Building->GetActorLocation().Y, GetTop(*Building) + 10.0), Building))
 		{
 			continue;
 		}

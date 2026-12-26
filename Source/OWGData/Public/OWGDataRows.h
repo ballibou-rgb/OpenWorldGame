@@ -740,7 +740,9 @@ enum class EOWGBuildFunction : uint8
 	Bed,     // setzt den Spawnpunkt
 	Siege,   // schiesst oder rammt feindliche Bauteile
 	Ballista, // schiesst auf Feinde und Raubtiere
-	Inscription // man kann darauf lesen
+	Inscription, // man kann darauf lesen
+	Keel,        // traegt ein selbst gebautes Schiff, siehe AOWGShip
+	Helm         // steuert das Schiff, auf dem es steht
 };
 
 /** Form eines Bauteils. Alle passen in den Quader aus SizeX, SizeY, SizeZ. Treppen und Schraegen steigen nach +Y an. */
@@ -750,7 +752,8 @@ enum class EOWGBuildShape : uint8
 	Box,
 	Stairs,
 	Slope,
-	Ladder
+	Ladder,
+	Hull // Quader mit Bugspriet, damit man vorn und hinten erkennt
 };
 
 USTRUCT()
@@ -836,7 +839,7 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 	UPROPERTY()
 	float SupportLossSide = 26.f;
 
-	/** Nur Boote: Tempo auf dem Wasser */
+	/** Nur Boote und Kiele: Tempo auf dem Wasser */
 	UPROPERTY()
 	float Speed = 0.f;
 

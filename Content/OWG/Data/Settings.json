@@ -190,5 +190,11 @@
 	{"Name": "ClimbMetersPerSecond", "Value": 2.0, "Info": "Tempo auf Leitern"},
 	{"Name": "HeldPitch", "Value": 0.0, "Info": "Waffe in der Hand der Figur: neigen, Grad"},
 	{"Name": "HeldYaw", "Value": 0.0, "Info": "Waffe in der Hand der Figur: drehen, Grad"},
-	{"Name": "HeldRoll", "Value": 0.0, "Info": "Waffe in der Hand der Figur: rollen, Grad"}
+	{"Name": "HeldRoll", "Value": 0.0, "Info": "Waffe in der Hand der Figur: rollen, Grad"},
+	{"Name": "ShipAcceleration", "Value": 0.8, "Info": "Selbst gebaute Schiffe: Beschleunigen und Auslaufen, Meter je Sekunde und Sekunde"},
+	{"Name": "ShipReverseShare", "Value": 0.3, "Info": "Selbst gebaute Schiffe: Tempo rückwärts im Vergleich zu vorwärts"},
+	{"Name": "ShipTurnDegrees", "Value": 16.0, "Info": "Selbst gebaute Schiffe: Drehung in Grad je Sekunde bei voller Fahrt"},
+	{"Name": "ShipDraftMeters", "Value": 1.0, "Info": "Selbst gebaute Schiffe: So tief muss das Wasser mindestens sein, in Metern"},
+	{"Name": "ShipMaxParts", "Value": 80, "Info": "Selbst gebaute Schiffe: So viele Bauteile trägt ein Kiel"},
+	{"Name": "ShipOverhangMeters", "Value": 1.5, "Info": "Selbst gebaute Schiffe: So weit darf ein Bauteil über den Kiel hinausragen"}
 ]

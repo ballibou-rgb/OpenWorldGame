@@ -85,12 +85,13 @@ void AOWGGameMode::HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Bu
 void AOWGGameMode::DestroyBuilding(AOWGBuilding* Building)
 {
 	const FOWGBuildingRecord Record = Building->GetRecord();
+	const FVector Location = Building->GetActorLocation(); // Auf einem Schiff steht im Eintrag nur der Platz an Bord.
 	const TArray<AOWGBuilding*> Neighbors = GetTouching(Building);
 	RemoveBuilding(Building); // zuerst, damit die Beute auf den Boden faellt und nicht auf die Truhe
 	// Beute und Abriss gemeinsam speichern, sonst koennte ein Absturz den Inhalt verdoppeln.
 	Database.Transaction([&]
 	{
-		SpawnLoot(Record.Location + FVector(0.0, 0.0, 50.0), GetLootOf(Record), TEXT("LootSack"), OWGSettings::Get(TEXT("LootLifetimeMinutes")));
+		SpawnLoot(Location + FVector(0.0, 0.0, 50.0), GetLootOf(Record), TEXT("LootSack"), OWGSettings::Get(TEXT("LootLifetimeMinutes")));
 		return Database.DeleteBuilding(Record.Id);
 	});
 	SettleAfterRemoval(Neighbors);
@@ -104,7 +105,7 @@ TArray<AOWGBuilding*> AOWGGameMode::GetTouching(const AOWGBuilding* Building) co
 	const OWGStability::FPart Part = Building->GetPart();
 	for (AOWGBuilding* Other : Buildings)
 	{
-		if (Other != Building && AOWGBuilding::NeedsSupport(*Other->GetRow())
+		if (Other != Building && Other->GetShip() == Building->GetShip() && AOWGBuilding::NeedsSupport(*Other->GetRow())
 			&& FVector::Dist(Other->GetActorLocation(), Building->GetActorLocation()) < 3000.0
 			&& OWGStability::Touches(Part.Box, Other->GetPart().Box))
 		{
@@ -135,7 +136,8 @@ TArray<AOWGBuilding*> AOWGGameMode::UpdateSupport(const TArray<AOWGBuilding*>& S
 	{
 		for (int32 Other = Open.Num() - 1; Other >= 0; --Other)
 		{
-			if (OWGStability::Touches(Parts[Index].Box, OpenParts[Other].Box))
+			// Ein Schiff am Steg traegt den Steg nicht und umgekehrt.
+			if (Open[Other]->GetShip() == Group[Index]->GetShip() && OWGStability::Touches(Parts[Index].Box, OpenParts[Other].Box))
 			{
 				Group.Add(Open[Other]);
 				Parts.Add(OWGStability::FPart(OpenParts[Other]));

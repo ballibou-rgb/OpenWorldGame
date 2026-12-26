@@ -11,6 +11,7 @@
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGLand.h"
+#include "OWGShip.h"
 #include "OWGStability.h"
 #include "OWGTerrainChunk.h"
 #include "OWGTestArena.h"
@@ -124,8 +125,15 @@ FOWGPlacement FOWGPlacement::Aim(const AOWGCharacter& Character, const FOWGBuild
 		return Result;
 	}
 
+	const AOWGBuilding* Below = AOWGBuilding::IsFloating(Row) ? nullptr : Cast<AOWGBuilding>(Hit.GetActor());
+	Result.Ship = Below ? Below->GetShip() : nullptr;
+	if (Result.Ship)
+	{
+		Result.Yaw += float(Result.Ship->GetActorRotation().Yaw); // Gedreht wird im Verhaeltnis zum Schiff.
+	}
+
 	// Boote schwimmen: Es zaehlt, wo der Blick die Wasseroberflaeche trifft, nicht der Grund darunter.
-	if (Row.Function == EOWGBuildFunction::Boat)
+	if (AOWGBuilding::IsFloating(Row))
 	{
 		if (Result.Location.Z < 0.0 && ViewLocation.Z > 0.0)
 		{
@@ -136,7 +144,7 @@ FOWGPlacement FOWGPlacement::Aim(const AOWGCharacter& Character, const FOWGBuild
 
 	// 2. Einrasten: das Punktepaar mit dem kleinsten Abstand gewinnt.
 	// Eine Leiter lehnt irgendwo an der Wand, sie soll nicht in die Ecke springen.
-	if (bSnap && AOWGBuilding::IsConstruction(Row) && Row.Shape != EOWGBuildShape::Ladder)
+	if (bSnap && AOWGBuilding::IsConstruction(Row) && Row.Shape != EOWGBuildShape::Ladder && !AOWGBuilding::IsFloating(Row))
 	{
 		const FRotator Turn(0.0, Result.Yaw, 0.0);
 		const TArray<FVector> OwnPoints = GetSnapPoints(Row);
@@ -146,7 +154,7 @@ FOWGPlacement FOWGPlacement::Aim(const AOWGCharacter& Character, const FOWGBuild
 		for (const AOWGBuilding* Building : FindBuildings(World, Aimed, float(GetHalfSize(Row).Size() * 2.0 + BestDistance)))
 		{
 			const FOWGBuildableRow* OtherRow = Building->GetRow();
-			if (!OtherRow || !AOWGBuilding::IsConstruction(*OtherRow))
+			if (!OtherRow || !AOWGBuilding::IsConstruction(*OtherRow) || Building->GetShip() != Result.Ship)
 			{
 				continue;
 			}
@@ -170,11 +178,12 @@ FOWGPlacement FOWGPlacement::Aim(const AOWGCharacter& Character, const FOWGBuild
 		Result.Location = Aimed + BestOffset;
 	}
 
-	Result.Problem = Check(Character, Row, Result.Location, Result.Yaw);
+	Result.Problem = Check(Character, Row, Result.Location, Result.Yaw, Result.Ship);
 	return Result;
 }
 
-FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildableRow& Row, const FVector& Location, float Yaw)
+FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildableRow& Row, const FVector& Location, float Yaw,
+	const AOWGShip* Ship)
 {
 	const FVector HalfSize = GetHalfSize(Row);
 	const double Reach = OWGSettings::Get(TEXT("BuildReachMeters")) * 100.0 + FMath::Max(HalfSize.X, HalfSize.Y);
@@ -193,15 +202,40 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 	const FVector Center = Location + FVector(0.0, 0.0, HalfSize.Z);
 
 	// Worauf steht es, und reicht der Halt der Nachbarn noch?
-	const bool bOnTerrain = IsOnTerrain(World, Row, Location, Yaw);
-	if (!bOnTerrain && AOWGBuilding::NeedsSupport(Row))
+	const bool bOnTerrain = !Ship && IsOnTerrain(World, Row, Location, Yaw);
+	if (Row.Function == EOWGBuildFunction::Helm && !Ship)
+	{
+		return TEXT("Ein Steuerruder gehört auf ein Schiff. Leg zuerst einen Kiel ins Wasser.");
+	}
+	if (Ship)
+	{
+		if (Ship->IsMoving())
+		{
+			return TEXT("Halte das Schiff erst an.");
+		}
+		if (Ship->GetParts().Num() >= int32(OWGSettings::Get(TEXT("ShipMaxParts"))))
+		{
+			return TEXT("Mehr trägt dieser Kiel nicht.");
+		}
+		const FVector Local = Ship->GetActorTransform().InverseTransformPosition(Location);
+		const FVector Turned = FRotator(0.0, Yaw - Ship->GetActorRotation().Yaw, 0.0).RotateVector(FVector(HalfSize.X, HalfSize.Y, 0.0));
+		const FVector Mirrored = FRotator(0.0, Yaw - Ship->GetActorRotation().Yaw, 0.0).RotateVector(FVector(HalfSize.X, -HalfSize.Y, 0.0));
+		const double Overhang = OWGSettings::Get(TEXT("ShipOverhangMeters")) * 100.0;
+		const FVector Hull = GetHalfSize(*Ship->GetRow());
+		if (FMath::Abs(Local.X) + FMath::Max(FMath::Abs(Turned.X), FMath::Abs(Mirrored.X)) > Hull.X + Overhang
+			|| FMath::Abs(Local.Y) + FMath::Max(FMath::Abs(Turned.Y), FMath::Abs(Mirrored.Y)) > Hull.Y + Overhang)
+		{
+			return TEXT("Das ragt zu weit über das Schiff hinaus.");
+		}
+	}
+	if (!bOnTerrain && AOWGBuilding::NeedsSupport(Row) && !AOWGBuilding::IsFloating(Row))
 	{
 		const OWGStability::FPart Part = AOWGBuilding::MakePart(Row, Location, Yaw, false);
 		bool bTouches = false;
 		double Support = 0.0;
 		for (TActorIterator<AOWGBuilding> It(World); It; ++It)
 		{
-			if (!It->GetRow() || FVector::Dist(It->GetActorLocation(), Location) > 3000.0)
+			if (!It->GetRow() || It->GetShip() != Ship || FVector::Dist(It->GetActorLocation(), Location) > 3000.0)
 			{
 				continue;
 			}
@@ -243,7 +277,11 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 	}
 
 	const double WaterDepth = OWGLand::GetWaterDepth(Location.X, Location.Y);
-	if (Row.Function == EOWGBuildFunction::Boat && (WaterDepth < OWGLand::SwimDepth || FMath::Abs(Location.Z - GetFloatHeight(Row, Location)) > 20.0))
+	if (Row.Function == EOWGBuildFunction::Keel && AOWGShip::GetLeastDepth(Row, Location, Yaw) < OWGLand::SwimDepth)
+	{
+		return TEXT("Ein Kiel braucht überall unter sich mindestens 1,3 m Wasser.");
+	}
+	if (AOWGBuilding::IsFloating(Row) && (WaterDepth < OWGLand::SwimDepth || FMath::Abs(Location.Z - GetFloatHeight(Row, Location)) > 20.0))
 	{
 		return TEXT("Boote baust du im Wasser, das mindestens 1,3 m tief ist.");
 	}
@@ -251,7 +289,7 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 	{
 		return TEXT("Hier lässt sich kein Acker anlegen.");
 	}
-	if (WaterDepth > 50.0 && Location.Z < 0.0 && Row.Function != EOWGBuildFunction::Boat && !AOWGBuilding::IsConstruction(Row))
+	if (WaterDepth > 50.0 && Location.Z < 0.0 && !Ship && !AOWGBuilding::IsFloating(Row) && !AOWGBuilding::IsConstruction(Row))
 	{
 		return TEXT("Das geht nicht im offenen Wasser.");
 	}

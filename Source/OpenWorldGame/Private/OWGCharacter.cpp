@@ -35,6 +35,7 @@
 #include "OWGPlacement.h"
 #include "OWGPlayerController.h"
 #include "OWGPlayerSettings.h"
+#include "OWGShip.h"
 #include "OWGSurface.h"
 #include "OWGTypes.h"
 #include "OWGTerrainChunk.h"
@@ -374,6 +375,7 @@ void AOWGCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AOWGCharacter, MoveSpeed);
 	DOREPLIFETIME(AOWGCharacter, ClimbAngle);
 	DOREPLIFETIME(AOWGCharacter, bHasCart);
+	DOREPLIFETIME_CONDITION(AOWGCharacter, Helm, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AOWGCharacter, ShownEffects, COND_OwnerOnly);
 }
 
@@ -603,6 +605,7 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 
 	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(PlayerInputComponent);
 	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AOWGCharacter::Move);
+	Input->BindAction(MoveAction, ETriggerEvent::Completed, this, &AOWGCharacter::StopMoving);
 	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AOWGCharacter::Look);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AOWGCharacter::JumpOrDodge);
 	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
@@ -640,6 +643,11 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 void AOWGCharacter::Move(const FInputActionValue& Value)
 {
 	const FVector2D Direction = Value.Get<FVector2D>();
+	if (Helm)
+	{
+		Steer(FMath::RoundToInt32(Direction.Y), FMath::RoundToInt32(Direction.X));
+		return;
+	}
 	const UOWGCharacterMovement* Movement = Cast<UOWGCharacterMovement>(GetCharacterMovement());
 	if (Movement && Movement->IsClimbing())
 	{
@@ -893,7 +901,9 @@ void AOWGCharacter::StartAttack()
 		if (const FOWGBuildableRow* Row = Data.Find<FOWGBuildableRow>(Data.Buildables, Player->PendingBuildable))
 		{
 			const FOWGPlacement Placement = FOWGPlacement::Aim(*this, *Row, Player->PendingRotation, Player->bSnapping);
-			Player->ServerBuild(Player->PendingBuildable, Placement.Location, Player->PendingRotation);
+			Player->ServerBuild(Player->PendingBuildable,
+				Placement.Ship ? Placement.Ship->GetActorTransform().InverseTransformPosition(Placement.Location) : Placement.Location,
+				Player->PendingRotation, Placement.Ship);
 		}
 		return;
 	}
@@ -954,6 +964,35 @@ void AOWGCharacter::StopBlock()
 	{
 		bWantsBlock = false;
 		ServerSetBlocking(false);
+	}
+}
+
+void AOWGCharacter::StopMoving()
+{
+	Steer(0, 0);
+}
+
+void AOWGCharacter::Steer(int32 Throttle, int32 Turn)
+{
+	// Nur Aenderungen schicken. Der Server merkt sich, was zuletzt galt.
+	const FIntPoint Wanted(Throttle, Turn);
+	if (Helm && Wanted != SentSteering)
+	{
+		SentSteering = Wanted;
+		ServerSteer(Throttle, Turn);
+	}
+}
+
+void AOWGCharacter::OnRep_Helm()
+{
+	SentSteering = FIntPoint(0, 0);
+}
+
+void AOWGCharacter::ServerSteer_Implementation(int32 Throttle, int32 Turn)
+{
+	if (AOWGShip* Ship = Helm ? Cast<AOWGShip>(Helm->GetAttachParentActor()) : nullptr)
+	{
+		Ship->Steer(this, float(Throttle), float(Turn));
 	}
 }
 
