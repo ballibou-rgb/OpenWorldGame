@@ -240,6 +240,7 @@ Zurück zum Foto: `./grafik textur Wall_Planks aus`
 | `sieht in allen Epochen gleich aus` | Die Epoche weglassen, also nur `Käse` |
 | `Permission denied` beim Schicken | Falsches Passwort oder falscher Name vor dem `@` |
 | `out of memory` | Als root `systemctl restart comfyui` und noch einmal. Kommt es wieder, Claude die Meldung schicken |
+| `missing 1 required positional argument: 'sign_mode'` | Alter Stand des Projekts. `git pull` und noch einmal |
 | etwas ganz anderes | Die ganze Ausgabe kopieren und Claude schicken |
 
 **Neue Befehle oder Verbesserungen holen:** `git pull`, danach als root `systemctl restart comfyui`.

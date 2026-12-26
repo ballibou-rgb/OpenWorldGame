@@ -18,6 +18,9 @@ from generate import DATA, FIGURES, base_name, call, load_fast, save, upload
 FUNCTIONS = ("OpenFire", "Light", "Station", "Storage", "CoolStorage", "Siege", "Ballista", "Bed", "Inscription")
 EXTRA = ("Grave", "StoneHearth", "BearTrap", "Windmill", "PigeonLoft", "WritingDesk", "WarBanner", "RatTrap", "SpineTrap", "WindowWall", "GrandCathedral")
 FAST_STEPS = 4
+# "solid" gibt es in ComfyUI erst seit dem 18.10.2026. Aeltere legen eine Huelle um das Modell und werfen die innere weg.
+REMESH_NEW = {"sign_mode": "solid", "sign_mode.fill": 20.0, "sign_mode.qef": False}
+REMESH_OLD = {"sign_mode": "udf", "sign_mode.qef": False, "sign_mode.drop_inverted_components": True, "sign_mode.drop_enclosed_components": False}
 FILES = {"UNETLoader": ("unet_name", "diffusion_models"), "VAELoader": ("vae_name", "vae"), "CLIPVisionLoader": ("clip_name", "clip_vision"),
          "LoadBackgroundRemovalModel": ("bg_removal_name", "background_removal"), "LoadMoGeModel": ("model_name", "geometry_estimation")}
 
@@ -78,7 +81,7 @@ def finish(mesh, colors, triangles, texture=2048):
     def node(kind, **inputs):
         return {"class_type": kind, "inputs": inputs}
     return {
-        "d1": node("RemeshMesh", **{"mesh": mesh, "resolution": 512, "sign_mode": "solid", "sign_mode.fill": 20.0, "sign_mode.qef": False, "band": 1.0, "project_back": 0.0,
+        "d1": node("RemeshMesh", **{"mesh": mesh, "resolution": 512, **REMESH_NEW, "band": 1.0, "project_back": 0.0,
                                     "fix_poles": False, "smooth_iters": 0, "drop_small_components": 0.01, "precluster_max_verts": 20000000}),
         "d2": node("DecimateMesh", **{"mesh": ["d1", 0], "target_face_count": triangles, "placement_mode": "midpoint"}),
         "d3": node("MeshSmoothNormals", mesh=["d2", 0], crease_angle=180.0),
@@ -88,6 +91,11 @@ def finish(mesh, colors, triangles, texture=2048):
         "d7": node("ApplyTextureToMesh", mesh=["d4", 0], base_color=["d5", 0], metallic=["d5", 1], roughness=["d5", 2], normal_map=["d6", 0]),
         "ende": node("SaveGLB", mesh=["d7", 0], filename_prefix="owg/modell"),
     }
+
+
+def knows_solid(args):
+    info = json.loads(call(f"{args.url}/api/object_info/RemeshMesh"))
+    return '"solid"' in json.dumps(info)
 
 
 def render(graph, args):
@@ -170,14 +178,20 @@ def main():
         while (models / (f"{name}.glb" if number == 1 else f"{name}_{number}.glb")).exists():
             number += 1
         jobs += [(name, n) for n in (range(number, number + args.variants) if args.variants else [1] if number == 1 else [])]
+    remesh = REMESH_NEW
     if jobs:
         check_files(workflow("", 0, args), args)
+        if not knows_solid(args):
+            print("Hinweis: ComfyUI ist aelter als Oktober 2026, ich nehme das aeltere Verfahren.", flush=True)
+            remesh = REMESH_OLD
     started, failed = time.monotonic(), []
     for index, (name, number) in enumerate(jobs, 1):
         seed = zlib.crc32(f"Modelle/{name}/{number}".encode())
         target = models / (f"{name}.glb" if number == 1 else f"{name}_{number}.glb")
         try:
-            save(target, render(workflow(upload(picture(name), args), seed, args), args))
+            graph = workflow(upload(picture(name), args), seed, args)
+            graph["d1"]["inputs"] = {**{key: value for key, value in graph["d1"]["inputs"].items() if not key.startswith("sign_mode")}, **remesh}
+            save(target, render(graph, args))
         except RuntimeError as error:
             failed.append(name)
             print(f"{index}/{len(jobs)} [FEHLER] {name}: {error}", flush=True)
