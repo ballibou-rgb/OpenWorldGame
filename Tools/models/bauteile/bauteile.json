@@ -1,0 +1,68 @@
+[
+ {
+  "name": "Campfire",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_Campfire",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "Sawhorse",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_Sawhorse",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "Quern",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_Quern",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "TanningRack",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_TanningRack",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "Loom",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_Loom",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "CharcoalKiln",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_CharcoalKiln",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ }
+]
