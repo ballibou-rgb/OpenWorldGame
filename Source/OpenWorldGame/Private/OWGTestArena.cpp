@@ -1,7 +1,6 @@
 #include "OWGTestArena.h"
 
 #include "Camera/PlayerCameraManager.h"
-#include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -84,18 +83,10 @@ AOWGTestArena::AOWGTestArena()
 	SwimFloor->SetCollisionResponseToAllChannels(ECR_Ignore);
 	SwimFloor->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
 
-	// Unsichtbare Waende, damit niemand vom Rand faellt
-	const double HalfX = TilesX * TileSize * 0.5;
-	const double HalfY = TilesY * TileSize * 0.5;
-	const FVector WallCenters[] = { {HalfX, 0.0, 0.0}, {-HalfX, 0.0, 0.0}, {0.0, HalfY, 0.0}, {0.0, -HalfY, 0.0} };
-	for (int32 Index = 0; Index < int32(UE_ARRAY_COUNT(WallCenters)); ++Index)
-	{
-		UBoxComponent* Wall = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("Wall%d"), Index));
-		Wall->SetupAttachment(RootComponent);
-		Wall->SetRelativeLocation(WallCenters[Index]);
-		Wall->SetBoxExtent(Index < 2 ? FVector(50.0, HalfY, 30000.0) : FVector(HalfX, 50.0, 30000.0));
-		Wall->SetCollisionProfileName(TEXT("BlockAll"));
-	}
+	Beyond = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Beyond"));
+	Beyond->SetupAttachment(RootComponent);
+	Beyond->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Beyond->SetCastShadow(false);
 
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
 	Sun->SetupAttachment(RootComponent);
@@ -179,7 +170,12 @@ void AOWGTestArena::SetHole(const FIntVector& Chunk, bool bHole)
 	}
 }
 
-void AOWGTestArena::RebuildGround()
+float AOWGTestArena::GetProgress() const
+{
+	return BuiltRevision == 0 || BuiltRevision != OWGBiomeMap::GetRevision() ? 0.f : 1.f - float(ChangedTiles.Num()) / float(Tiles.Num());
+}
+
+void AOWGTestArena::RebuildGround(int32 MaxTiles)
 {
 	if (BuiltRevision != OWGBiomeMap::GetRevision())
 	{
@@ -193,6 +189,7 @@ void AOWGTestArena::RebuildGround()
 			{
 				It->Refresh();
 			}
+			BuildBeyond();
 		}
 		for (int32 Tile = 0; Tile < Tiles.Num(); ++Tile)
 		{
@@ -203,12 +200,26 @@ void AOWGTestArena::RebuildGround()
 	{
 		return; // Noch keine Karte
 	}
-	for (const int32 Tile : ChangedTiles)
-	{
-		BuildTile(Tile);
-	}
 	bRecolor |= !ChangedTiles.IsEmpty();
-	ChangedTiles.Reset();
+	const APlayerController* Viewer = GetNetMode() == NM_DedicatedServer ? nullptr : GetWorld()->GetFirstPlayerController();
+	const APawn* Pawn = Viewer ? Viewer->GetPawn() : nullptr;
+	const FVector Here = Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector;
+	for (int32 Count = 0; Count < MaxTiles && !ChangedTiles.IsEmpty(); ++Count)
+	{
+		int32 Next = INDEX_NONE;
+		double NextDistance = TNumericLimits<double>::Max();
+		for (const int32 Tile : ChangedTiles)
+		{
+			const double Distance = FVector::Dist2D(OWGBiomeMap::GetTileCenter(Tile), Here);
+			if (Distance < NextDistance)
+			{
+				Next = Tile;
+				NextDistance = Distance;
+			}
+		}
+		ChangedTiles.Remove(Next);
+		BuildTile(Next);
+	}
 	if (BuiltWater != OWGLand::GetWaterRevision())
 	{
 		BuiltWater = OWGLand::GetWaterRevision();
@@ -243,6 +254,7 @@ void AOWGTestArena::BuildTile(int32 Tile)
 	const FVector Corner = Center - FVector(OWGBiomeMap::TileSize * 0.5, OWGBiomeMap::TileSize * 0.5, 0.0);
 	const TArray<uint32>* Rows = Holes.Find(Tile);
 	const bool bServer = GetNetMode() == NM_DedicatedServer;
+	Sections.SetNum(Tiles.Num());
 
 	for (int32 Y = 0; Y < CellsPerTile; ++Y)
 	{
@@ -291,7 +303,6 @@ void AOWGTestArena::BuildTile(int32 Tile)
 	}
 
 	Tiles[Tile]->ClearAllMeshSections();
-	Sections.SetNum(Tiles.Num());
 	Sections[Tile].Reset();
 	for (int32 Index = 0; Index < Parts.Num(); ++Index)
 	{
@@ -342,15 +353,22 @@ void AOWGTestArena::BuildWater()
 		}
 		FirstRow = EndRow;
 	}
+	// Etwas ueber den Rand hinaus: Bis der Server jemanden auf die andere Seite setzt, schwimmt er noch ein Stueck weiter.
+	constexpr double Margin = 20000.0;
+	const double Edge = Half * Size;
+	FQuads Floor = Quads;
+	Floor.Add(-Edge - Margin, -Edge - Margin, Edge + Margin, -Edge);
+	Floor.Add(-Edge - Margin, Edge, Edge + Margin, Edge + Margin);
+	Floor.Add(-Edge - Margin, -Edge, -Edge, Edge);
+	Floor.Add(Edge, -Edge, Edge + Margin, Edge);
 	SwimFloor->ClearAllMeshSections();
-	SwimFloor->CreateMeshSection(0, Quads.Vertices, Quads.Triangles, Quads.Normals, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), /*bCreateCollision*/ true);
+	SwimFloor->CreateMeshSection(0, Floor.Vertices, Floor.Triangles, Floor.Normals, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), /*bCreateCollision*/ true);
 	if (GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
 	// Ausserhalb der Welt geht das Meer bis zum Horizont weiter.
 	constexpr double Horizon = 600000.0;
-	const double Edge = Half * Size;
 	Quads.Add(-Horizon, -Horizon, Horizon, -Edge);
 	Quads.Add(-Horizon, Edge, Horizon, Horizon);
 	Quads.Add(-Horizon, -Edge, -Edge, Edge);
@@ -358,6 +376,73 @@ void AOWGTestArena::BuildWater()
 	Water->ClearAllMeshSections();
 	Water->CreateMeshSection(0, Quads.Vertices, Quads.Triangles, Quads.Normals, TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), /*bCreateCollision*/ false);
 	Water->SetMaterial(0, OWGSurface::MakeWater(*this));
+}
+
+void AOWGTestArena::BuildBeyond()
+{
+	// Hinter dem Rand sieht man schon die Kueste der anderen Seite. Nur zum Anschauen, grob und ohne Baeume.
+	constexpr double Step = 1600.0;
+	constexpr double Reach = 100000.0;
+	constexpr double SeenDepth = -600.0; // tiefer verdeckt es das Wasser
+	const int32 Side = FMath::RoundToInt32((OWGBiomeMap::HalfWidth + Reach) * 2.0 / Step);
+	auto GetHeight = [](const FVector& Location)
+	{
+		const FVector There = OWGBiomeMap::Wrap(Location);
+		return OWGLand::GetHeight(There.X, There.Y);
+	};
+	struct FSection
+	{
+		FName Biome;
+		TArray<FVector> Vertices;
+		TArray<FVector> Normals;
+		TArray<int32> Triangles;
+	};
+	TArray<FSection> Parts;
+	for (int32 Y = 0; Y < Side; ++Y)
+	{
+		for (int32 X = 0; X < Side; ++X)
+		{
+			const FVector Corner(X * Step - OWGBiomeMap::HalfWidth - Reach, Y * Step - OWGBiomeMap::HalfHeight - Reach, 0.0);
+			const FVector Middle = Corner + FVector(Step * 0.5, Step * 0.5, 0.0);
+			const FVector Offsets[] = { FVector(0.0, 0.0, 0.0), FVector(Step, Step, 0.0), FVector(Step, 0.0, 0.0), FVector(0.0, Step, 0.0) };
+			const bool bInside = FMath::Abs(Middle.X) < OWGBiomeMap::HalfWidth && FMath::Abs(Middle.Y) < OWGBiomeMap::HalfHeight;
+			if (bInside || GetHeight(Middle) < SeenDepth)
+			{
+				continue;
+			}
+			const FName Biome = OWGBiomeMap::GetBiomeAt(OWGBiomeMap::Wrap(Middle));
+			int32 Index = Parts.IndexOfByPredicate([&](const FSection& Part) { return Part.Biome == Biome; });
+			if (Index == INDEX_NONE)
+			{
+				Index = Parts.AddDefaulted();
+				Parts[Index].Biome = Biome;
+			}
+			FSection& Part = Parts[Index];
+			const int32 First = Part.Vertices.Num();
+			for (const FVector& Offset : Offsets)
+			{
+				FVector Location = Corner + Offset;
+				Location.Z = GetHeight(Location);
+				const FVector There = OWGBiomeMap::Wrap(Location);
+				Part.Vertices.Add(Location);
+				Part.Normals.Add(OWGLand::GetNormal(There.X, There.Y));
+			}
+			for (const int32 Vertex : { 0, 1, 2, 0, 3, 1 })
+			{
+				Part.Triangles.Add(First + Vertex);
+			}
+		}
+	}
+	Beyond->ClearAllMeshSections();
+	for (int32 Index = 0; Index < Parts.Num(); ++Index)
+	{
+		Beyond->CreateMeshSection(Index, Parts[Index].Vertices, Parts[Index].Triangles, Parts[Index].Normals,
+			TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), /*bCreateCollision*/ false);
+		if (const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(Parts[Index].Biome))
+		{
+			Beyond->SetMaterial(Index, GetGround(Biome->bOpenWater ? Biome->Shore : Biome->Ground, Biome->Color));
+		}
+	}
 }
 
 UMaterialInterface* AOWGTestArena::GetGround(FName Texture, const FString& Color)
@@ -405,7 +490,8 @@ void AOWGTestArena::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	RebuildGround();
+	constexpr int32 TilesPerFrame = 3;
+	RebuildGround(TilesPerFrame);
 	const int32 Season = int32(WorldState->GetSeason());
 	if (bRecolor || ShownSeason != Season)
 	{

@@ -34,6 +34,17 @@ private:
 	void AcceptKey();
 	void ShowCharacters(const TArray<FOWGCharacterSummary>& Characters, const TArray<FName>& Epochs, const FString& Message);
 	void ShowHud();
+	/** Ladeanzeige. Details duerfen sich waehrend der Anzeige aendern. */
+	void ShowLoading(const FString& Title, const FString& Details, float Start, float End, bool bCancel);
+	void ShowConnecting(const FString& Target);
+	/** Die eigene Figur ist da. Das Spiel beginnt, sobald auch die Landschaft steht. */
+	void EnterWorld();
+	void WaitForWorld();
+	void CancelConnection();
+	float GetLoadingProgress() const;
+	FText GetLoadingDetails() const;
+	/** Wie weit ist die Landschaft gebaut? 0 bis 1 */
+	float GetWorldProgress() const;
 	void ShowEvents(const TArray<FString>& Lines);
 	void ShowGameMenu();
 	void ShowMap();
@@ -96,6 +107,13 @@ private:
 	/** Gesetzt, solange die Moderation offen ist */
 	TSharedPtr<SOWGStaffMenu> StaffMenu;
 	FTimerHandle WindowTimer;
+	FTimerHandle WorldTimer;
+	FString LoadingDetails;
+	/** Teil des Balkens, den dieser Schritt fuellt */
+	float LoadingStart = 0.f;
+	float LoadingEnd = 1.f;
+	bool bLoadingWorld = false;
+	double LoadingSince = 0.0;
 	bool bWindowChecked = false;
 	/** Einmal je Programmstart genuegt */
 	bool bKeyAccepted = false;

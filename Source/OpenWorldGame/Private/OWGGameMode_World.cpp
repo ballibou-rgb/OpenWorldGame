@@ -1094,7 +1094,7 @@ void AOWGGameMode::Dismount(AOWGPlayerController* Player)
 	{
 		FOWGTamedAnimalRecord Record = Character->RiddenAnimal.GetValue();
 		Character->RiddenAnimal.Reset();
-		Record.Location = Feet + Character->GetActorRightVector() * 200.0;
+		Record.Location = OWGBiomeMap::Wrap(Feet + Character->GetActorRightVector() * 200.0);
 		Database.SaveAnimal(Record);
 		if (bCanSpawn)
 		{
@@ -1107,7 +1107,7 @@ void AOWGGameMode::Dismount(AOWGPlayerController* Player)
 		Character->SailedBoat.Reset();
 		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 		const FOWGBuildableRow* Row = Data.Find<FOWGBuildableRow>(Data.Buildables, Record.Type);
-		Record.Location = Feet + Character->GetActorRightVector() * (Row->SizeY * 50.0 + 80.0);
+		Record.Location = OWGBiomeMap::Wrap(Feet + Character->GetActorRightVector() * (Row->SizeY * 50.0 + 80.0));
 		Record.Location.Z = FOWGPlacement::GetFloatHeight(*Row, Record.Location);
 		Record.Yaw = float(Character->GetActorRotation().Yaw);
 		Database.SaveBuilding(Record);

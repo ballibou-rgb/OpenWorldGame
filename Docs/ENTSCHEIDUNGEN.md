@@ -123,6 +123,9 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   dazu `Shore` für den Strand. Vorschau ohne Engine: `Tools/landtest/run.py --karte MIDGARD karte.png`.
 - **Alle Gewässer liegen auf einer Höhe**, der des Meeres. Fluss und See sind Süßwasser. Bis 16 m neben offenem Wasser steht das Grundwasser gleich
   hoch: Löcher und Keller unter dem Wasserspiegel laufen dort voll. Ein Kanal vom Ufer ins Land füllt sich weiter, ein Damm legt ihn trocken.
+- **Die Welt ist rund (vom Nutzer entschieden):** Wer über den Rand geht, kommt gegenüber wieder herein, nach Osten wie nach Norden. Der Übergang
+  liegt immer im offenen Meer, die andere Küste ist von dort schon zu sehen. Einmal herum sind es 2,4 km, dafür braucht man ein Boot. Der Boden selbst
+  bleibt eben, eine echte Kugel würde Bauen, Graben und Statik unmöglich machen. Mitspieler und Tiere jenseits der Linie sieht man erst nach dem Übertritt.
 - Im Tiefen schwimmt man auf der Stelle an der Oberfläche, Boote brauchen 1,3 m Wasser, Beute treibt. E am Ufer trinkt und schöpft Wasser.
 - Gebäude dürfen am Hang teilweise im Boden stecken. Am Steilhang ab etwa 40 Grad wächst nichts.
 - **Welten von vorher passen nicht mehr**, der Server lehnt sie mit einer Erklärung ab. Neue Welten heißen ohne Vorgabe `Land-<Port>`.
@@ -164,7 +167,7 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   entsteht dieselbe Welt noch einmal. Eigene Wörter wie `MIDGARD` gehen auch.
 - Gleicher Code heißt gleiche Welt nur bei gleicher Spielversion. Neue Biome ändern die Karte, neue Rohstoffe oder Tiere kommen
   dazu, ohne vorhandene zu verschieben. **Änderungen an `OWGWorldGenerator` oder `Biomes.json` verändern bestehende Welten.**
-- 12 x 12 Kacheln zu 200 m, ringsum Meer, Norden kalt, Süden heiß, ein Fluss vom Gebirge zum Meer.
+- 12 x 12 Kacheln zu 200 m, ringsum Meer, kalt an beiden Polen, heiß am Äquator in der Mitte, ein Fluss vom Gebirge zum Meer.
 - Jedes Biom hat eigene Bäume, Rohstoffe und Tiere, jedes Tier eigene Beute. Rezepte dürfen eine Gattung verlangen
   (`Group` in `Items.json`), z. B. `Wood` für jedes Holz oder `RawMeat` für jedes Fleisch.
 

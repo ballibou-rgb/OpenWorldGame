@@ -15,6 +15,12 @@ namespace OWGBiomeMap
 	constexpr int32 TileCount = TilesX * TilesY;
 	constexpr double TileSize = 20000.0; // 200 m
 
+	constexpr double HalfWidth = TilesX * TileSize * 0.5;
+	constexpr double HalfHeight = TilesY * TileSize * 0.5;
+
+	/** Die Welt ist rund: Wer ueber den Rand geht, kommt gegenueber wieder herein. Liefert denselben Ort innerhalb der Karte. */
+	OWGWORLD_API FVector Wrap(const FVector& Location);
+
 	/** Aufdecken der Spielerkarte: 48 x 48 Felder zu 50 m */
 	constexpr int32 MapSide = 48;
 	constexpr double MapCellSize = TilesX * TileSize / MapSide;

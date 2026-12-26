@@ -19,6 +19,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Net/UnrealNetwork.h"
+#include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGGameMode.h"
@@ -97,6 +98,16 @@ AOWGCharacter::AOWGCharacter()
 void AOWGCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (HasAuthority())
+	{
+		// Einmal um die Welt: Hinter dem Rand geht es gegenueber weiter. Dort liegt immer offenes Meer, der Wechsel faellt kaum auf.
+		const FVector Here = GetActorLocation();
+		const FVector There = OWGBiomeMap::Wrap(Here);
+		if (FVector::Dist(Here, There) > 1.0)
+		{
+			TeleportTo(There, GetActorRotation(), /*bIsATest*/ false, /*bNoCheck*/ true);
+		}
+	}
 	UpdateFloating();
 	if (IsLocallyControlled())
 	{

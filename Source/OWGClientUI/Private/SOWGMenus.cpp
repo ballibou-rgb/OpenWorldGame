@@ -93,6 +93,7 @@ void SOWGConnectMenu::Construct(const FArguments& InArgs)
 	Player = InArgs._Player;
 	OnSettings = InArgs._OnSettings;
 	OnInfo = InArgs._OnInfo;
+	OnConnecting = InArgs._OnConnecting;
 
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
 	if (!InArgs._Message.IsEmpty())
@@ -220,10 +221,10 @@ FReply SOWGConnectMenu::ConnectTo(FString Target)
 	if (Player.IsValid() && !Target.IsEmpty() && Now >= NextConnectTime)
 	{
 		NextConnectTime = Now + RetrySeconds;
-		Status = FString::Printf(TEXT("Verbinde mit %s ... Ohne Antwort meldet sich das Spiel nach etwa einer Minute."), *Target);
+		Status = FString::Printf(TEXT("Deine Anmeldung für %s wird geprüft ..."), *Target);
 		if (!FOWGAccount::IsNeeded())
 		{
-			Player->ClientTravel(Target, TRAVEL_Absolute);
+			Travel(Target);
 			return FReply::Handled();
 		}
 		const TWeakPtr<SWidget> Weak = AsShared();
@@ -236,7 +237,7 @@ FReply SOWGConnectMenu::ConnectTo(FString Target)
 			}
 			if (bReady && Player.IsValid())
 			{
-				Player->ClientTravel(Target, TRAVEL_Absolute);
+				Travel(Target);
 			}
 			else
 			{
@@ -246,6 +247,12 @@ FReply SOWGConnectMenu::ConnectTo(FString Target)
 		});
 	}
 	return FReply::Handled();
+}
+
+void SOWGConnectMenu::Travel(const FString& Target)
+{
+	Player->ClientTravel(Target, TRAVEL_Absolute);
+	OnConnecting.ExecuteIfBound(Target); // Danach ist dieses Fenster zu.
 }
 
 FReply SOWGConnectMenu::OpenInfo()

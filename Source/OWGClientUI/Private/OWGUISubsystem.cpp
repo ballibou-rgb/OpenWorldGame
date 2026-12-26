@@ -5,6 +5,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/Pawn.h"
@@ -22,6 +23,7 @@
 #include "OWGMenuKeys.h"
 #include "OWGPlayerController.h"
 #include "OWGPlayerSettings.h"
+#include "OWGTestArena.h"
 #include "OWGVitalsComponent.h"
 #include "SOWGBackdrop.h"
 #include "SOWGBuildMenu.h"
@@ -32,6 +34,7 @@
 #include "SOWGInfoMenu.h"
 #include "SOWGInventoryMenu.h"
 #include "SOWGKeyMenu.h"
+#include "SOWGLoadingMenu.h"
 #include "SOWGMapMenu.h"
 #include "SOWGMenus.h"
 #include "SOWGPlayersMenu.h"
@@ -84,7 +87,7 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 	}
 
 	Player->OnShowCharacters.AddUObject(this, &UOWGUISubsystem::ShowCharacters);
-	Player->OnEnterWorld.AddUObject(this, &UOWGUISubsystem::ShowHud);
+	Player->OnEnterWorld.AddUObject(this, &UOWGUISubsystem::EnterWorld);
 	Player->OnNotify.AddUObject(this, &UOWGUISubsystem::Notify);
 	Player->OnShowStorage.AddUObject(this, &UOWGUISubsystem::ShowStorage);
 	Player->OnShowTrade.AddUObject(this, &UOWGUISubsystem::ShowTrade);
@@ -114,6 +117,11 @@ void UOWGUISubsystem::PlayerControllerChanged(APlayerController* NewPlayerContro
 			bWindowChecked = true;
 			Player->GetWorldTimerManager().SetTimer(WindowTimer, this, &UOWGUISubsystem::ApplyWindowMode, 0.5f, /*bLoop*/ false);
 		}
+	}
+	else
+	{
+		// Verbunden. Als Naechstes schickt der Server die Charaktere.
+		ShowLoading(TEXT("Anmeldung"), TEXT("Verbunden. Der Server prüft deinen Zugang und schickt deine Charaktere."), 0.35f, 0.6f, /*bCancel*/ true);
 	}
 }
 
@@ -173,9 +181,103 @@ void UOWGUISubsystem::ShowConnect()
 		.Player(Player)
 		.Message(LastError)
 		.OnInfo(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowInfo))
+		.OnConnecting(FOWGOnConnecting::CreateUObject(this, &UOWGUISubsystem::ShowConnecting))
 		.OnSettings(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowSettings)),
 		true);
 	LastError.Reset();
+}
+
+void UOWGUISubsystem::ShowLoading(const FString& Title, const FString& Details, float Start, float End, bool bCancel)
+{
+	LoadingDetails = Details;
+	LoadingStart = Start;
+	LoadingEnd = End;
+	LoadingSince = FPlatformTime::Seconds();
+	bLoadingWorld = false;
+	ShowBackdrop(true);
+	const TWeakObjectPtr<UOWGUISubsystem> Self(this);
+	SetWidget(
+		SNew(SOWGLoadingMenu)
+		.Title(TFunction<FText()>([Title] { return FText::FromString(Title); }))
+		.Details(TFunction<FText()>([Self] { return Self.IsValid() ? Self->GetLoadingDetails() : FText::GetEmpty(); }))
+		.Progress(TFunction<float()>([Self] { return Self.IsValid() ? Self->GetLoadingProgress() : 0.f; }))
+		.OnCancel(bCancel ? FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::CancelConnection) : FSimpleDelegate()),
+		true);
+	if (bCancel)
+	{
+		SetCloseKeys(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::CancelConnection));
+	}
+}
+
+void UOWGUISubsystem::ShowConnecting(const FString& Target)
+{
+	ShowLoading(TEXT("Verbindung"), FString::Printf(TEXT("Verbinde mit %s ..."), *Target), 0.f, 0.35f, /*bCancel*/ true);
+}
+
+float UOWGUISubsystem::GetWorldProgress() const
+{
+	if (Player.IsValid())
+	{
+		const TActorIterator<AOWGTestArena> Ground(Player->GetWorld());
+		return Ground ? Ground->GetProgress() : 0.f;
+	}
+	return 0.f;
+}
+
+float UOWGUISubsystem::GetLoadingProgress() const
+{
+	// Die Landschaft wird gezaehlt. Beim Warten auf den Server weiss niemand, wie lange es dauert, der Balken wird dort immer langsamer.
+	const double Waiting = FPlatformTime::Seconds() - LoadingSince;
+	const float Share = bLoadingWorld ? GetWorldProgress() : float(Waiting / (Waiting + 4.0));
+	return FMath::Lerp(LoadingStart, LoadingEnd, Share);
+}
+
+FText UOWGUISubsystem::GetLoadingDetails() const
+{
+	constexpr int32 PatienceSeconds = 8;
+	const int32 Waiting = int32(FPlatformTime::Seconds() - LoadingSince);
+	FString Text = LoadingDetails;
+	if (bLoadingWorld)
+	{
+		Text += FString::Printf(TEXT(" %d %%"), FMath::RoundToInt32(GetWorldProgress() * 100.f));
+	}
+	else if (Waiting >= PatienceSeconds)
+	{
+		Text += FString::Printf(TEXT("\nNoch keine Antwort seit %d Sekunden. Nach etwa einer Minute gibt das Spiel auf."), Waiting);
+	}
+	return FText::FromString(Text);
+}
+
+void UOWGUISubsystem::CancelConnection()
+{
+	if (Player.IsValid())
+	{
+		Player->ConsoleCommand(TEXT("disconnect"));
+	}
+}
+
+void UOWGUISubsystem::EnterWorld()
+{
+	if (GetWorldProgress() >= 1.f || !Player.IsValid())
+	{
+		ShowHud();
+		return;
+	}
+	ShowLoading(TEXT("Die Welt entsteht"), TEXT("Berge, Täler und Wasser werden aufgebaut:"), 0.6f, 1.f, /*bCancel*/ false);
+	bLoadingWorld = true;
+	Player->GetWorldTimerManager().SetTimer(WorldTimer, this, &UOWGUISubsystem::WaitForWorld, 0.1f, /*bLoop*/ true);
+}
+
+void UOWGUISubsystem::WaitForWorld()
+{
+	// Lieber eine halbfertige Landschaft zeigen als jemanden ewig warten lassen
+	constexpr double MaxSeconds = 45.0;
+	if (!Player.IsValid() || (GetWorldProgress() < 1.f && FPlatformTime::Seconds() - LoadingSince < MaxSeconds))
+	{
+		return;
+	}
+	Player->GetWorldTimerManager().ClearTimer(WorldTimer);
+	ShowHud();
 }
 
 void UOWGUISubsystem::ShowCharacters(

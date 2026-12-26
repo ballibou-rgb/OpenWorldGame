@@ -26,8 +26,13 @@ public:
 
 	/** Oeffnet oder schliesst den Boden ueber einem umgegrabenen Wuerfel. Wirkt nach RebuildGround. */
 	void SetHole(const FIntVector& Chunk, bool bHole);
-	/** Baut, was sich seit dem letzten Mal geaendert hat, beim ersten Mal die ganze Welt. Danach stimmt auch die Kollision. */
-	void RebuildGround();
+	/**
+	 * Baut, was sich seit dem letzten Mal geaendert hat, beim ersten Mal die ganze Welt. Danach stimmt auch die Kollision.
+	 * MaxTiles: Der Client baut nur wenige Kacheln je Bild, damit nichts stockt. Die naechsten kommen zuerst.
+	 */
+	void RebuildGround(int32 MaxTiles = MAX_int32);
+	/** Wie viel vom Boden steht schon? 0 bis 1 */
+	float GetProgress() const;
 
 	/** Bodentextur an einer Stelle: Strand, Fels am Steilhang oder der Boden des Bioms */
 	static FName GetGroundAt(const FOWGBiomeRow& Biome, const FVector& Location);
@@ -45,6 +50,8 @@ private:
 
 	void BuildTile(int32 Tile);
 	void BuildWater();
+	/** Kueste der gegenueberliegenden Seite */
+	void BuildBeyond();
 	void ColorTiles();
 	void ShowLightning(const FVector& Location);
 	UMaterialInterface* GetGround(FName Texture, const FString& Color);
@@ -65,6 +72,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> Water;
+
+	/** Was man ueber den Rand der Karte hinweg sieht */
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> Beyond;
 
 	/** Unsichtbar unter der Wasseroberflaeche: Darauf bewegen sich Schwimmende. Haelt nur Figuren und Tiere auf. */
 	UPROPERTY()

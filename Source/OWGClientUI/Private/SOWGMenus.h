@@ -10,6 +10,8 @@ class SEditableTextBox;
 class SVerticalBox;
 struct FOWGServerInfo;
 
+DECLARE_DELEGATE_OneParam(FOWGOnConnecting, const FString&);
+
 /** Auswahl aus der Serverliste oder Eingabe einer Adresse von Hand */
 class SOWGConnectMenu : public SCompoundWidget
 {
@@ -19,11 +21,14 @@ public:
 		SLATE_ARGUMENT(FString, Message)
 		SLATE_EVENT(FSimpleDelegate, OnSettings)
 		SLATE_EVENT(FSimpleDelegate, OnInfo)
+		/** Die Verbindung zu dieser Adresse laeuft */
+		SLATE_EVENT(FOWGOnConnecting, OnConnecting)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
 
 private:
+	void Travel(const FString& Target);
 	FReply Connect();
 	FReply ConnectTo(FString Target);
 	FReply LoadList();
@@ -38,6 +43,7 @@ private:
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	FSimpleDelegate OnSettings;
 	FSimpleDelegate OnInfo;
+	FOWGOnConnecting OnConnecting;
 	TSharedPtr<SEditableTextBox> Address;
 	TSharedPtr<SVerticalBox> ServerBox;
 	FString Status;

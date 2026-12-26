@@ -176,7 +176,7 @@ void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFil
 	if (FMath::Abs(Center.X) > OWGBiomeMap::TilesX * OWGBiomeMap::TileSize * 0.5 - MapEdge
 		|| FMath::Abs(Center.Y) > OWGBiomeMap::TilesY * OWGBiomeMap::TileSize * 0.5 - MapEdge)
 	{
-		Problem = TEXT("Hier endet die Welt.");
+		Problem = TEXT("Hier läuft die Welt zusammen. Grab ein paar Schritte weiter.");
 	}
 	else if (OWGLand::GetWaterDepth(Center.X, Center.Y) > WadingDepth)
 	{

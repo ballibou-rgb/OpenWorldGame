@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "OWGBiomeMap.h"
 #include "OWGBuilding.h"
 #include "OWGCharacter.h"
 #include "OWGDataRows.h"
@@ -179,6 +180,11 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 	if (FVector::Dist(Location, Character.GetActorLocation()) > Reach)
 	{
 		return TEXT("Das ist zu weit weg.");
+	}
+
+	if (FVector::Dist2D(Location, OWGBiomeMap::Wrap(Location)) > 1.0)
+	{
+		return TEXT("Hier läuft die Welt zusammen. Bau ein paar Schritte weiter.");
 	}
 
 	const UWorld* World = Character.GetWorld();

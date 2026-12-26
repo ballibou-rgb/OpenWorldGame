@@ -36,7 +36,7 @@ namespace OWGWorldGenerator
 	OWGWORLD_API bool IsValidCode(const FString& Code);
 
 	/**
-	 * Verteilt die Biome auf Width x Height Kacheln, zeilenweise von Nord nach Sued.
+	 * Verteilt die Biome auf Width x Height Kacheln, zeilenweise von Nord nach Sued. Kalt an beiden Polen, heiss in der Mitte.
 	 * Derselbe Code und dieselben Biome ergeben immer dieselbe Karte. Jedes Biom kommt mindestens einmal vor.
 	 */
 	OWGWORLD_API TArray<FName> GenerateTiles(const FString& Code, const TArray<FOWGBiomeSpec>& Biomes, int32 Width, int32 Height);

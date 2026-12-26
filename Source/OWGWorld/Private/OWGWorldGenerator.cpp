@@ -108,7 +108,9 @@ TArray<FName> OWGWorldGenerator::GenerateTiles(const FString& Code, const TArray
 	for (int32 Rank = 0; Rank < Regions.Num(); ++Rank)
 	{
 		const bool bCoast = Regions[Rank].Layout == EOWGBiomeLayout::Coast;
-		const int32 ClimateY = 1 + Rank * (Height - 3) / FMath::Max(1, Regions.Num() - 1);
+		// Die Welt ist rund: Pole im Norden und Sueden, in der Mitte der Aequator. Abwechselnd auf beide Haelften verteilt.
+		const int32 FromPole = (Rank * ((Height - 3) / 2) + Regions.Num() / 2) / FMath::Max(1, Regions.Num() - 1);
+		const int32 ClimateY = Rank % 2 == 0 ? 1 + FromPole : Height - 2 - FromPole;
 		FCenter Best;
 		int32 BestScore = -1;
 		auto Consider = [&](int32 X, int32 Y)
