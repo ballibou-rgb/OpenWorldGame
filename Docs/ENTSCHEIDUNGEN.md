@@ -123,8 +123,9 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   dazu `Shore` für den Strand. Vorschau ohne Engine: `Tools/landtest/run.py --karte MIDGARD karte.png`.
 - **Alle Gewässer liegen auf einer Höhe**, der des Meeres. Fluss und See sind Süßwasser. Bis 16 m neben offenem Wasser steht das Grundwasser gleich
   hoch: Löcher und Keller unter dem Wasserspiegel laufen dort voll. Ein Kanal vom Ufer ins Land füllt sich weiter, ein Damm legt ihn trocken.
-- **Die Welt ist rund (vom Nutzer entschieden):** Wer über den Rand geht, kommt gegenüber wieder herein, nach Osten wie nach Norden. Der Übergang
-  liegt immer im offenen Meer, die andere Küste ist von dort schon zu sehen. Einmal herum sind es je nach Weltgröße 2,4 bis 6,4 km, dafür braucht man ein Boot. Der Boden selbst
+- **Die Welt ist rund (vom Nutzer entschieden):** Im Osten hinaus geht es im Westen weiter. Wer über einen Pol fährt, kommt auf der anderen Seite der
+  Welt vom selben Pol wieder herunter, wie auf der Erde. Die Karte (M) zeigt sie als drehbare Kugel mit Zoom (`OWGGlobe`), auf Wunsch auch flach.
+  Vorschau: `Tools/landtest/run.py --kugel MIDGARD kugel.png`. Der Übergang liegt immer im offenen Meer, die andere Küste ist von dort schon zu sehen. Einmal herum sind es je nach Weltgröße 2,4 bis 6,4 km, dafür braucht man ein Boot. Der Boden selbst
   bleibt eben, eine echte Kugel würde Bauen, Graben und Statik unmöglich machen. Mitspieler und Tiere jenseits der Linie sieht man erst nach dem Übertritt.
 - Im Tiefen schwimmt man auf der Stelle an der Oberfläche, Boote brauchen 1,3 m Wasser, Beute treibt. E am Ufer trinkt und schöpft Wasser.
 - Gebäude dürfen am Hang teilweise im Boden stecken. Am Steilhang ab etwa 40 Grad wächst nichts.
@@ -176,6 +177,10 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   (`Group` in `Items.json`), z. B. `Wood` für jedes Holz oder `RawMeat` für jedes Fleisch.
 
 ## Grafik
+- **Ziel vom Nutzer bestätigt (26.12.): wirklich realistisch, "eine echte Welt".** Alles, was jetzt Klotz oder Zylinder ist, ist Platzhalter.
+- Geprüfte Quelle für Natur: Poly Haven, fotogescannt, CC0, abrufbar über eine offene Schnittstelle. Vorhanden sind unter anderem Tanne, Kiefer, Laubbäume,
+  Schösslinge, Totholz, Baumstümpfe, Felsen, Klippen, Küstengestein, Farn, Moos, Gras, Sträucher, Blumen. Es fehlen Tiere, Menschen und viele Baumarten.
+- Reihenfolge: 1. Bäume, Felsen und Gras, 2. Himmel, Licht, Wasser, 3. Figur mit Animationen, 4. Tiere, 5. Bauteile und Geräte, 6. Gegenstände in der Hand.
 - **Stil: realistisch.** Mindestanforderung für Spieler damit etwa RTX 2060, die GTX 1060 ist eher zu schwach. Quellen: Megascans auf Fab,
   MetaHuman, Poly Haven. Jedes Modell braucht Nanite oder LODs.
 - Gesucht werden kostenlose Quellen (Fab, Megascans, Quaternius, KayKit, Kenney, Poly Haven). Lizenz je Paket notieren.

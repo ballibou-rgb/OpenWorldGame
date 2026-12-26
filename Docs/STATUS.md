@@ -12,6 +12,7 @@ Boden, Zoom, Splitter beim Fällen, Chat, Spielerliste, FPS-Anzeige und Infofens
 **Noch nicht gebaut:** Esc oder dieselbe Taste schließt jedes Fenster (`OWGMenuKeys`), Key-Abfrage beim ersten Start (die Adresse kam erst nach dem Build dazu).
 Gebaut, aber noch nicht ausprobiert: Moderation, Anmeldung mit Eintrittskarte. Verarbeitung in Geräten mit Arbeitszeit (`ENTSCHEIDUNGEN.md`, Abschnitt "Rohstoffe verarbeiten"), Spielstand Version 11.
 Ladeanzeigen für Verbinden, Anmelden und Landschaft (`SOWGLoadingMenu`), runde Welt.
+Weltkugel als Karte.
 Landschaft mit Bergen und Wasser (`OWGLand`, geprüft mit `Tools/landtest/run.py`), Größe nach Spielerzahl, Spielstand Version 13.
 Welten für mehr als 20 Spieler sind noch nie auf einem Rechner gelaufen, RAM und Rechenzeit dort messen.
 **Vor dem Client `Scripts/import-textures.sh` noch einmal ausführen** (Strände, Wasser, Licht an Hängen), dann **beide neu bauen**. Alte Welten passen nicht mehr.

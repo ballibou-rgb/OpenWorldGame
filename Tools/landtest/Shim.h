@@ -31,6 +31,11 @@ struct FMath
 	template <class T> static T Min(T A, T B) { return A < B ? A : B; }
 	template <class T> static T Abs(T V) { return V < 0 ? -V : V; }
 	static double Exp(double V) { return std::exp(V); }
+	static double Cos(double V) { return std::cos(V); }
+	static double Sqrt(double V) { return std::sqrt(V); }
+	static double Asin(double V) { return std::asin(V); }
+	static double Atan2(double Y, double X) { return std::atan2(Y, X); }
+	static double FloorToDouble(double V) { return std::floor(V); }
 	static double Sin(double V) { return std::sin(V); }
 	static double Lerp(double A, double B, double T) { return A + (B - A) * T; }
 };
@@ -49,6 +54,9 @@ struct FVector
 	static double DotProduct(const FVector& A, const FVector& B) { return A.X * B.X + A.Y * B.Y + A.Z * B.Z; }
 	static FVector CrossProduct(const FVector& A, const FVector& B) { return { A.Y * B.Z - A.Z * B.Y, A.Z * B.X - A.X * B.Z, A.X * B.Y - A.Y * B.X }; }
 };
+struct FVector2D { double X = 0, Y = 0; FVector2D() = default; FVector2D(double A, double B) : X(A), Y(B) {} };
+struct FColor { uint8 B = 0, G = 0, R = 0, A = 255; FColor() = default; FColor(uint8 Red, uint8 Green, uint8 Blue, uint8 Alpha = 255) : B(Blue), G(Green), R(Red), A(Alpha) {} };
+template <class F> void ParallelFor(int32 N, F Body) { for (int32 I = 0; I < N; ++I) Body(I); }
 struct FIntVector { int32 X = 0, Y = 0, Z = 0; FIntVector(int32 A, int32 B, int32 C) : X(A), Y(B), Z(C) {} };
 struct FIntPoint { int32 X = 0, Y = 0; FIntPoint(int32 A, int32 B) : X(A), Y(B) {} };
 template <class T> struct TArray

@@ -66,10 +66,22 @@ void OWGBiomeMap::Generate(const FString& WorldCode, int32 Side)
 	++GRevision;
 }
 
-FVector OWGBiomeMap::Wrap(const FVector& Location)
+FVector OWGBiomeMap::Wrap(const FVector& Location, bool* bOutTurned)
 {
-	auto Into = [](double Value, double Half) { return Value - FMath::FloorToDouble((Value + Half) / (Half * 2.0)) * Half * 2.0; };
-	return FVector(Into(Location.X, GetHalfSize()), Into(Location.Y, GetHalfSize()), Location.Z);
+	const double Half = GetHalfSize();
+	FVector Result = Location;
+	const bool bTurned = FMath::Abs(Result.Y) > Half;
+	if (bTurned)
+	{
+		Result.Y = (Result.Y > 0.0 ? Half : -Half) * 2.0 - Result.Y;
+		Result.X += Half;
+	}
+	Result.X -= FMath::FloorToDouble((Result.X + Half) / (Half * 2.0)) * Half * 2.0;
+	if (bOutTurned)
+	{
+		*bOutTurned = bTurned;
+	}
+	return Result;
 }
 
 int32 OWGBiomeMap::GetRevision()

@@ -7,8 +7,10 @@
 #include "OWGPlayerController.h"
 #include "OWGSlateHelpers.h"
 #include "Rendering/DrawElements.h"
+#include "SOWGGlobe.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
 
 using namespace OWGSlate;
 
@@ -95,15 +97,56 @@ void SOWGMapMenu::Construct(const FArguments& InArgs)
 {
 	OnClose = InArgs._OnClose;
 
+	Player = InArgs._Player;
+
+	auto MakeButton = [this](const FString& Text, FReply (SOWGMapMenu::*Action)())
+	{
+		return SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, Action)[MakeText(Text, 15)];
+	};
 	const TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
-	AddRow(Box, MakeText(TEXT("Karte   (weiß: du, blau: hier wachst du auf, rot: dein Grab, schwarz: unentdeckt)"), 14));
-	AddRow(Box, SNew(SOWGMap).Player(InArgs._Player));
+	AddRow(Box, MakeText(TEXT("Weiß: du     Blau: hier wachst du auf     Rot: dein Grab     Braun: unentdeckt"), 14), 2.f);
+	AddRow(Box, MakeText(TEXT("Ziehen dreht die Welt, das Mausrad zoomt, ein Doppelklick führt zu dir."), 13), 2.f);
+	AddRow(Box, SAssignNew(Content, SBox));
+	AddRow(Box, SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4.f)[MakeButton(TEXT("Zu mir"), &SOWGMapMenu::ShowPlayer)]
+		+ SHorizontalBox::Slot().FillWidth(1.f).Padding(4.f)[MakeButton(TEXT("Kugel oder flach"), &SOWGMapMenu::Toggle)]);
 	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGMapMenu::Close)[MakeText(TEXT("Schließen"), 16)]);
 
 	ChildSlot
 	[
 		MakeWindow(Box)
 	];
+	ShowGlobe();
+}
+
+void SOWGMapMenu::ShowGlobe()
+{
+	SAssignNew(Globe, SOWGGlobe).Player(Player);
+	Content->SetContent(Globe.ToSharedRef());
+}
+
+FReply SOWGMapMenu::Toggle()
+{
+	if (Globe)
+	{
+		Globe.Reset();
+		Content->SetContent(SNew(SOWGMap).Player(Player));
+	}
+	else
+	{
+		ShowGlobe();
+	}
+	return FReply::Handled();
+}
+
+FReply SOWGMapMenu::ShowPlayer()
+{
+	if (!Globe)
+	{
+		ShowGlobe();
+	}
+	Globe->LookAtPlayer();
+	return FReply::Handled();
 }
 
 FReply SOWGMapMenu::Close()

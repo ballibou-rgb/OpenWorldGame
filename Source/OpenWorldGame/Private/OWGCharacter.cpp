@@ -102,8 +102,23 @@ void AOWGCharacter::Tick(float DeltaSeconds)
 	{
 		// Einmal um die Welt: Hinter dem Rand geht es gegenueber weiter. Dort liegt immer offenes Meer, der Wechsel faellt kaum auf.
 		const FVector Here = GetActorLocation();
-		const FVector There = OWGBiomeMap::Wrap(Here);
-		if (FVector::Dist(Here, There) > 1.0)
+		bool bTurned = false;
+		FVector There = OWGBiomeMap::Wrap(Here, &bTurned);
+		if (bTurned)
+		{
+			// Ein Stueck vom Pol weg: Bis der Client die neue Richtung kennt, laeuft er noch kurz zurueck.
+			constexpr double PoleMargin = 400.0;
+			There.Y = FMath::Clamp(There.Y, PoleMargin - OWGBiomeMap::GetHalfSize(), OWGBiomeMap::GetHalfSize() - PoleMargin);
+			TeleportTo(There, GetActorRotation() + FRotator(0.0, 180.0, 0.0), /*bIsATest*/ false, /*bNoCheck*/ true);
+			GetCharacterMovement()->Velocity = FVector(-GetVelocity().X, -GetVelocity().Y, GetVelocity().Z);
+			if (APlayerController* Steering = GetController<APlayerController>())
+			{
+				const FRotator Turned = Steering->GetControlRotation() + FRotator(0.0, 180.0, 0.0);
+				Steering->SetControlRotation(Turned);
+				Steering->ClientSetRotation(Turned);
+			}
+		}
+		else if (FVector::Dist(Here, There) > 1.0)
 		{
 			TeleportTo(There, GetActorRotation(), /*bIsATest*/ false, /*bNoCheck*/ true);
 		}

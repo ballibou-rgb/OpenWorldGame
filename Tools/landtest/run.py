@@ -3,6 +3,7 @@
 
 run.py [ANZAHL_WELTEN]          pruefen
 run.py --karte WELTCODE BILD.png [KACHELN]  Karte einer Welt zeichnen, KACHELN je Seite: 12 bis 32
+run.py --kugel WELTCODE BILD.png [KACHELN]  dieselbe Welt als Kugel, wie im Spiel auf der Karte
 """
 import json
 import re
@@ -16,7 +17,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-FILES = ["OWGLand", "OWGTerrain", "OWGWeather", "OWGWorldGenerator"]
+FILES = ["OWGGlobe", "OWGLand", "OWGTerrain", "OWGWeather", "OWGWorldGenerator"]
+
+
+def save_png(pixels, width, height, path):
+    lines = b"".join(b"\0" + pixels[y * width * 3:(y + 1) * width * 3] for y in range(height))
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(lines, 9)) + chunk(b"IEND", b""))
 
 
 def draw(points, colors, path):
@@ -35,8 +42,7 @@ def draw(points, colors, path):
                 rgb = [c * max(0.45, min(1.5, 0.9 + slope / 350)) for c in (colors[biome] if height > 120 else (206, 190, 146))]
             line += bytes(min(255, int(c)) for c in rgb)
         lines.append(bytes(line))
-    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(lines), 9)) + chunk(b"IEND", b""))
+    save_png(b"".join(line[1:] for line in lines), side, side, path)
 
 
 compiler = next((c for c in ("clang++", "g++") if shutil.which(c)), None) or sys.exit("clang++ oder g++ fehlt")
@@ -55,6 +61,12 @@ with tempfile.TemporaryDirectory() as name:
         + "".join(f'{{ TEXT("{r["Name"]}"), {r["Temperature"]}f, EOWGBiomeLayout::{r["Layout"]}, {float(r["Height"])}f, {float(r["Relief"])}f, {str(r["bOpenWater"]).lower()}, {str(r["Name"] in start).lower()} }},\n' for r in rows)
         + "};\n", "utf-8")
     subprocess.run([compiler, "-std=c++20", "-O2", "-Wall", "-Wno-unused-variable", "-Wno-range-loop-construct", *map(str, folder.glob("*.cpp")), "-o", str(folder / "test")], check=True)
+    if sys.argv[1:2] == ["--kugel"]:
+        (folder / "farben").write_text("\n".join(" ".join(map(str, bytes.fromhex(row["Color"]))) for row in rows))
+        subprocess.run([str(folder / "test"), sys.argv[2], str(folder / "punkte"), sys.argv[4] if len(sys.argv) > 4 else "12", str(folder / "farben"), str(folder / "kugel")], check=True)
+        save_png((folder / "kugel").read_bytes(), 1920, 640, sys.argv[3])
+        print(f"Kugel: {sys.argv[3]}")
+        sys.exit()
     if sys.argv[1:2] == ["--karte"]:
         subprocess.run([str(folder / "test"), sys.argv[2], str(folder / "punkte"), *sys.argv[4:5]], check=True)
         points = [tuple(map(int, line.split())) for line in (folder / "punkte").read_text().splitlines()]

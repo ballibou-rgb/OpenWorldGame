@@ -25,8 +25,11 @@ namespace OWGBiomeMap
 	/** Von der Mitte bis zum Rand in cm */
 	OWGWORLD_API double GetHalfSize();
 
-	/** Die Welt ist rund: Wer ueber den Rand geht, kommt gegenueber wieder herein. Liefert denselben Ort innerhalb der Karte. */
-	OWGWORLD_API FVector Wrap(const FVector& Location);
+	/**
+	 * Die Welt ist eine Kugel. Im Osten hinaus geht es im Westen weiter. Wer ueber einen Pol geht, kommt auf der anderen Seite der Welt
+	 * wieder vom selben Pol herunter und schaut dann in die Gegenrichtung (bOutTurned). Liefert denselben Ort innerhalb der Karte.
+	 */
+	OWGWORLD_API FVector Wrap(const FVector& Location, bool* bOutTurned = nullptr);
 
 	/** Aufdecken der Spielerkarte: 48 x 48 Felder, egal wie gross die Welt ist */
 	constexpr int32 MapSide = 48;

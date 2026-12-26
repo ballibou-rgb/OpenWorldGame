@@ -1,4 +1,5 @@
 // Prueft Welten aus vielen Weltcodes und die Naht zwischen Boden und Grabwuerfeln. Start: Tools/landtest/run.py
+#include "OWGGlobe.h"
 #include "OWGLand.h"
 #include "OWGTerrain.h"
 #include "OWGWeather.h"
@@ -36,7 +37,7 @@ int main(int argc, char** argv)
 	{
 		const std::string Text = argv[1];
 		const TArray<FName> Map = Make(FString(std::wstring(Text.begin(), Text.end()).c_str()));
-		std::FILE* File = std::fopen(argv[2], "w");
+		std::FILE* File = std::fopen(argv[2], "w"); std::vector<int> Indices;
 		const double Half = Tiles * TileSize / 2, Pixel = Half / 400;
 		for (double Y = -Half + 1; Y < Half; Y += Pixel) for (double X = -Half + 1; X < Half; X += Pixel)
 		{
@@ -53,9 +54,39 @@ int main(int argc, char** argv)
 				}
 			int Index = 0;
 			for (const FBiome& B : Biomes) { if (Map[Best] == FName(B.Name)) break; ++Index; }
-			std::fprintf(File, "%.0f %d\n", OWGLand::GetHeight(X, Y), Index);
+			std::fprintf(File, "%.0f %d\n", OWGLand::GetHeight(X, Y), Index); Indices.push_back(Index);
 		}
 		std::fclose(File);
+		if (argc > 5) // Drei Ansichten der Kugel nebeneinander, die letzte nur zum Teil aufgedeckt
+		{
+			std::vector<FColor> Colors; std::FILE* In = std::fopen(argv[4], "r"); int R, G, B;
+			while (std::fscanf(In, "%d %d %d", &R, &G, &B) == 3) Colors.push_back(FColor(uint8(R), uint8(G), uint8(B)));
+			std::fclose(In);
+			const int32 MapSide = int32(std::sqrt(double(Indices.size())));
+			TArray<FColor> Flat; Flat.SetNumUninitialized(MapSide * MapSide);
+			for (int32 Y = 0; Y < MapSide; ++Y) for (int32 X = 0; X < MapSide; ++X)
+			{
+				const double A = (X + 0.5) * Half * 2 / MapSide - Half, C = (Y + 0.5) * Half * 2 / MapSide - Half, D = Half * 2 / MapSide;
+				Flat[Y * MapSide + X] = OWGGlobe::GetMapColor(Colors[size_t(Indices[size_t(Y * MapSide + X)])], OWGLand::GetHeight(A, C), OWGLand::GetHeight(A - D, C - D));
+			}
+			constexpr int32 Side = 640; std::vector<uint8> Image(Side * Side * 3 * 3);
+			const double Turns[3][3] = { { -0.6, 0.35, 1.0 }, { 1.6, 0.5, 1.0 }, { 0.2, 0.1, 2.2 } };
+			for (int View = 0; View < 3; ++View)
+			{
+				OWGGlobe::FView Eye; Eye.Longitude = Turns[View][0]; Eye.Latitude = Turns[View][1]; Eye.Zoom = Turns[View][2];
+				TArray<FColor> Pixels;
+				OWGGlobe::Render(Eye, Flat, MapSide, [&](double U, double V) { return View < 2 ? 1.f : float(FMath::Clamp(2.6 - std::hypot(U - 0.53, V - 0.47) * 22, 0.0, 1.0)); }, Side, Pixels);
+				for (int32 Y = 0; Y < Side; ++Y) for (int32 X = 0; X < Side; ++X)
+				{
+					const FColor P = Pixels[Y * Side + X]; uint8* To = &Image[size_t((Y * Side * 3 + View * Side + X) * 3)];
+					const uint8 Values[] = { P.R, P.G, P.B }; for (int I = 0; I < 3; ++I) To[I] = uint8((Values[I] * P.A + 14 * (255 - P.A)) / 255);
+				}
+				// Hin und zurueck: Was in der Mitte liegt, muss auch dort eingezeichnet werden.
+				FVector2D Place; const FVector Where(Half * Eye.Longitude / 3.14159265, -Half * Eye.Latitude / 1.5707963, 0);
+				if (!Eye.Project(Where, Half, Place) || std::abs(Place.X - 0.5) > 1e-6 || std::abs(Place.Y - 0.5) > 1e-6) { std::printf("FEHLER: Kugel zeigt Orte falsch an\n"); return 1; }
+			}
+			std::FILE* OutFile = std::fopen(argv[5], "wb"); std::fwrite(Image.data(), 1, Image.size(), OutFile); std::fclose(OutFile);
+		}
 		return 0;
 	}
 	std::map<std::wstring, std::vector<double>> Stats; // Land%, max, steil%

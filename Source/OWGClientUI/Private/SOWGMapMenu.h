@@ -5,8 +5,10 @@
 #include "Widgets/SLeafWidget.h"
 
 class AOWGPlayerController;
+class SBox;
+class SOWGGlobe;
 
-/** Zeichnet die aufgedeckte Karte mit eigener Position, Aufwachort und Grab. */
+/** Flache Karte mit eigener Position, Aufwachort und Grab. */
 class SOWGMap : public SLeafWidget
 {
 public:
@@ -24,7 +26,7 @@ private:
 	TWeakObjectPtr<AOWGPlayerController> Player;
 };
 
-/** Kartenfenster mit Legende (M) */
+/** Kartenfenster (M): Weltkugel oder flache Karte */
 class SOWGMapMenu : public SCompoundWidget
 {
 public:
@@ -36,7 +38,14 @@ public:
 	void Construct(const FArguments& InArgs);
 
 private:
+	void ShowGlobe();
+	FReply Toggle();
+	FReply ShowPlayer();
 	FReply Close();
 
+	TWeakObjectPtr<AOWGPlayerController> Player;
+	TSharedPtr<SBox> Content;
+	/** Nicht gesetzt, solange die flache Karte zu sehen ist */
+	TSharedPtr<SOWGGlobe> Globe;
 	FSimpleDelegate OnClose;
 };
