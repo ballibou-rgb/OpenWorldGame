@@ -14,6 +14,10 @@ ComfyUI sind davon unabhängig und kommen später dazu, siehe `COMFYUI.md`.
 **Dateien zwischen den Rechnern:** `./hochladen` veröffentlicht alles Neue eines Rechners auf GitHub, `./holen` holt es auf einem anderen und sagt, was zu bauen ist.
 Nicht dabei: das fertige Spiel (`Dist`, zu groß, siehe Schritt 3), Spielstände, `Config/DefaultEngine.ini` und die großen Originale in `~/owg-bilder`.
 
+**Nur die Grafiken:** Fertig importierte Böden, Bäume, Bauteile und Figuren liegen nicht auf GitHub. Fehlen sie auf einem Rechner, der selbst baut
+(einfarbiger Boden, Kegel statt Bäume), holt `./grafik-pull` sie von `datanet`, ohne den Code zu ändern und ohne neuen Import. `./grafik-push` schickt
+umgekehrt die eigenen nach `datanet`. Beide zeigen erst, was sie kopieren, fragen nach und löschen nichts. Danach `Scripts/build.sh client`.
+
 ## 1. datanet: bauen
 **Belastung:** mehrere Stunden 3 von 4 Threads und bis etwa 14 GB RAM, dazu rund 400 MB Download beim ersten Mal. Die RAM-Grenze schützt die anderen Dienste.
 Ein laufender Spielserver braucht selbst RAM, deshalb vorher mit Strg+C beenden.

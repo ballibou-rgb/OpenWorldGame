@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Nur die fertigen Spielgrafiken von datanet holen, ohne Code. Erklaerung: Scripts/grafik-tausch.sh
+exec "$(dirname "$(readlink -f "$0")")/Scripts/grafik-tausch.sh" pull "$@"
