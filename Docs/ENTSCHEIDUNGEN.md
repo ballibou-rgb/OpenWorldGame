@@ -180,6 +180,19 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - **Ziel vom Nutzer bestätigt (26.12.): wirklich realistisch, "eine echte Welt".** Alles, was jetzt Klotz oder Zylinder ist, ist Platzhalter.
 - Geprüfte Quelle für Natur: Poly Haven, fotogescannt, CC0, abrufbar über eine offene Schnittstelle. Vorhanden sind unter anderem Tanne, Kiefer, Laubbäume,
   Schösslinge, Totholz, Baumstümpfe, Felsen, Klippen, Küstengestein, Farn, Moos, Gras, Sträucher, Blumen. Es fehlen Tiere, Menschen und viele Baumarten.
+- **3D-Modelle aus ComfyUI (Vorschlag des Nutzers, geprüft 26.12., noch nichts ausprobiert):**
+
+  | Werkzeug | Für uns | Grund |
+  |---|---|---|
+  | TRELLIS.2, fest in ComfyUI eingebaut | **erste Wahl für Einzelstücke** | MIT-Lizenz. Ob 12 GB reichen, ist zu testen: Microsoft nennt 24 GB, für die kleine int8-Fassung gibt es nur Berichte von Nutzern |
+  | TRELLIS über ältere Zusatzpakete | nein | nutzt nvdiffrast, dessen Lizenz den Verkauf ausschließt |
+  | Hunyuan3D 2 und 2.1 | **nein** | Lizenz gilt ausdrücklich nicht in der EU |
+  | TripoSR | Notlösung | MIT, 6 GB, aber grobe Formen |
+
+  Gut geeignet für Geräte, Truhen, Waffen, Statuen und Beute. Für Bäume, Gras und Felsen sind Scans besser. Figuren und Tiere brauchen ein Skelett für Animationen,
+  das liefert keines dieser Werkzeuge mit.
+- Höhenkarten aus ComfyUI passen nicht: Unser Gelände entsteht aus dem Weltcode, ist grabbar und für jede Welt anders. Himmelsbilder (HDRI) auch nicht, weil Tageszeit
+  und Wetter wechseln. PBR-Texturen haben wir als Fotos, aus ComfyUI nur für Besonderes wie Runen oder Stoffmuster.
 - Reihenfolge: 1. Bäume, Felsen und Gras, 2. Himmel, Licht, Wasser, 3. Figur mit Animationen, 4. Tiere, 5. Bauteile und Geräte, 6. Gegenstände in der Hand.
 - **Stil: realistisch.** Mindestanforderung für Spieler damit etwa RTX 2060, die GTX 1060 ist eher zu schwach. Quellen: Megascans auf Fab,
   MetaHuman, Poly Haven. Jedes Modell braucht Nanite oder LODs.
