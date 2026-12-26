@@ -47,7 +47,7 @@ def upload(path, args):
                      for key, value in (("overwrite", "true"), ("subfolder", "owg")))
     head = f'--{mark}\r\nContent-Disposition: form-data; name="image"; filename="{path.name}"\r\nContent-Type: image/png\r\n\r\n'
     body = (fields + head).encode() + path.read_bytes() + f"\r\n--{mark}--\r\n".encode()
-    url = f"{args.url}/upload/image"
+    url = f"{args.url}/api/upload/image"
     answer = json.loads(send(urllib.request.Request(url, body, {"Content-Type": f"multipart/form-data; boundary={mark}"}), url))
     return f"{answer['subfolder']}/{answer['name']}"
 
@@ -111,9 +111,9 @@ def workflow(section, text, seed, args):
 
 def render(graph, args):
     """Liefert das Bild und bei Texturen dazu die Normal-Map, sonst None."""
-    job = json.loads(call(f"{args.url}/prompt", {"prompt": graph}))["prompt_id"]
+    job = json.loads(call(f"{args.url}/api/prompt", {"prompt": graph}))["prompt_id"]
     while True:
-        entry = json.loads(call(f"{args.url}/history/{job}")).get(job)
+        entry = json.loads(call(f"{args.url}/api/history/{job}")).get(job)
         if entry:
             break
         time.sleep(1)
@@ -126,7 +126,7 @@ def render(graph, args):
         if not images:
             sys.exit(f"[FEHLER] ComfyUI hat kein Bild erzeugt: {json.dumps(entry.get('status'))[:1500]}")
         query = urllib.parse.urlencode({key: images[0][key] for key in ("filename", "subfolder", "type")})
-        results.append(call(f"{args.url}/view?{query}"))
+        results.append(call(f"{args.url}/api/view?{query}"))
     return results
 
 

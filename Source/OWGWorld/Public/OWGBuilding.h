@@ -96,6 +96,10 @@ private:
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> CropMesh;
 
+	/** Nur Aussehen, siehe OWGSurface::FindProp */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Look;
+
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light;
 

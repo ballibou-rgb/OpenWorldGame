@@ -11,7 +11,7 @@ Saved/
 *.slnx
 *.code-workspace
 Makefile
-ServerData/
+ServerData*/
 Scripts/local.env
 
 __pycache__/
@@ -19,3 +19,4 @@ __pycache__/
 Content/OWG/World/
 # Entsteht mit Scripts/import-nature.sh
 Content/OWG/Nature/
+Content/OWG/Props/

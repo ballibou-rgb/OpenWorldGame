@@ -18,6 +18,16 @@ namespace
 	{
 		return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/OWG/World/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
+
+	UStaticMesh* FindMesh(const TCHAR* Folder, FName Model)
+	{
+		if (Model.IsNone() || IsRunningDedicatedServer())
+		{
+			return nullptr;
+		}
+		const FString Name = TEXT("SM_") + Model.ToString();
+		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/OWG/%s/%s.%s"), Folder, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
 }
 
 UMaterialInstanceDynamic* OWGSurface::Get(UPrimitiveComponent& Component)
@@ -84,12 +94,25 @@ UMaterialInterface* OWGSurface::MakeGround(UObject& Owner, FName Ground, const F
 
 UStaticMesh* OWGSurface::FindModel(FName Model)
 {
-	if (Model.IsNone() || IsRunningDedicatedServer())
+	return FindMesh(TEXT("Nature"), Model);
+}
+
+UStaticMesh* OWGSurface::FindProp(FName Buildable)
+{
+	return FindMesh(TEXT("Props"), Buildable);
+}
+
+bool OWGSurface::SetWall(UPrimitiveComponent& Component, FName Surface, const FVector& Size)
+{
+	UMaterialInterface* Base = Surface.IsNone() || IsRunningDedicatedServer() ? nullptr : FindWorldMaterial(TEXT("MW_") + Surface.ToString());
+	if (!Base)
 	{
-		return nullptr;
+		return false;
 	}
-	const FString Name = TEXT("SM_") + Model.ToString();
-	return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/OWG/Nature/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, &Component);
+	Material->SetVectorParameterValue(TEXT("Size"), FLinearColor(float(Size.X), float(Size.Y), float(Size.Z)));
+	Component.SetMaterial(0, Material);
+	return true;
 }
 
 UMaterialInterface* OWGSurface::MakeWater(UObject& Owner)

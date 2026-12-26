@@ -39,7 +39,7 @@ TSharedRef<SVerticalBox> SOWGStorageMenu::MakeList(const FString& Title, const T
 	for (const FOWGItemStack& Stack : Stacks)
 	{
 		const FString Label = FString::Printf(TEXT("%d x %s"), Stack.Count, *GetItemName(Stack.Item));
-		AddRow(List, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGStorageMenu::Move, Stack.Item, bStore)[MakeText(Label, 12)], 2.f);
+		AddRow(List, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGStorageMenu::Move, Stack.Item, bStore)[MakeWithIcon(TEXT("Items"), Stack.Item, 32.f, MakeText(Label, 12))], 2.f);
 	}
 	return List;
 }

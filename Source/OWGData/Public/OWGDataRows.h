@@ -563,6 +563,10 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 	UPROPERTY()
 	FString Color;
 
+	/** Fototextur aus Tools/textures/fototexturen.py. Fehlt sie, gilt Color. Ein Modell in Content/OWG/Props geht vor. */
+	UPROPERTY()
+	FName Surface;
+
 	UPROPERTY()
 	EOWGBuildFunction Function = EOWGBuildFunction::Structure;
 

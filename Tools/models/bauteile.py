@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Macht aus den Rohmodellen von Tools/comfyui/modelle.py Spielmodelle: Tools/models/bauteile/. Anleitung: Docs/COMFYUI.md, Teil D
+Laeuft mit dem Python von ComfyUI, einmalig dazu: ~/ComfyUI/venv/bin/pip install meshoptimizer
+
+bauteile.py                      alle Modelle aus ~/owg-bilder/Modelle
+bauteile.py --only Chest         nur dieses
+bauteile.py --turn Chest=90      um 90 Grad drehen. Wird gemerkt.
+Jedes Modell wird gerade gestellt, auf die Groesse aus Buildables.json gebracht und bekommt drei Stufen fuer nah, mittel und fern.
+"""
+import argparse
+import io
+import json
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from aufbereiten import DTYPES, WIDTHS, simplify, write_glb
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE.parent.parent / "Content/OWG/Data/Buildables.json"
+SHARES = (1.0, 0.25, 0.06)
+MOST_STRETCH = 1.25  # so stark darf ein Modell verzerrt werden, um in seinen Platz zu passen
+TEXTURE_SIZE = 1024
+
+
+def read_glb(path):
+    raw = path.read_bytes()
+    length = struct.unpack_from("<I", raw, 12)[0]
+    data, blob = json.loads(raw[20:20 + length]), raw[28 + length:]
+
+    def view(index):
+        entry = data["bufferViews"][index]
+        start = entry.get("byteOffset", 0)
+        return blob[start:start + entry["byteLength"]]
+
+    def read(index):
+        accessor = data["accessors"][index]
+        kind, width = DTYPES[accessor["componentType"]], WIDTHS[accessor["type"]]
+        return np.frombuffer(view(accessor["bufferView"]), kind, accessor["count"] * width, accessor.get("byteOffset", 0)).reshape(-1, width)
+
+    primitive = data["meshes"][0]["primitives"][0]
+    material, attributes = data["materials"][primitive["material"]], primitive["attributes"]
+
+    def image(reference):
+        return Image.open(io.BytesIO(view(data["images"][data["textures"][reference["index"]]["source"]]["bufferView"]))).convert("RGB")
+
+    maps = material["pbrMetallicRoughness"]
+    part = {"points": read(attributes["POSITION"]).astype(np.float32), "normals": read(attributes["NORMAL"]).astype(np.float32),
+            "uv": read(attributes["TEXCOORD_0"]).astype(np.float32), "triangles": read(primitive["indices"]).reshape(-1, 3).astype(np.uint32)}
+    return part, image(maps["baseColorTexture"]), image(maps["metallicRoughnessTexture"]), image(material["normalTexture"])
+
+
+def turned(points, degrees):
+    a = np.radians(degrees)
+    return points @ np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]], np.float32).T
+
+
+def straighten(points):
+    """Winkel, bei dem das Modell am wenigsten Grundflaeche braucht. Runde Dinge bleiben, wie sie sind."""
+    sample = points[:: max(1, len(points) // 4000)]
+    areas = [np.ptp(turned(sample, a)[:, [0, 2]], 0).prod() for a in range(-45, 45)]
+    best = int(np.argmin(areas)) - 45
+    return best if min(areas) < 0.93 * areas[45] else 0
+
+
+def build(name, row, folder, out, turn):
+    part, color, surface, normal = read_glb(folder / f"{name}.glb")
+    target = np.array([row["SizeX"], row["SizeZ"], row["SizeY"]], np.float32)  # Hoehe ist hier die zweite Achse
+    angle = straighten(part["points"])
+    size = np.ptp(turned(part["points"], angle), 0)
+    if (size[0] > size[2]) != (target[0] > target[2]) and max(target[0], target[2]) > 1.15 * min(target[0], target[2]):
+        angle += 90
+    angle += turn
+    points = turned(part["points"], angle)
+    size = np.ptp(points, 0)
+    scale = target / size
+    middle = float(np.exp(np.log(scale).mean()))
+    scale = np.clip(scale, middle / MOST_STRETCH, middle * MOST_STRETCH)
+    scale *= min(1.0, float((1.05 * target / (size * scale)).min()))
+    points = points * scale
+    points -= np.array([(points[:, 0].min() + points[:, 0].max()) / 2, points[:, 1].min(), (points[:, 2].min() + points[:, 2].max()) / 2], np.float32)
+    material = f"Teil_{name}"
+    part = {**part, "points": points.astype(np.float32), "normals": (turned(part["normals"], angle) / scale).astype(np.float32), "name": material, "leaf": False}
+
+    report = []
+    for level, share in enumerate(SHARES):
+        small = simplify(part, max(60, int(len(part["triangles"]) * share)))
+        write_glb(out / f"{name}_LOD{level}.glb", [small])
+        report.append(len(small["triangles"]))
+    square = (TEXTURE_SIZE, TEXTURE_SIZE)
+    color.resize(square, Image.LANCZOS).save(out / f"{material}_C.jpg", quality=88)
+    pixels = np.asarray(normal).copy()
+    pixels[..., 1] = 255 - pixels[..., 1]  # OpenGL nach DirectX, so will es Unreal
+    Image.fromarray(pixels).resize(square, Image.LANCZOS).save(out / f"{material}_N.jpg", quality=90)
+    values = np.asarray(surface)  # Gruen = Rauheit, Blau = Metall. Bei uns: Rot = Rauheit, Gruen = Metall
+    Image.fromarray(np.stack([values[..., 1], values[..., 2], values[..., 2]], -1)).resize(square, Image.LANCZOS).save(out / f"{material}_R.jpg", quality=88, subsampling=0)
+    size = np.ptp(points, 0)
+    print(f"{name:16} {size[0]:.2f} x {size[2]:.2f} m, {size[1]:.2f} m hoch (Platz {target[0]:.2f} x {target[2]:.2f} x {target[1]:.2f}), gedreht {angle}, Dreiecke {report}", flush=True)
+    return {"name": name, "turn": turn, "materials": [{"name": material, "leaf": False, "metal": True}]}
+
+
+def main():
+    rows = {row["Name"]: row for row in json.loads(DATA.read_text("utf-8"))}
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--only", nargs="+", default=[], choices=list(rows), metavar="NAME")
+    parser.add_argument("--turn", nargs="+", default=[], metavar="NAME=GRAD")
+    parser.add_argument("--roh", type=Path, default=Path.home() / "owg-bilder" / "Modelle")
+    parser.add_argument("--out", type=Path, default=HERE / "bauteile")
+    args = parser.parse_args()
+    try:
+        turns = {name: int(degrees) for name, degrees in (entry.split("=") for entry in args.turn)}
+    except ValueError:
+        parser.error("--turn erwartet zum Beispiel Chest=90")
+    wanted = args.only or list(turns) or [name for name in rows if (args.roh / f"{name}.glb").exists()]
+    missing = [name for name in wanted if name not in rows or not (args.roh / f"{name}.glb").exists()]
+    if missing or not wanted:
+        sys.exit(f"[FEHLER] Kein Rohmodell in {args.roh}: {', '.join(missing) or 'Ordner ist leer'}")
+    args.out.mkdir(parents=True, exist_ok=True)
+    known = args.out / "bauteile.json"
+    entries = {e["name"]: e for e in json.loads(known.read_text("utf-8"))} if known.exists() else {}
+    for name in wanted:
+        entries[name] = build(name, rows[name], args.roh, args.out, turns.get(name, entries.get(name, {}).get("turn", 0)))
+    known.write_text(json.dumps([entries[n] for n in rows if n in entries], indent=1) + "\n", "utf-8")
+    print(f"Fertig: {len(wanted)} Modelle in {args.out}")
+
+
+if __name__ == "__main__":
+    main()

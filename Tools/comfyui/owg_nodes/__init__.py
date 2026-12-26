@@ -151,21 +151,29 @@ class OWGPart:
 
 
 class OWGCutout:
-    """Entfernt den einfarbigen Hintergrund vom Rand her, schneidet zu und verkleinert. Dunkle Stellen im Motiv bleiben."""
+    """Entfernt den Hintergrund: mit Maske genau nach ihr, sonst einen einfarbigen vom Rand her. Schneidet zu und verkleinert. Dunkle Stellen im Motiv bleiben."""
 
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {
             "image": ("IMAGE",), "size": ("INT", {"default": 256, "min": 16, "max": 2048}),
             "tolerance": ("FLOAT", {"default": 0.12, "min": 0.01, "max": 1.0, "step": 0.01}),
-        }}
+        }, "optional": {"mask": ("MASK",)}}
 
     RETURN_TYPES = ("IMAGE",)
     FUNCTION = "cut"
     CATEGORY = "OWG"
 
-    def cut(self, image, size, tolerance=0.12):
+    def cut(self, image, size, tolerance=0.12, mask=None):
         rgb = image[:1, ..., :3].cpu().float().movedim(-1, 1)
+        if mask is None:
+            alpha = self.find(rgb, tolerance)
+        else:
+            alpha = F.interpolate(mask[:1].cpu().float()[None], size=rgb.shape[-2:], mode="bilinear")
+        return self.crop(rgb, alpha, size)
+
+    @staticmethod
+    def find(rgb, tolerance):
         edge = torch.cat((rgb[0, :, 0], rgb[0, :, -1], rgb[0, :, :, 0], rgb[0, :, :, -1]), 1)
         background = edge.median(1).values.view(1, 3, 1, 1)
         similar = ((rgb - background).abs().amax(1, keepdim=True) < tolerance).float()
@@ -182,8 +190,10 @@ class OWGCutout:
         alpha = 1 - outside
         if alpha.mean() < 0.005:
             raise ValueError("Kein Motiv gefunden, das Bild ist fast leer.")
-        alpha = F.avg_pool2d(F.pad(-F.max_pool2d(-alpha, 3, 1, 1), (1, 1, 1, 1), mode="replicate"), 3, 1)
+        return F.avg_pool2d(F.pad(-F.max_pool2d(-alpha, 3, 1, 1), (1, 1, 1, 1), mode="replicate"), 3, 1)
 
+    @staticmethod
+    def crop(rgb, alpha, size):
         rows, columns = (alpha[0, 0] > 0.5).any(1).nonzero(), (alpha[0, 0] > 0.5).any(0).nonzero()
         if len(rows) == 0:
             raise ValueError("Kein Motiv gefunden, das Bild ist fast leer.")

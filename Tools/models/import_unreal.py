@@ -1,4 +1,5 @@
-"""Laeuft im Unreal-Editor ohne Fenster, gestartet von Scripts/import-nature.sh. Legt aus Tools/models/natur in /Game/OWG/Nature an:
+"""Laeuft im Unreal-Editor ohne Fenster, gestartet von Scripts/import-nature.sh. Legt aus Tools/models/natur in /Game/OWG/Nature
+und, falls vorhanden, aus Tools/models/bauteile in /Game/OWG/Props an:
 je Modell SM_<Name> mit drei Stufen, je Material eine Instanz MI_<Name>, dazu M_Solid und M_Leaf.
 """
 import json
@@ -7,9 +8,8 @@ import sys
 
 import unreal
 
-SOURCE = os.environ["OWG_NATURE"]
-FOLDER = "/Game/OWG/Nature"
-TEMP = FOLDER + "/Import"
+MODELS = os.environ["OWG_MODELS"]
+SOURCE = FOLDER = TEMP = ""  # setzt import_set
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 assets = unreal.EditorAssetLibrary
@@ -66,7 +66,15 @@ def make_material(name, leaf, defaults):
     connect(tint, color, "B")
     output(color, "", "MP_BASE_COLOR")
     output(sample("Normal", "N", 0), "RGB", "MP_NORMAL")
-    output(sample("Roughness", "R", 300), "R", "MP_ROUGHNESS")
+    surface = sample("Roughness", "R", 300)
+    output(surface, "R", "MP_ROUGHNESS")
+    if not leaf:
+        # Nur bei den Bauteilen steht im gruenen Kanal, was Metall ist.
+        amount = add(unreal.MaterialExpressionScalarParameter, -900, 600, parameter_name="MetalAmount", default_value=0.0)
+        metal = add(unreal.MaterialExpressionMultiply, -500, 500)
+        connect(surface, metal, "A", "G")
+        connect(amount, metal, "B")
+        output(metal, "", "MP_METALLIC")
     if leaf:
         material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
         material.set_editor_property("two_sided", True)
@@ -99,13 +107,15 @@ def make_material(name, leaf, defaults):
     return material
 
 
-def make_instance(name, parent, textures):
+def make_instance(name, parent, textures, metal):
     path = f"{FOLDER}/MI_{name}"
     instance = tools.create_asset(f"MI_{name}", FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     materials.set_material_instance_parent(instance, parent)
     for parameter, suffix in (("Color", "C"), ("Normal", "N"), ("Roughness", "R"), ("Opacity", "A")):
         if suffix in textures:
             materials.set_material_instance_texture_parameter_value(instance, parameter, textures[suffix])
+    if metal:
+        materials.set_material_instance_scalar_parameter_value(instance, "MetalAmount", 1.0)
     assets.save_loaded_asset(instance, False)
     return assets.load_asset(path)
 
@@ -150,15 +160,22 @@ def make_model(entry, instances):
     assets.save_loaded_asset(mesh, False)
 
 
-def main():
-    with open(os.path.join(SOURCE, "natur.json"), encoding="utf-8") as file:
+def import_set(name, folder):
+    """Liefert, wie viele Modelle es gibt und welche nicht gelungen sind."""
+    global SOURCE, FOLDER, TEMP
+    SOURCE, FOLDER, TEMP = os.path.join(MODELS, name), folder, folder + "/Import"
+    path = os.path.join(SOURCE, f"{name}.json")
+    if not os.path.exists(path):
+        return 0, []
+    with open(path, encoding="utf-8") as file:
         models = json.load(file)
+    metal = {m["name"] for entry in models for m in entry["materials"] if m.get("metal")}
     leaf = {m["name"]: m["leaf"] for entry in models for m in entry["materials"]}
     if assets.does_directory_exist(FOLDER):
         assets.delete_directory(FOLDER)
     textures = {name: {suffix: import_texture(name, suffix) for suffix in ("CNRA" if leaf[name] else "CNR")} for name in leaf}
-    parents = {kind: make_material("M_Leaf" if kind else "M_Solid", kind, textures[next(n for n in leaf if leaf[n] == kind)]) for kind in (False, True)}
-    instances = {name: make_instance(name, parents[leaf[name]], textures[name]) for name in leaf}
+    parents = {kind: make_material("M_Leaf" if kind else "M_Solid", kind, textures[next(n for n in leaf if leaf[n] == kind)]) for kind in set(leaf.values())}
+    instances = {name: make_instance(name, parents[leaf[name]], textures[name], name in metal) for name in leaf}
     failed = []
     for entry in models:
         try:
@@ -169,10 +186,16 @@ def main():
             unreal.log_error(f"OWG: {entry['name']}: {error}")
     if assets.does_directory_exist(TEMP):
         assets.delete_directory(TEMP)
-    if len(failed) == len(models):
+    return len(models), failed
+
+
+def main():
+    counts = [import_set("natur", "/Game/OWG/Nature"), import_set("bauteile", "/Game/OWG/Props")]
+    total, failed = sum(count for count, _ in counts), [name for _, names in counts for name in names]
+    if len(failed) == total:
         raise RuntimeError("Kein einziges Modell liess sich importieren")
     with open(os.environ["OWG_RESULT"], "w", encoding="utf-8") as result:
-        result.write(f"{len(models) - len(failed)} von {len(models)} Modellen" + (f", es fehlen: {', '.join(failed)}" if failed else "") + "\n")
+        result.write(f"{total - len(failed)} von {total} Modellen" + (f", es fehlen: {', '.join(failed)}" if failed else "") + "\n")
 
 
 try:

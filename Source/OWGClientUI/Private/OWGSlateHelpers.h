@@ -62,6 +62,25 @@ namespace OWGSlate
 		return SNew(SBox).WidthOverride(Width).HeightOverride(Height)[SNew(SImage).Image(OWGArt::GetBrush(Name))];
 	}
 
+	/** Symbol aus Content/OWG/UI/Items oder Buildables vor dem Text. Gibt es keines, bleibt nur der Text. */
+	inline TSharedRef<SWidget> MakeWithIcon(const TCHAR* Folder, FName Name, float Size, const TSharedRef<SWidget>& Content)
+	{
+		const FString Picture = FString(Folder) + TEXT("/") + Name.ToString();
+		if (!OWGArt::Find(Picture))
+		{
+			return Content;
+		}
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
+			[
+				MakePicture(Picture, Size, Size)
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[
+				Content
+			];
+	}
+
 	/** Holztafel mit Bronzerahmen */
 	inline TSharedRef<SWidget> MakePanel(const TSharedRef<SWidget>& Content)
 	{

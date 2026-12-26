@@ -43,7 +43,7 @@ void SOWGTradeMenu::Construct(const FArguments& InArgs)
 	for (const FOWGItemStack& Stack : View.Own)
 	{
 		const TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[MakeText(DescribeStack(Stack), 13)];
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[MakeWithIcon(TEXT("Items"), Stack.Item, 32.f, MakeText(DescribeStack(Stack), 13))];
 		for (const int32 Amount : { 1, 10, WholeStack })
 		{
 			Line->AddSlot().AutoWidth()
@@ -85,7 +85,7 @@ TSharedRef<SVerticalBox> SOWGTradeMenu::MakeOffer(const FString& Title, const TA
 	for (const FOWGItemStack& Stack : Stacks)
 	{
 		const TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[MakeText(DescribeStack(Stack), 13)];
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[MakeWithIcon(TEXT("Items"), Stack.Item, 32.f, MakeText(DescribeStack(Stack), 13))];
 		if (bOwn)
 		{
 			Line->AddSlot().AutoWidth()

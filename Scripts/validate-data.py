@@ -41,6 +41,8 @@ photos = set(re.findall(r'"(\w+)": "', (ROOT / "Tools/textures/fototexturen.py")
 errors += [f"Biomes/{row['Name']}.{field}: keine Vorlage in fototexturen.py: {row[field]}"
            for row in tables["Biomes"] for field in ("Ground", "Shore") if row[field] not in photos | {"None"}]
 models = {entry["name"] for entry in json.loads((ROOT / "Tools/models/natur/natur.json").read_text("utf-8"))}
+photos = set(re.findall(r'"([A-Z][a-z]+_\w+)": "', (ROOT / "Tools/textures/fototexturen.py").read_text("utf-8")))
+errors += [f"Buildables/{row['Name']}.Surface: Textur fehlt in fototexturen.py: {row['Surface']}" for row in tables["Buildables"] if row["Surface"] not in photos]
 errors += [f"{table}/{row['Name']}.{field}: Modell fehlt in Tools/models/natur: {name}" for table, field in (("ResourceNodes", "Look"), ("Biomes", "Cover"))
            for row in tables[table] for name in row[field] if name not in models]
 errors += [f"Biomes/{row['Name']}: Height und bOpenWater passen nicht zusammen" for row in tables["Biomes"]

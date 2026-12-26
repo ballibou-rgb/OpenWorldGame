@@ -1,6 +1,7 @@
 """Laeuft im Unreal-Editor ohne Fenster, gestartet von Scripts/import-textures.sh.
 
 Legt in /Game/OWG/World je Bodentextur Farbe, Normal und Rauheit an, dazu das Material M_Ground und je Boden eine Instanz MI_<Name>, und M_Water.
+Fuer Bauteile M_Wall und je Oberflaeche MW_<Name>. Bilder aus Tools/textures/eigene gehen vor.
 """
 import os
 import sys
@@ -9,17 +10,29 @@ import unreal
 
 SOURCE = os.environ["OWG_TEXTURES"]
 NAMES = os.environ["OWG_TEXTURE_NAMES"].split()
+WALLS = os.environ["OWG_WALL_NAMES"].split()
+OWN = os.environ["OWG_OWN_TEXTURES"]
 FOLDER = "/Game/OWG/World"
 TILE_SIZE = 300.0  # Kantenlaenge einer Kachel in cm
+WALL_SIZE = 200.0  # dasselbe an Bauteilen
 
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 assets = unreal.EditorAssetLibrary
 materials = unreal.MaterialEditingLibrary
 
 
+def find_file(name, suffix):
+    own = os.path.join(OWN, f"{name}{suffix}.png")
+    if os.path.exists(own):
+        return own
+    path = os.path.join(SOURCE, f"{name}{suffix}.jpg")
+    # Manche Vorlagen haben keine Rauheit, dann gilt die von Granit.
+    return path if os.path.exists(path) or suffix != "_R" else os.path.join(SOURCE, "Rock_Granite_R.jpg")
+
+
 def import_texture(name, suffix):
     task = unreal.AssetImportTask()
-    task.set_editor_property("filename", os.path.join(SOURCE, f"{name}{suffix}.jpg"))
+    task.set_editor_property("filename", find_file(name, suffix))
     task.set_editor_property("destination_path", FOLDER)
     task.set_editor_property("destination_name", f"T_{name}{suffix}")
     task.set_editor_property("automated", True)
@@ -138,11 +151,56 @@ def make_water(ripples):
     assets.save_loaded_asset(material, False)
 
 
-def make_instance(name, material, textures):
-    path = f"{FOLDER}/MI_{name}"
+def make_wall(defaults):
+    """Fuer Bauteile: gekachelt nach ihrer echten Groesse, von jeder Seite gerade. Das Muster dreht sich mit der Wand."""
+    path = f"{FOLDER}/M_Wall"
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
-    instance = tools.create_asset(f"MI_{name}", FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    material = tools.create_asset("M_Wall", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+
+    def add(kind, x, y, **values):
+        node = materials.create_material_expression(material, kind, x, y)
+        for key, value in values.items():
+            node.set_editor_property(key, value)
+        return node
+
+    def connect(start, end, pin):
+        if not materials.connect_material_expressions(start, "", end, pin):
+            raise RuntimeError(f"Wand: Verbindung zu {pin} fehlgeschlagen")
+
+    place = add(unreal.MaterialExpressionTransformPosition, -1300, 0, transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD,
+                transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+    connect(add(unreal.MaterialExpressionWorldPosition, -1500, 0), place, "")
+    side = add(unreal.MaterialExpressionTransform, -1300, 200, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
+               transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+    connect(add(unreal.MaterialExpressionVertexNormalWS, -1500, 200), side, "")
+    size = add(unreal.MaterialExpressionVectorParameter, -1300, 400, parameter_name="Size", default_value=unreal.LinearColor(1, 1, 1, 1))
+    pins = []
+    for pin in ("P", "N", "S"):
+        entry = unreal.CustomInput()
+        entry.set_editor_property("input_name", pin)
+        pins.append(entry)
+    # Der Kasten ist im Modell 1 m gross, erst S macht daraus Zentimeter in der Welt.
+    flat = add(unreal.MaterialExpressionCustom, -1000, 100, description="Seite", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT2, inputs=pins,
+               code=f"float3 Q = P * S; float3 A = abs(N); float2 U = A.z > A.x && A.z > A.y ? Q.xy : (A.x > A.y ? float2(Q.y, -Q.z) : float2(Q.x, -Q.z)); return U / {WALL_SIZE};")
+    for node, pin in ((place, "P"), (side, "N"), (size, "S")):
+        connect(node, flat, pin)
+    for parameter, suffix, y, kind, output, target in (("Color", "", -400, "SAMPLERTYPE_COLOR", "RGB", "MP_BASE_COLOR"), ("Normal", "_N", 0, "SAMPLERTYPE_NORMAL", "RGB", "MP_NORMAL"),
+                                                       ("Roughness", "_R", 400, "SAMPLERTYPE_MASKS", "R", "MP_ROUGHNESS")):
+        node = add(unreal.MaterialExpressionTextureSampleParameter2D, -650, y, parameter_name=parameter, texture=defaults[suffix], sampler_type=getattr(unreal.MaterialSamplerType, kind))
+        connect(flat, node, "")
+        if not materials.connect_material_property(node, output, getattr(unreal.MaterialProperty, target)):
+            raise RuntimeError(f"Wand: {target} fehlgeschlagen")
+    materials.recompile_material(material)
+    assets.save_loaded_asset(material, False)
+    return material
+
+
+def make_instance(name, material, textures, prefix="MI"):
+    path = f"{FOLDER}/{prefix}_{name}"
+    if assets.does_asset_exist(path):
+        assets.delete_asset(path)
+    instance = tools.create_asset(f"{prefix}_{name}", FOLDER, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     materials.set_material_instance_parent(instance, material)
     for parameter, suffix in (("Color", ""), ("Normal", "_N"), ("Roughness", "_R")):
         materials.set_material_instance_texture_parameter_value(instance, parameter, textures[suffix])
@@ -150,11 +208,11 @@ def make_instance(name, material, textures):
 
 
 def main():
-    imported = {name: {suffix: import_texture(name, suffix) for suffix in ("", "_N", "_R")} for name in NAMES}
+    imported = {name: {suffix: import_texture(name, suffix) for suffix in ("", "_N", "_R")} for name in sorted({*NAMES, *WALLS})}
     # Instanzen zuerst weg, sonst haelt eine alte das Material fest.
-    for name in NAMES:
-        if assets.does_asset_exist(f"{FOLDER}/MI_{name}"):
-            assets.delete_asset(f"{FOLDER}/MI_{name}")
+    for name, prefix in [(name, "MI") for name in NAMES] + [(name, "MW") for name in WALLS]:
+        if assets.does_asset_exist(f"{FOLDER}/{prefix}_{name}"):
+            assets.delete_asset(f"{FOLDER}/{prefix}_{name}")
     material = make_material(imported[NAMES[0]])
     for name in NAMES:
         make_instance(name, material, imported[name])
@@ -164,9 +222,18 @@ def main():
         unreal.log_warning(f"OWG: Wasser fehlt: {error}")
         if assets.does_asset_exist(f"{FOLDER}/M_Water"):
             assets.delete_asset(f"{FOLDER}/M_Water")
+    try:
+        wall = make_wall(imported[WALLS[0]])
+        for name in WALLS:
+            make_instance(name, wall, imported[name], "MW")
+    except Exception as error:  # Dann bleiben die Bauteile einfarbig.
+        unreal.log_warning(f"OWG: Waende fehlen: {error}")
+        for name in WALLS:
+            if assets.does_asset_exist(f"{FOLDER}/MW_{name}"):
+                assets.delete_asset(f"{FOLDER}/MW_{name}")
     with open(os.environ["OWG_RESULT"], "w", encoding="utf-8") as result:
         result.write("ok\n")
-    unreal.log(f"OWG: {len(NAMES)} Boeden angelegt")
+    unreal.log(f"OWG: {len(NAMES)} Boeden und {len(WALLS)} Oberflaechen angelegt")
 
 
 try:

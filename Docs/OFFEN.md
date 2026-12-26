@@ -2,11 +2,10 @@
 
 ## Besprochen, fehlt noch
 - Geräusche für Schlag und fallenden Baum (Client)
+- Modelle für Figur, Waffen in der Hand, Tiere und Boote, Fototexturen in gegrabenen Löchern (Client)
 - Fehlende Pflanzenmodelle: Palme, Birke, Zypresse, Getreide, Gemüse, Pilze (Client)
 - Animationen und Geräusche für Kampf, Begleiter und Graben (Client)
 - Händler als NPC, vielleicht später
-- Echte Grafik statt Platzhalter, automatisch nach Ordnernamen gefunden (Client)
-- Symbole aus ComfyUI (`COMFYUI.md`) in Inventar und Baumenü anzeigen, Fototexturen auch auf Wände, Felsen und gegrabene Löcher (Client)
 - Einstellungen: Tasten umbelegen, Sprache, getrennte Lautstärken an echten Ton anschließen (Client)
 - Windows-Client: `Scripts/build-client.bat` ist noch nie gelaufen, braucht einen Windows-Rechner mit Engine (Client)
 - Steam: Entwicklerkonto und App anlegen, Linux- und Windows-Client per SteamPipe hochladen, Anmeldung über Steam prüfen

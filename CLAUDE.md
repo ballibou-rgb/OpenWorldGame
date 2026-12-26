@@ -2,7 +2,7 @@
 
 Servergestütztes Open-World-Survival-Spiel in Unreal Engine 5.8.4 (C++), Stil *Valheim*, mit drei Epochen
 (Rom, Mittelalter, Wikinger). Stand und Phasen: `Docs/STATUS.md`. Entscheidungen zum Spiel: `Docs/ENTSCHEIDUNGEN.md`.
-Linux-Pakete und RAM-Grenze: `Docs/LINUX.md`.
+Linux-Pakete und RAM-Grenze: `Docs/LINUX.md`. Alles neu bauen: `Docs/AKTUALISIEREN.md`. Grafiken: `Docs/COMFYUI.md`.
 
 ## Zwei Chats, ein Repo
 | Chat | Rechner | Zuständig für |

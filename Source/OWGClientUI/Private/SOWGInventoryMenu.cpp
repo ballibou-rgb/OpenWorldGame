@@ -94,12 +94,23 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeSlots()
 					[
 						SNew(SButton).ButtonStyle(&OWGArt::GetSlotStyle())
 						.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetSlotColor, Slot)
+						.ToolTipText(this, &SOWGInventoryMenu::GetSlotTip, Slot)
 						.OnClicked(this, &SOWGInventoryMenu::ClickSlot, Slot)
 						[
-							SNew(STextBlock)
-							.Text(this, &SOWGInventoryMenu::GetSlotText, Slot)
-							.Font(GetTextFont(9))
-							.AutoWrapText(true)
+							SNew(SOverlay)
+							+ SOverlay::Slot()
+							[
+								SNew(SImage).Image_Lambda([this, Slot] { return GetSlotIcon(Slot); })
+							]
+							+ SOverlay::Slot().VAlign(VAlign_Bottom)
+							[
+								SNew(STextBlock)
+								.Text(this, &SOWGInventoryMenu::GetSlotText, Slot)
+								.Font(GetTextFont(9))
+								.ShadowOffset(FVector2D(1.0, 1.0))
+								.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.9f))
+								.AutoWrapText(true)
+							]
 						]
 					]
 				];
@@ -161,7 +172,7 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeRecipes()
 				.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetRecipeColor, Id)
 				.OnClicked(this, &SOWGInventoryMenu::Craft, Id)
 				[
-					MakeText(Label, 11)
+					MakeWithIcon(TEXT("Items"), Row->Output, 40.f, MakeText(Label, 11))
 				], 2.f);
 		}
 	}
@@ -194,7 +205,24 @@ const FOWGItemStack* SOWGInventoryMenu::GetSelected() const
 FText SOWGInventoryMenu::GetSlotText(int32 Slot) const
 {
 	const FOWGItemStack* Stack = GetStack(Slot);
-	return Stack ? FText::FromString(FString::Printf(TEXT("%s\n%d"), *GetItemName(Stack->Item), Stack->Count)) : FText::GetEmpty();
+	if (!Stack)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(OWGArt::Find(TEXT("Items/") + Stack->Item.ToString()) ? FString::Printf(TEXT("%d"), Stack->Count)
+		: FString::Printf(TEXT("%s\n%d"), *GetItemName(Stack->Item), Stack->Count));
+}
+
+FText SOWGInventoryMenu::GetSlotTip(int32 Slot) const
+{
+	const FOWGItemStack* Stack = GetStack(Slot);
+	return Stack ? FText::FromString(GetItemName(Stack->Item)) : FText::GetEmpty();
+}
+
+const FSlateBrush* SOWGInventoryMenu::GetSlotIcon(int32 Slot) const
+{
+	const FOWGItemStack* Stack = GetStack(Slot);
+	return OWGArt::GetBrush(Stack ? TEXT("Items/") + Stack->Item.ToString() : FString());
 }
 
 FSlateColor SOWGInventoryMenu::GetSlotColor(int32 Slot) const

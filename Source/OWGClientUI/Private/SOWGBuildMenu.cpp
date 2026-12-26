@@ -88,14 +88,15 @@ FReply SOWGBuildMenu::ShowCategory(FString Category)
 				.WidthOverride(190.f)
 				.HeightOverride(90.f)
 				[
-					SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+					SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Fill).VAlign(VAlign_Center)
 					.ButtonColorAndOpacity(this, &SOWGBuildMenu::GetPartColor, Id)
 					.OnClicked(this, &SOWGBuildMenu::Choose, Id)
 					[
-						SNew(STextBlock)
-						.Text(FText::FromString(FString::Printf(TEXT("%s\n%s"), *Row.DisplayName, *DescribeCost(Row.Cost))))
-						.Font(GetTextFont(11))
-						.AutoWrapText(true)
+						MakeWithIcon(TEXT("Buildables"), Id, 56.f,
+							SNew(STextBlock)
+							.Text(FText::FromString(FString::Printf(TEXT("%s\n%s"), *Row.DisplayName, *DescribeCost(Row.Cost))))
+							.Font(GetTextFont(11))
+							.AutoWrapText(true))
 					]
 				]
 			];

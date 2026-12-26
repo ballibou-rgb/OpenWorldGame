@@ -30,6 +30,11 @@ AOWGBuilding::AOWGBuilding()
 	CropMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CropMesh->SetVisibility(false);
 
+	Look = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Look"));
+	Look->SetupAttachment(RootComponent);
+	Look->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Look->SetVisibility(false);
+
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
 	Light->SetupAttachment(RootComponent);
 	Light->SetMobility(EComponentMobility::Movable);
@@ -169,7 +174,15 @@ void AOWGBuilding::OnRep_Type()
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		OWGSurface::SetColor(*Mesh, Row->Color);
+		if (!OWGSurface::SetWall(*Mesh, Row->Surface, FVector(Row->SizeX, Row->SizeY, Row->SizeZ)))
+		{
+			OWGSurface::SetColor(*Mesh, Row->Color);
+		}
+		// Das Modell hat schon die richtige Groesse. Gegen den unsichtbaren Kasten laeuft man weiterhin.
+		UStaticMesh* Prop = OWGSurface::FindProp(Type);
+		Look->SetStaticMesh(Prop);
+		Look->SetVisibility(Prop != nullptr);
+		Mesh->SetVisibility(Prop == nullptr);
 	}
 }
 
@@ -183,6 +196,7 @@ void AOWGBuilding::OnRep_State()
 		Mesh->SetRelativeRotation(FRotator(0.0, bOpen ? 90.0 : 0.0, 0.0));
 		Mesh->SetRelativeLocation(FVector(bOpen ? -Hinge : 0.0, bOpen ? Hinge : 0.0, Row->SizeZ * (bFlat ? 15.0 : 50.0)));
 		Mesh->SetRelativeScale3D(FVector(Row->SizeX, Row->SizeY, Row->SizeZ * (bFlat ? 0.3 : 1.0)));
+		Look->SetRelativeScale3D(FVector(1.0, 1.0, bFlat ? 0.3 : 1.0));
 	}
 
 	Light->SetVisibility(bLit || bBurning);
@@ -191,7 +205,15 @@ void AOWGBuilding::OnRep_State()
 	CropMesh->SetVisibility(!Crop.IsNone());
 	CropMesh->SetRelativeScale3D(bRipe ? FVector(1.8f, 1.8f, 1.2f) : FVector(1.2f, 1.2f, 0.4f));
 	CropMesh->SetRelativeLocation(FVector(0.f, 0.f, bRipe ? 60.f : 25.f));
-	if (GetNetMode() != NM_DedicatedServer)
+	if (UStaticMesh* Plants = Crop.IsNone() ? nullptr : OWGSurface::FindModel(TEXT("Grass_A")))
+	{
+		const double Height = bRipe ? 110.0 : 40.0;
+		const double Scale = Height / FMath::Max(1.0, Plants->GetBoundingBox().GetSize().Z);
+		CropMesh->SetStaticMesh(Plants);
+		CropMesh->SetRelativeScale3D(FVector(1.6, 1.6, Scale));
+		CropMesh->SetRelativeLocation(FVector(0.0, 0.0, 8.0));
+	}
+	else if (GetNetMode() != NM_DedicatedServer)
 	{
 		OWGSurface::SetColor(*CropMesh, bRipe ? FLinearColor(0.7f, 0.5f, 0.05f) : FLinearColor(0.1f, 0.35f, 0.05f));
 	}

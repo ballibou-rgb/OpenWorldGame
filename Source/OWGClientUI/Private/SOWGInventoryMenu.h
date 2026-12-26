@@ -4,6 +4,7 @@
 #include "OWGTypes.h"
 #include "Widgets/SCompoundWidget.h"
 
+struct FSlateBrush;
 class AOWGPlayerController;
 class SVerticalBox;
 class SWrapBox;
@@ -36,6 +37,8 @@ private:
 	const FOWGItemStack* GetSelected() const;
 
 	FText GetSlotText(int32 Slot) const;
+	FText GetSlotTip(int32 Slot) const;
+	const FSlateBrush* GetSlotIcon(int32 Slot) const;
 	FSlateColor GetSlotColor(int32 Slot) const;
 	FText GetEquipmentText(EOWGEquipSlot Slot) const;
 	FText GetSummaryText() const;
