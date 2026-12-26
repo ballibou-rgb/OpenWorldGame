@@ -3,11 +3,13 @@
 #include "CoreMinimal.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/TimerHandle.h"
+#include "InputCoreTypes.h"
 #include "OWGTypes.h"
 #include "Subsystems/LocalPlayerSubsystem.h"
 #include "OWGUISubsystem.generated.h"
 
 class AOWGPlayerController;
+class FOWGMenuKeys;
 class SOWGBackdrop;
 class SOWGStaffMenu;
 class SWidget;
@@ -65,6 +67,10 @@ private:
 	void ShowEpoch(FName Epoch);
 	/** Focus = Eingabefeld, das sofort Tasten bekommen soll */
 	void SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu, const TSharedPtr<SWidget>& Focus = nullptr);
+	/** Nach SetWidget: Esc und diese Tasten schliessen das Menue. */
+	void SetCloseKeys(const FSimpleDelegate& OnClose, const TArray<FKey>& Keys = TArray<FKey>());
+	/** Wie SetCloseKeys, zurueck ins Spiel */
+	void CloseToGame(const TArray<FKey>& Keys = TArray<FKey>());
 	TSharedRef<SWidget> MakeHud();
 	FText GetInventoryText() const;
 	FText GetWorldText() const;
@@ -85,6 +91,7 @@ private:
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	TSharedPtr<SWidget> Widget;
+	TSharedPtr<FOWGMenuKeys> MenuKeys;
 	TSharedPtr<SOWGBackdrop> Backdrop;
 	/** Gesetzt, solange die Moderation offen ist */
 	TSharedPtr<SOWGStaffMenu> StaffMenu;

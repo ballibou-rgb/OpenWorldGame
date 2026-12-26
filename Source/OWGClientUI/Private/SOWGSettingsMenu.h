@@ -19,6 +19,9 @@ public:
 
 	void Construct(const FArguments& InArgs);
 
+	/** Speichert und verwirft nicht uebernommene Grafikwerte. */
+	FReply Close();
+
 private:
 	FReply ShowGraphics();
 	FReply ShowSound();
@@ -27,7 +30,6 @@ private:
 	FReply ApplyGraphics();
 	FReply KeepDisplay();
 	FReply RevertDisplay();
-	FReply Close();
 	EActiveTimerReturnType HandleRevertTimer(double CurrentTime, float DeltaTime);
 
 	/** Ueberschrift, Pfeile und aktueller Wert. Step bekommt -1 oder +1. */

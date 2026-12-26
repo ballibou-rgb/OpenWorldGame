@@ -5,6 +5,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerState.h"
@@ -18,6 +19,7 @@
 #include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
 #include "OWGInventoryComponent.h"
+#include "OWGMenuKeys.h"
 #include "OWGPlayerController.h"
 #include "OWGPlayerSettings.h"
 #include "OWGVitalsComponent.h"
@@ -45,6 +47,11 @@ void UOWGUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	GEngine->OnNetworkFailure().AddUObject(this, &UOWGUISubsystem::HandleNetworkFailure);
+	MenuKeys = MakeShared<FOWGMenuKeys>();
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().RegisterInputPreProcessor(MenuKeys);
+	}
 }
 
 void UOWGUISubsystem::Deinitialize()
@@ -55,6 +62,10 @@ void UOWGUISubsystem::Deinitialize()
 	}
 	SetWidget(nullptr, false);
 	ShowBackdrop(false);
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(MenuKeys);
+	}
 	Super::Deinitialize();
 }
 
@@ -189,6 +200,7 @@ void UOWGUISubsystem::ShowGameMenu()
 		.Notice_UObject(this, &UOWGUISubsystem::GetNoticeText)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+	CloseToGame({ EKeys::J });
 }
 
 void UOWGUISubsystem::ShowStorage(const FString& Title, const TArray<FOWGItemStack>& Contents, const TArray<FOWGItemStack>& Own)
@@ -201,11 +213,21 @@ void UOWGUISubsystem::ShowStorage(const FString& Title, const TArray<FOWGItemSta
 		.Own(Own)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+	CloseToGame({ EKeys::E });
 }
 
 void UOWGUISubsystem::ShowTrade(const FOWGTradeView& View)
 {
 	SetWidget(SNew(SOWGTradeMenu).Player(Player).View(View).Notice_UObject(this, &UOWGUISubsystem::GetNoticeText), true);
+	// Der Server beendet den Handel fuer beide und meldet das zurueck.
+	const TWeakObjectPtr<AOWGPlayerController> Trader = Player;
+	SetCloseKeys(FSimpleDelegate::CreateLambda([Trader]
+	{
+		if (Trader.IsValid())
+		{
+			Trader->ServerEndTrade();
+		}
+	}));
 }
 
 void UOWGUISubsystem::ShowInventory()
@@ -216,6 +238,7 @@ void UOWGUISubsystem::ShowInventory()
 		.Notice_UObject(this, &UOWGUISubsystem::GetNoticeText)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+	CloseToGame({ EKeys::I, EKeys::Tab });
 }
 
 void UOWGUISubsystem::ShowBuildMenu()
@@ -225,6 +248,7 @@ void UOWGUISubsystem::ShowBuildMenu()
 		.Player(Player)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+	CloseToGame({ EKeys::B });
 }
 
 void UOWGUISubsystem::ShowMap()
@@ -234,6 +258,7 @@ void UOWGUISubsystem::ShowMap()
 		.Player(Player)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+	CloseToGame({ EKeys::M });
 }
 
 void UOWGUISubsystem::ShowPause()
@@ -247,15 +272,23 @@ void UOWGUISubsystem::ShowPause()
 		.OnSettings(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowSettings))
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+	CloseToGame();
 }
 
 void UOWGUISubsystem::ShowSettings()
 {
-	SetWidget(
-		SNew(SOWGSettingsMenu)
+	const TSharedRef<SOWGSettingsMenu> Menu = SNew(SOWGSettingsMenu)
 		.OnChanged(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ApplyPlayerSettings))
-		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu)),
-		true);
+		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu));
+	SetWidget(Menu, true);
+	const TWeakPtr<SOWGSettingsMenu> Weak = Menu;
+	SetCloseKeys(FSimpleDelegate::CreateLambda([Weak]
+	{
+		if (const TSharedPtr<SOWGSettingsMenu> Open = Weak.Pin())
+		{
+			Open->Close();
+		}
+	}));
 }
 
 void UOWGUISubsystem::RequestStaff()
@@ -281,6 +314,7 @@ void UOWGUISubsystem::ShowStaff(const FOWGStaffView& View)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu));
 	SetWidget(Menu, true);
 	StaffMenu = Menu;
+	SetCloseKeys(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu));
 }
 
 void UOWGUISubsystem::ShowInfo()
@@ -297,6 +331,7 @@ void UOWGUISubsystem::ShowInfo()
 		.AccountNumber(Player.IsValid() ? Player->AccountNumber : FString())
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu)),
 		true);
+	SetCloseKeys(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowPreviousMenu));
 }
 
 void UOWGUISubsystem::ShowPreviousMenu()
@@ -333,6 +368,7 @@ void UOWGUISubsystem::ShowEvents(const TArray<FString>& Lines)
 		.Lines(Lines)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+	CloseToGame();
 }
 
 void UOWGUISubsystem::ShowHud()
@@ -407,6 +443,7 @@ void UOWGUISubsystem::ShowChat(EOWGChatChannel Channel)
 			Input
 		],
 		true, Input->GetFocusWidget());
+	CloseToGame();
 	bTyping = true;
 }
 
@@ -454,6 +491,7 @@ void UOWGUISubsystem::ShowPlayers(const TArray<FOWGPlayerListEntry>& Entries, in
 		.Total(Total)
 		.OnClose(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud)),
 		true);
+	CloseToGame({ EKeys::P });
 }
 
 void UOWGUISubsystem::ShowBackdrop(bool bShow)
@@ -488,6 +526,7 @@ void UOWGUISubsystem::SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu
 {
 	bTyping = false;
 	StaffMenu.Reset();
+	SetCloseKeys(FSimpleDelegate());
 	UGameViewportClient* Viewport = GetLocalPlayer()->ViewportClient;
 	if (Widget && Viewport)
 	{
@@ -517,6 +556,19 @@ void UOWGUISubsystem::SetWidget(const TSharedPtr<SWidget>& NewWidget, bool bMenu
 			Player->SetInputMode(FInputModeGameOnly());
 		}
 	}
+}
+
+void UOWGUISubsystem::SetCloseKeys(const FSimpleDelegate& OnClose, const TArray<FKey>& Keys)
+{
+	if (MenuKeys)
+	{
+		MenuKeys->Set(OnClose, Keys);
+	}
+}
+
+void UOWGUISubsystem::CloseToGame(const TArray<FKey>& Keys)
+{
+	SetCloseKeys(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::ShowHud), Keys);
 }
 
 void UOWGUISubsystem::Notify(const FString& Message)

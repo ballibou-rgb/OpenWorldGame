@@ -286,6 +286,7 @@ void SOWGPauseMenu::Construct(const FArguments& InArgs)
 	AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGPauseMenu::Quit)[MakeText(TEXT("Spiel beenden"), 18)]);
 	AddRow(Box, MakePicture(TEXT("Divider"), 520.f, 26.f));
 	AddRow(Box, MakeText(TEXT("Tab  Inventar     B  Bauen     J  Aufgaben und Gruppe     M  Karte     P  Spielerliste"), 14), 2.f);
+	AddRow(Box, MakeText(TEXT("Dieselbe Taste oder Esc schließt jedes Fenster wieder."), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("Enter  Chat mit allen     V  Chat mit Gruppe und Verbündeten     F10  FPS und Ping"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("E  benutzen, füttern     F  essen, anlegen     X  abreißen     G  Begleiter"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("Links  schlagen, spannen, graben     Mitte  schwerer Schlag"), 14), 2.f);

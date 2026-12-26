@@ -1,17 +1,16 @@
 # Projekt-Status
 
-**Beide neu bauen:** Weltcode, Krieg, Türen und Fallen ändern die Verbindung. Der auf `datanet` gebaute Server kennt sie noch nicht.
-
 **Aktuell:** Der Linux-Server ist auf `datanet` erfolgreich mit UE 5.8.4 gebaut und gepackt. Er startet dort in unter einer
 Sekunde, lädt alle Spieldaten, legt den Spielstand an und lauscht auf UDP 7777 (`Welt bereit`). Noch offen: sauberes Beenden,
 Neustart mit vorhandenem Spielstand und die erste Verbindung eines Clients.
 25.12.: Ein Linux-Client (Debian, GTX 1070) hat sich verbunden, den Boden und die Rohstoffe geladen und die Welt betreten.
 Am selben Abend liefen auch Wetter, Feuer, Kampf, Begleiter, Graben und die neuen Menüs durch den echten Build. Server und Client starten,
 die Menüs sind auf dem Rechner bestätigt, das Spielen selbst noch nicht.
-Farben und F11-Vollbild sind auf dem Rechner bestätigt. Noch nicht gebaut: Fototexturen am Boden, Infofenster, Chat, Spielerliste,
-FPS-Anzeige, Moderation, Key-Abfrage und Anbindung an die Zentrale (`ZENTRALE.md`), Zoom mit dem Mausrad, Splitter und Laub beim Fällen.
-Tagsüber sind Himmel, Boden, Bäume, Steine, Figur und Spielanzeige zu sehen (Bild vom 26.12.). Es fehlten alle Farben, weil die Grundformen
-ein Gittermaterial ohne Farbeinstellung haben, dazu Rillen im Boden. Behoben mit `OWGSurface`, wie der Mond noch nicht gebaut.
+26.12.: Server und Client aus einem Build laufen, die vorhandene Welt wurde weiter geladen. Vom Nutzer im Spiel bestätigt: Vollbild, Fototexturen am
+Boden, Zoom, Splitter beim Fällen, Chat, Spielerliste, FPS-Anzeige und Infofenster.
+
+**Noch nicht gebaut:** Esc oder dieselbe Taste schließt jedes Fenster (`OWGMenuKeys`), Key-Abfrage beim ersten Start (die Adresse kam erst nach dem Build dazu).
+Gebaut, aber noch nicht ausprobiert: Moderation, Anmeldung mit Eintrittskarte. Nur der **Client** muss dafür neu gebaut werden.
 
 ## Phasen
 | Phase | Inhalt | Code | Im Spiel getestet |
