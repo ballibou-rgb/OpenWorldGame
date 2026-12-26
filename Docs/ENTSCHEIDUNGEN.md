@@ -184,7 +184,7 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 
   | Werkzeug | Für uns | Grund |
   |---|---|---|
-  | TRELLIS.2, fest in ComfyUI eingebaut | **erste Wahl für Einzelstücke** | MIT-Lizenz. Ob 12 GB reichen, ist zu testen: Microsoft nennt 24 GB, für die kleine int8-Fassung gibt es nur Berichte von Nutzern |
+  | **Pixal3D und TRELLIS.2**, seit August 2026 fest in ComfyUI | **erste Wahl für Einzelstücke** | aus einem Bild ein Modell mit Farbe, Normal, Rauheit, Metall und Schatten. Laut ComfyUI frei, auch für den Verkauf. Vorlage "Pixal3D & TRELLIS.2: Image to Model". Grafikspeicher nennt niemand verbindlich, also testen |
   | TRELLIS über ältere Zusatzpakete | nein | nutzt nvdiffrast, dessen Lizenz den Verkauf ausschließt |
   | Hunyuan3D 2 und 2.1 | **nein** | Lizenz gilt ausdrücklich nicht in der EU |
   | TripoSR | Notlösung | MIT, 6 GB, aber grobe Formen |
