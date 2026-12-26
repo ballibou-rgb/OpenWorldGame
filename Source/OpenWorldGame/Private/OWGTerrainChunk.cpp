@@ -2,11 +2,13 @@
 
 #include "Engine/World.h"
 #include "EngineUtils.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGLand.h"
+#include "OWGSurface.h"
 #include "OWGTestArena.h"
 #include "ProceduralMeshComponent.h"
 
@@ -54,9 +56,13 @@ void AOWGTerrainChunk::EndPlay(const EEndPlayReason::Type Reason)
 void AOWGTerrainChunk::SetHoleInGround(bool bHole)
 {
 	const FIntVector Chunk = GetChunk();
-	if (Chunk.Z != 0)
+	if (Chunk.Z == 0 && !bHole)
 	{
-		return; // Nur dieser Wuerfel enthaelt die Oberflaeche.
+		OWGLand::SetDug(Chunk.X, Chunk.Y, false);
+	}
+	if (!OWGTerrain::HasSurface(Chunk))
+	{
+		return;
 	}
 	for (TActorIterator<AOWGTestArena> It(GetWorld()); It; ++It)
 	{
@@ -76,6 +82,14 @@ void AOWGTerrainChunk::OnRep_Digs()
 	Rebuild();
 }
 
+void AOWGTerrainChunk::Refresh()
+{
+	bFieldReady = false;
+	Applied = 0;
+	Rebuild();
+	SetHoleInGround(true);
+}
+
 void AOWGTerrainChunk::Rebuild()
 {
 	if (!bFieldReady)
@@ -88,15 +102,23 @@ void AOWGTerrainChunk::Rebuild()
 		Field.Apply(Digs[Applied]);
 	}
 
+	const FIntVector Chunk = GetChunk();
+	if (Chunk.Z == 0)
+	{
+		OWGLand::SetDug(Chunk.X, Chunk.Y, Field.IsOpenBelowWater());
+	}
+
 	constexpr int32 LayerCount = int32(OWGTerrain::ELayer::Count);
 	OWGTerrain::FMesh Layers[LayerCount];
 	Field.BuildMesh(OWGSettings::Get(TEXT("EarthDepthMeters")) * 100.0, Layers);
 
-	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(GetActorLocation() + FVector(1.0, 1.0, 0.0)));
+	// Oben dasselbe Material wie der unberuehrte Boden ringsum
+	const FVector Center = GetActorLocation() + FVector(OWGTerrain::ChunkSize * 0.5, OWGTerrain::ChunkSize * 0.5, 0.0);
+	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Center));
+	const FName Grounds[LayerCount] = { Biome ? AOWGTestArena::GetGroundAt(*Biome, Center) : FName(), TEXT("Ground_Mud"), TEXT("Rock_Granite") };
 	const FLinearColor Colors[LayerCount] = {
 		Biome ? FLinearColor(FColor::FromHex(Biome->Color)) : FLinearColor(0.2f, 0.3f, 0.1f),
 		FLinearColor(0.16f, 0.09f, 0.05f), FLinearColor(0.25f, 0.25f, 0.27f) };
-	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	for (int32 Layer = 0; Layer < LayerCount; ++Layer)
 	{
 		if (Layers[Layer].Triangles.IsEmpty())
@@ -108,9 +130,7 @@ void AOWGTerrainChunk::Rebuild()
 			TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), /*bCreateCollision*/ true);
 		if (GetNetMode() != NM_DedicatedServer)
 		{
-			UMaterialInstanceDynamic* Colored = UMaterialInstanceDynamic::Create(Material, this);
-			Colored->SetVectorParameterValue(TEXT("Color"), Colors[Layer]);
-			Mesh->SetMaterial(Layer, Colored);
+			Mesh->SetMaterial(Layer, OWGSurface::MakeGround(*this, Grounds[Layer], Colors[Layer]));
 		}
 	}
 }

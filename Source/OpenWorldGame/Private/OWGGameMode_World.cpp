@@ -15,6 +15,7 @@
 #include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
 #include "OWGInventoryComponent.h"
+#include "OWGLand.h"
 #include "OWGPlacement.h"
 #include "OWGPlayerController.h"
 #include "OWGResourceNode.h"
@@ -90,13 +91,57 @@ namespace
 		return int32(FMath::Clamp<int64>((UnixNow() - Record.JobStartedAt) / GetJobSeconds(Recipe), 0, Record.JobCount));
 	}
 
-	/** Zufaelliger Platz auf einer Kachel, fuer denselben Random-Stand immer gleich */
-	FVector GetRandomLocation(FOWGWorldRandom& Random, int32 Tile)
+	enum class EPlace : uint8
 	{
+		Land,
+		Water,
+		Any
+	};
+
+	/** Zufaelliger Platz am Boden einer Kachel, fuer denselben Random-Stand immer gleich. false = nach vielen Versuchen nichts Passendes */
+	bool FindRandomPlace(FOWGWorldRandom& Random, int32 Tile, EPlace Place, FVector& Out)
+	{
+		constexpr int32 Attempts = 16;
 		constexpr int32 Size = int32(OWGBiomeMap::TileSize) - 600; // etwas Abstand zum Nachbarbiom
-		const int32 X = Random.Next(Size) - Size / 2;
-		const int32 Y = Random.Next(Size) - Size / 2;
-		return OWGBiomeMap::GetTileCenter(Tile) + FVector(double(X), double(Y), 0.0);
+		constexpr double DryHeight = 30.0;
+		constexpr double MinNormal = 0.75; // steiler waechst und steht nichts
+		for (int32 Attempt = 0; Attempt < Attempts; ++Attempt)
+		{
+			const int32 X = Random.Next(Size) - Size / 2;
+			const int32 Y = Random.Next(Size) - Size / 2;
+			Out = OWGBiomeMap::GetTileCenter(Tile) + FVector(double(X), double(Y), 0.0);
+			Out.Z = OWGLand::GetHeight(Out.X, Out.Y);
+			const bool bLand = Out.Z > DryHeight && OWGLand::GetNormal(Out.X, Out.Y).Z > MinNormal;
+			if (Place == EPlace::Any || (Place == EPlace::Land ? bLand : Out.Z < -OWGLand::SwimDepth))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	FVector GetFeet(const AOWGCharacter* Character)
+	{
+		return Character->GetActorLocation() - FVector(0.0, 0.0, Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	}
+
+	/** Suess oder salzig? Neben dem Biom selbst zaehlt das naechste offene Wasser. */
+	EOWGWaterType GetWaterType(const FVector& Location)
+	{
+		const EOWGWaterType Here = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location))->WaterType;
+		for (double Radius = 5000.0; Here == EOWGWaterType::None && Radius <= 20000.0; Radius += 5000.0)
+		{
+			for (int32 Step = 0; Step < 8; ++Step)
+			{
+				const FVector Near = Location + FRotator(0.0, Step * 45.0, 0.0).Vector() * Radius;
+				const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Near));
+				if (Biome->bOpenWater)
+				{
+					return Biome->WaterType;
+				}
+			}
+		}
+		return Here == EOWGWaterType::None ? EOWGWaterType::Fresh : Here;
 	}
 }
 
@@ -106,9 +151,28 @@ FVector AOWGGameMode::GetStartLocation(FName Epoch) const
 {
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const TArray<int32> Tiles = OWGBiomeMap::GetTilesOf(Data.Find<FOWGEpochRow>(Data.Epochs, Epoch)->StartBiome);
-	const int32 Tile = Tiles[FMath::RandRange(0, Tiles.Num() - 1)];
+	// Ein ebener, trockener Platz. Findet sich keiner, zaehlt der hoechste.
+	constexpr int32 Attempts = 60;
+	constexpr double DryHeight = 100.0;
+	constexpr double FlatNormal = 0.96;
 	const double Spread = OWGBiomeMap::TileSize * 0.4;
-	return OWGBiomeMap::GetTileCenter(Tile) + FVector(FMath::FRandRange(-Spread, Spread), FMath::FRandRange(-Spread, Spread), 150.0);
+	FVector Best(0.0, 0.0, -TNumericLimits<double>::Max());
+	for (int32 Attempt = 0; Attempt < Attempts; ++Attempt)
+	{
+		FVector Place = OWGBiomeMap::GetTileCenter(Tiles[FMath::RandRange(0, Tiles.Num() - 1)])
+			+ FVector(FMath::FRandRange(-Spread, Spread), FMath::FRandRange(-Spread, Spread), 0.0);
+		Place.Z = OWGLand::GetHeight(Place.X, Place.Y);
+		const bool bGood = Place.Z > DryHeight && OWGLand::GetNormal(Place.X, Place.Y).Z > FlatNormal;
+		if (bGood || Place.Z > Best.Z)
+		{
+			Best = Place;
+		}
+		if (bGood)
+		{
+			break;
+		}
+	}
+	return Best + FVector(0.0, 0.0, 150.0);
 }
 
 void AOWGGameMode::SpawnResourceNodes()
@@ -132,7 +196,13 @@ void AOWGGameMode::SpawnResourceNodes()
 				// Jeder Platz haengt nur von Weltcode und ID ab. Neue Rohstoffe verschieben deshalb keine vorhandenen.
 				const FString NodeId = FString::Printf(TEXT("%d.%s.%d"), Tile, *Type.ToString(), Index);
 				FOWGWorldRandom Random(WorldCode + TEXT("/") + NodeId);
-				const FTransform Transform(GetRandomLocation(Random, Tile));
+				FVector Place;
+				if (!FindRandomPlace(Random, Tile, EPlace::Land, Place))
+				{
+					continue; // Hier ist nur Wasser oder Steilhang.
+				}
+				// Etwas im Boden, damit am Hang nichts in der Luft steht
+				const FTransform Transform(Place - FVector(0.0, 0.0, 10.0));
 
 				// Zeitstempel statt Timer im Spielstand: Rohstoffe wachsen auch nach, waehrend der Server aus ist.
 				const int64* DepletedAt = DepletedNodes.Find(NodeId);
@@ -221,7 +291,11 @@ AOWGAnimal* AOWGGameMode::SpawnAnimal(FName Type, const FVector& Home, int64 Bor
 {
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const float Size = Data.Find<FOWGAnimalRow>(Data.Animals, Type)->Size;
-	const FTransform Transform(FVector(Home.X, Home.Y, FMath::Max(Home.Z, Size * 50.0 + 5.0)));
+	const double HalfHeight = Size * 50.0 + 5.0;
+	// Zahme Tiere koennen auch im Keller oder Tunnel stehen, alle anderen auf dem Boden oder im Wasser.
+	const bool bUnderground = OWGLand::GetDepth(Home) > 150.0 && OWGLand::GetWaterDepth(Home.X, Home.Y) <= 0.0;
+	const double Lowest = (bUnderground ? Home.Z : OWGLand::GetStandHeight(Home.X, Home.Y)) + HalfHeight;
+	const FTransform Transform(FVector(Home.X, Home.Y, FMath::Max(Home.Z, Lowest)));
 	AOWGAnimal* Animal = GetWorld()->SpawnActorDeferred<AOWGAnimal>(AOWGAnimal::StaticClass(), Transform, nullptr, nullptr,
 		ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	Animal->InitAnimal(Type, BornAt);
@@ -260,7 +334,13 @@ void AOWGGameMode::SpawnAnimals()
 				// Beim Serverstart gemischtes Alter: etwa jedes dritte Tier waechst noch.
 				const int64 GrowSeconds = int64(Row.GrowUpMinutes * 60 * OWGSettings::Get(TEXT("AnimalGrowFactor")));
 				const int64 Age = GrowSeconds > 0 ? FMath::RandRange(int64(0), GrowSeconds * 3) : 0;
-				SpawnAnimal(Type, GetRandomLocation(Random, Tile), UnixNow() - Age);
+				FVector Place;
+				const bool bAquatic = Row.Category == EOWGAnimalCategory::Aquatic;
+				if (!FindRandomPlace(Random, Tile, bAquatic ? EPlace::Water : EPlace::Land, Place))
+				{
+					FindRandomPlace(Random, Tile, EPlace::Any, Place);
+				}
+				SpawnAnimal(Type, Place, UnixNow() - Age);
 			}
 		}
 	});
@@ -355,7 +435,7 @@ void AOWGGameMode::TickSurvival()
 			SyncPlayer(*It);
 		}
 		const bool bSwimming = !Character->SailedBoat.IsSet()
-			&& OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()))->bOpenWater;
+			&& OWGLand::IsSwimming(GetFeet(Character));
 		TickMovementSkills(*It, Character, bSwimming);
 		if (Character->GetCharacterMovement()->IsCrouching() && Character->GetVelocity().Size2D() > 50.0)
 		{
@@ -442,19 +522,18 @@ void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 		Character->SetMoveSpeed(0.f);
 		return;
 	}
-	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()));
+	const bool bInWater = OWGLand::IsSwimming(GetFeet(Character));
 	const float CombatFactor = GetWorld()->GetTimeSeconds() < Character->StaggerUntil ? 0.3f : Character->bBlocking ? 0.5f : 1.f;
-	float Speed = (Biome->bOpenWater ? SwimSpeed : WalkSpeed) * Character->GetInventory()->GetSpeedFactor() * CombatFactor;
-	if (Character->bSprinting && !Character->bBlocking && !Biome->bOpenWater)
+	float Speed = (bInWater ? SwimSpeed : WalkSpeed) * Character->GetInventory()->GetSpeedFactor() * CombatFactor;
+	if (Character->bSprinting && !Character->bBlocking && !bInWater)
 	{
 		Speed *= OWGSettings::Get(TEXT("SprintSpeedFactor"));
 	}
 	if (Character->SailedBoat.IsSet())
 	{
-		const bool bAfloat = Biome->WaterType != EOWGWaterType::None;
-		Speed = bAfloat ? Data.Find<FOWGBuildableRow>(Data.Buildables, Character->SailedBoat->Type)->Speed : StrandedSpeed;
+		Speed = bInWater ? Data.Find<FOWGBuildableRow>(Data.Buildables, Character->SailedBoat->Type)->Speed : StrandedSpeed;
 	}
-	else if (Mount && !Biome->bOpenWater)
+	else if (Mount && !bInWater)
 	{
 		Speed = Mount->Speed * Character->GetInventory()->GetSpeedFactor();
 	}
@@ -652,17 +731,22 @@ void AOWGGameMode::Interact(AOWGCharacter* Character, FName SelectedItem)
 	}
 	else
 	{
-		// Nichts vor der Figur: In einem Suesswasser-Biom trinkt sie.
-		const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Character->GetActorLocation()));
-		if (Biome->WaterType == EOWGWaterType::Fresh)
+		// Nichts vor der Figur, aber vielleicht Wasser: trinken und schoepfen
+		constexpr double WaterReach = 150.0;
+		const FVector Feet = GetFeet(Character);
+		const FVector Ahead = Feet + Character->GetActorForwardVector() * WaterReach;
+		if (!OWGLand::IsSwimming(Feet) && (Feet.Z > WaterReach || OWGLand::GetWaterDepth(Ahead.X, Ahead.Y) <= 0.0))
+		{
+			return;
+		}
+		const bool bFresh = GetWaterType(Feet) == EOWGWaterType::Fresh;
+		if (bFresh)
 		{
 			Character->GetVitals()->Eat(0, 25);
-			Player->ClientNotify(TEXT("Du trinkst."));
 		}
-		else if (Biome->WaterType == EOWGWaterType::Salt)
-		{
-			Player->ClientNotify(TEXT("Salzwasser kannst du nicht trinken."));
-		}
+		const bool bTaken = Character->GetInventory()->AddItem(bFresh ? TEXT("FreshWater") : TEXT("SaltWater"), 1);
+		Player->ClientNotify(FString::Printf(TEXT("%s%s"), bFresh ? TEXT("Du trinkst.") : TEXT("Salzwasser kannst du nicht trinken."),
+			bTaken ? TEXT(" +1 Wasser geschöpft") : TEXT("")));
 	}
 }
 
@@ -1024,6 +1108,7 @@ void AOWGGameMode::Dismount(AOWGPlayerController* Player)
 		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 		const FOWGBuildableRow* Row = Data.Find<FOWGBuildableRow>(Data.Buildables, Record.Type);
 		Record.Location = Feet + Character->GetActorRightVector() * (Row->SizeY * 50.0 + 80.0);
+		Record.Location.Z = FOWGPlacement::GetFloatHeight(*Row, Record.Location);
 		Record.Yaw = float(Character->GetActorRotation().Yaw);
 		Database.SaveBuilding(Record);
 		if (bCanSpawn)
@@ -1382,7 +1467,7 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const 
 void AOWGGameMode::RemoveBuilding(AOWGBuilding* Building)
 {
 	const FVector Location = Building->GetActorLocation();
-	const bool bUnderground = Location.Z < -100.0;
+	const bool bUnderground = OWGLand::GetDepth(Location) > 100.0;
 	Buildings.Remove(Building);
 	Building->Destroy();
 	if (bUnderground)

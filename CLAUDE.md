@@ -47,4 +47,7 @@ python3 Tools/stubcheck/check.py
 ```bash
 python3 -B Control/test.py
 ```
-Das letzte prüft Zentrale und Agent. `check.py` prüft gegen nachgebaute Header und ersetzt keinen echten Build. Fehler eines echten Builds zeigt `Scripts/build-errors.sh`.
+```bash
+python3 Tools/landtest/run.py 30
+```
+Die beiden letzten prüfen Zentrale und Systemserver sowie Weltgenerator, Gelände und Wasser. `check.py` prüft gegen nachgebaute Header und ersetzt keinen echten Build. Fehler eines echten Builds zeigt `Scripts/build-errors.sh`.

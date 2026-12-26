@@ -31,6 +31,8 @@ public:
 	/** Nur Server. Danach Rebuild aufrufen. */
 	void AddDig(const FOWGDig& Dig);
 	void Rebuild();
+	/** Nur Client: noch einmal von vorn, wenn der Weltcode erst nach diesem Wuerfel ankam */
+	void Refresh();
 
 	const OWGTerrain::FField& GetField() const { return Field; }
 	FIntVector GetChunk() const;

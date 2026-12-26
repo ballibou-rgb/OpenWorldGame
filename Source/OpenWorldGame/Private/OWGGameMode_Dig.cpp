@@ -10,6 +10,7 @@
 #include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
 #include "OWGInventoryComponent.h"
+#include "OWGLand.h"
 #include "OWGLog.h"
 #include "OWGPlacement.h"
 #include "OWGPlayerController.h"
@@ -42,7 +43,7 @@ namespace
 				++Offset;
 				const double Value = Row.VeinShare
 					* OWGWeather::Noise(Seed + Offset, Location.X / RegionSize, Location.Y / RegionSize, Location.Z / RegionSize);
-				if (-Location.Z >= Row.VeinDepth * 100.0 && Value > BestValue)
+				if (OWGLand::GetDepth(Location) >= Row.VeinDepth * 100.0 && Value > BestValue)
 				{
 					Best = Name;
 					BestValue = Value;
@@ -73,7 +74,7 @@ void AOWGGameMode::LoadTerrain()
 	{
 		Pair.Value->Rebuild();
 		// Beim Serverstart laeuft BeginPlay erst spaeter, die Gebaeude brauchen den Boden aber gleich.
-		if (Ground && Pair.Value->GetChunk().Z == 0)
+		if (Ground && OWGTerrain::HasSurface(Pair.Value->GetChunk()))
 		{
 			Ground->SetHole(Pair.Value->GetChunk(), true);
 		}
@@ -88,7 +89,7 @@ void AOWGGameMode::LoadTerrain()
 TArray<AOWGTerrainChunk*> AOWGGameMode::ApplyDig(const FOWGDig& Dig)
 {
 	TArray<AOWGTerrainChunk*> Touched;
-	for (const FIntVector& Position : OWGTerrain::GetTouched(Dig))
+	auto FindOrSpawn = [this](const FIntVector& Position)
 	{
 		const int32 Id = OWGTerrain::GetId(Position);
 		AOWGTerrainChunk* Chunk = Chunks.FindRef(Id);
@@ -99,16 +100,31 @@ TArray<AOWGTerrainChunk*> AOWGGameMode::ApplyDig(const FOWGDig& Dig)
 			Chunk->FinishSpawning(FTransform(OWGTerrain::GetOrigin(Position)));
 			Chunks.Add(Id, Chunk);
 		}
+		return Chunk;
+	};
+	for (const FIntVector& Position : OWGTerrain::GetTouched(Dig))
+	{
+		AOWGTerrainChunk* Chunk = FindOrSpawn(Position);
 		Chunk->AddDig(Dig);
-		Touched.Add(Chunk);
+		Touched.AddUnique(Chunk);
+		// Der Boden bekommt hier eine Luecke. Am Hang laeuft die Oberflaeche durch mehrere Wuerfel, dann braucht es sie alle.
+		if (OWGTerrain::HasSurface(Position))
+		{
+			const FIntPoint Range = OWGTerrain::GetSurfaceRange(Position.X, Position.Y);
+			for (int32 Z = Range.X; Z <= Range.Y; ++Z)
+			{
+				Touched.AddUnique(FindOrSpawn(FIntVector(Position.X, Position.Y, Z)));
+			}
+		}
 	}
 	return Touched;
 }
 
 bool AOWGGameMode::IsGroundIntact(const FVector& Location) const
 {
-	const AOWGTerrainChunk* Chunk = Chunks.FindRef(OWGTerrain::GetId(OWGTerrain::GetChunkAt(FVector(Location.X, Location.Y, 0.0))));
-	return !Chunk || (Chunk->GetField().IsSolid(FVector(Location.X, Location.Y, -25.0)) && !Chunk->GetField().IsSolid(FVector(Location.X, Location.Y, 25.0)));
+	constexpr double Margin = 60.0;
+	const double Height = OWGLand::GetHeight(Location.X, Location.Y);
+	return IsSolidAt(FVector(Location.X, Location.Y, Height - Margin)) && !IsSolidAt(FVector(Location.X, Location.Y, Height + Margin));
 }
 
 void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFill)
@@ -117,6 +133,7 @@ void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFil
 	constexpr double MapEdge = 500.0;
 	constexpr double MaxHeight = 800.0;
 	constexpr double MinVolume = 0.05;
+	constexpr double WadingDepth = 150.0; // Kanaele muessen bis ins flache Wasser reichen.
 
 	AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
 	UOWGInventoryComponent* Inventory = Character->GetInventory();
@@ -153,22 +170,23 @@ void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFil
 	Dig.bFill = bFill;
 
 	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Center));
-	const bool bRock = Center.Z < -OWGSettings::Get(TEXT("EarthDepthMeters")) * 100.0;
+	const double Depth = OWGLand::GetDepth(Center);
+	const bool bRock = Depth > OWGSettings::Get(TEXT("EarthDepthMeters")) * 100.0;
 	FString Problem;
 	if (FMath::Abs(Center.X) > OWGBiomeMap::TilesX * OWGBiomeMap::TileSize * 0.5 - MapEdge
 		|| FMath::Abs(Center.Y) > OWGBiomeMap::TilesY * OWGBiomeMap::TileSize * 0.5 - MapEdge)
 	{
 		Problem = TEXT("Hier endet die Welt.");
 	}
-	else if (Biome->WaterType != EOWGWaterType::None)
+	else if (OWGLand::GetWaterDepth(Center.X, Center.Y) > WadingDepth)
 	{
-		Problem = TEXT("Im Wasser kannst du nicht graben.");
+		Problem = TEXT("So tief im Wasser kannst du nicht graben.");
 	}
-	else if (Center.Z - Radius < -OWGSettings::Get(TEXT("DigDepthMeters")) * 100.0)
+	else if (Depth + Radius > OWGSettings::Get(TEXT("DigDepthMeters")) * 100.0)
 	{
 		Problem = TEXT("Tiefer geht es nicht, hier ist fester Fels.");
 	}
-	else if (bFill && Center.Z + Radius > MaxHeight)
+	else if (bFill && Radius - Depth > MaxHeight)
 	{
 		Problem = TEXT("Höher kannst du nicht aufschütten.");
 	}
@@ -268,7 +286,7 @@ void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFil
 bool AOWGGameMode::IsSolidAt(const FVector& Location) const
 {
 	const AOWGTerrainChunk* Chunk = Chunks.FindRef(OWGTerrain::GetId(OWGTerrain::GetChunkAt(Location)));
-	return Chunk ? Chunk->GetField().IsSolid(Location) : Location.Z < 0.0;
+	return Chunk ? Chunk->GetField().IsSolid(Location) : OWGLand::GetDepth(Location) > 0.0;
 }
 
 bool AOWGGameMode::IsTunnelSafe(const FVector& Location) const
@@ -351,7 +369,7 @@ void AOWGGameMode::CollapseTunnel(const FVector& Location)
 	{
 		if (FVector::Dist(It->GetActorLocation(), Rubble.GetCenter()) < Rubble.GetRadius() + 60.0)
 		{
-			It->TeleportTo(FVector(Location.X, Location.Y, 150.0), It->GetActorRotation());
+			It->TeleportTo(FVector(Location.X, Location.Y, OWGLand::GetStandHeight(Location.X, Location.Y) + 150.0), It->GetActorRotation());
 			if (AOWGCharacter* Character = Cast<AOWGCharacter>(*It))
 			{
 				Buried.Add(Character);

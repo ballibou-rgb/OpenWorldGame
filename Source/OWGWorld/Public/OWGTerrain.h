@@ -6,7 +6,7 @@
 
 /**
  * Grabbares Gelaende. Die Welt besteht aus Wuerfeln zu 8 m. Einen Wuerfel gibt es erst, wenn dort jemand graebt,
- * davor ist der Boden flach. Der Zustand folgt allein aus den Grabungen in ihrer Reihenfolge.
+ * davor zeigt der Boden die Hoehen aus OWGLand. Der Zustand folgt allein aus den Grabungen in ihrer Reihenfolge.
  * Rechnet nur mit Zahlen, ohne Welt und Physik, und ist deshalb unabhaengig vom Rest testbar.
  */
 namespace OWGTerrain
@@ -16,12 +16,15 @@ namespace OWGTerrain
 	constexpr double ChunkSize = Voxel * Cells;
 	/** Ein Rand aus Nachbarpunkten, damit die Beleuchtung an den Nahtstellen stimmt */
 	constexpr int32 Points = Cells + 3;
-	/** Die Oberflaeche Z = 0 liegt in der Hoehe des Wuerfels 0 und mitten zwischen zwei Gitterpunkten. */
+	/** Die Wasseroberflaeche Z = 0 liegt in der Hoehe des Wuerfels 0 und mitten zwischen zwei Gitterpunkten. */
 	constexpr double BottomOfChunkZero = -575.0;
 
 	OWGWORLD_API FVector GetOrigin(const FIntVector& Chunk);
 	OWGWORLD_API FIntVector GetChunkAt(const FVector& Location);
 	OWGWORLD_API int32 GetId(const FIntVector& Chunk);
+	/** Unterster und oberster Wuerfel, durch die in dieser Spalte die unberuehrte Oberflaeche laeuft */
+	OWGWORLD_API FIntPoint GetSurfaceRange(int32 ChunkX, int32 ChunkY);
+	OWGWORLD_API bool HasSurface(const FIntVector& Chunk);
 	/** Alle Wuerfel, die eine Grabung veraendert */
 	OWGWORLD_API TArray<FIntVector> GetTouched(const FOWGDig& Dig);
 
@@ -46,7 +49,7 @@ namespace OWGTerrain
 		TArray<int32> Triangles;
 	};
 
-	/** Dichte an jedem Gitterpunkt: 1 = fest, -1 = Luft, dazwischen verlaeuft die Oberflaeche */
+	/** Dichte an jedem Gitterpunkt: ueber 0 = fest, darunter Luft, bei 0 verlaeuft die Oberflaeche */
 	struct OWGWORLD_API FField
 	{
 		explicit FField(const FIntVector& Chunk = FIntVector(0, 0, 0));
@@ -55,6 +58,8 @@ namespace OWGTerrain
 		double Measure(const FOWGDig& Dig) const;
 		void Apply(const FOWGDig& Dig);
 		bool IsSolid(const FVector& Location) const;
+		/** Liegt irgendwo in diesem Wuerfel Luft knapp unter der Wasseroberflaeche? Nur sinnvoll fuer Wuerfel in Hoehe 0 */
+		bool IsOpenBelowWater() const;
 		/** RockDepth: ab dieser Tiefe in cm wird aus Erde Gestein */
 		void BuildMesh(double RockDepth, FMesh (&Out)[int32(ELayer::Count)]) const;
 

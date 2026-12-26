@@ -3,14 +3,13 @@
 ## Besprochen, fehlt noch
 - Geräusche für Schlag und fallenden Baum, dazu echte 3D-Bäume und Felsen mit Rinde und Laub (Client)
 - Animationen und Geräusche für Kampf, Begleiter und Graben (Client)
-- Tauchen, zusammen mit dem Wasser
 - Händler als NPC, vielleicht später
 - Echte Grafik statt Platzhalter, automatisch nach Ordnernamen gefunden (Client)
 - Symbole aus ComfyUI (`COMFYUI.md`) in Inventar und Baumenü anzeigen, Fototexturen auch auf Wände, Felsen und gegrabene Löcher (Client)
 - Einstellungen: Tasten umbelegen, Sprache, getrennte Lautstärken an echten Ton anschließen (Client)
 - Windows-Client: `Scripts/build-client.bat` ist noch nie gelaufen, braucht einen Windows-Rechner mit Engine (Client)
 - Steam: Entwicklerkonto und App anlegen, Linux- und Windows-Client per SteamPipe hochladen, Anmeldung über Steam prüfen
-- Echte Landschaft mit Bergen, Tälern und Stränden, sichtbares Wasser
+- Tauchen, Bergseen, Strömung, Fallschaden (Landschaft und Meer sind da, siehe `ENTSCHEIDUNGEN.md`)
 - Zugang mit Key und Konto, Sperren, Verschlüsselung und Verkauf, vor jedem öffentlichen Server: Entwurf in `KEYS.md`
 - Serverliste mit Online-Status und Spielerzahl
 - Bauteile reparieren, Schlösser knacken, Rechte innerhalb einer Gruppe

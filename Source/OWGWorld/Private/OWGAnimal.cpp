@@ -10,6 +10,7 @@
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGLand.h"
 #include "OWGSurface.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -114,6 +115,9 @@ void AOWGAnimal::OnRep_Type()
 	GetCapsuleComponent()->SetCapsuleSize(HalfHeight * 0.8f, HalfHeight);
 	Body->SetRelativeScale3D(FVector(Size * 1.4f, Size * 0.7f, Size));
 	GetCharacterMovement()->MaxWalkSpeed = Row->Speed;
+	// Wassertiere stehen auf der Schwimmhoehe, zu sehen ist nur der Ruecken.
+	const double Sunk = Row->Category == EOWGAnimalCategory::Aquatic ? FMath::Max(0.0, Size * 70.0 - OWGLand::SwimDepth) : 0.0;
+	Body->SetRelativeLocation(FVector(0.0, 0.0, -Sunk));
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{

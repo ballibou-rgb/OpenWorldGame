@@ -38,8 +38,10 @@ for table, field, target in REFERENCES:
         errors += [f"{table}/{row['Name']}.{field}: unbekannt: {v}" for v in values if v not in known and v != "None"]
 
 photos = set(re.findall(r'"(\w+)": "', (ROOT / "Tools/textures/fototexturen.py").read_text("utf-8")))
-errors += [f"Biomes/{row['Name']}.Ground: keine Vorlage in fototexturen.py: {row['Ground']}"
-           for row in tables["Biomes"] if row["Ground"] not in photos | {"None"}]
+errors += [f"Biomes/{row['Name']}.{field}: keine Vorlage in fototexturen.py: {row[field]}"
+           for row in tables["Biomes"] for field in ("Ground", "Shore") if row[field] not in photos | {"None"}]
+errors += [f"Biomes/{row['Name']}: Height und bOpenWater passen nicht zusammen" for row in tables["Biomes"]
+           if row["bOpenWater"] != (row["Height"] + row["Relief"] <= 0) or (not row["bOpenWater"] and row["Height"] <= 0)]
 
 tools = {row["ToolType"] for row in tables["Items"]}
 errors += [f"ResourceNodes/{row['Name']}: kein Werkzeug vom Typ {row['RequiredTool']}"

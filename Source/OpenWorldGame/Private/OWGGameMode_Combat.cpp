@@ -11,6 +11,7 @@
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGInventoryComponent.h"
+#include "OWGLand.h"
 #include "OWGPlayerController.h"
 
 namespace
@@ -242,6 +243,12 @@ FGuid AOWGGameMode::SpawnLoot(const FVector& Location, const TArray<FOWGItemStac
 	if (GetWorld()->LineTraceSingleByObjectType(Hit, Location, Location - FVector(0.0, 0.0, 5000.0), FCollisionObjectQueryParams(ECC_WorldStatic)))
 	{
 		Ground = Hit.ImpactPoint;
+	}
+	// Im Wasser treibt Beute, am Meeresgrund kaeme niemand heran.
+	constexpr double FloatDepth = 60.0;
+	if (OWGLand::GetWaterDepth(Location.X, Location.Y) > FloatDepth)
+	{
+		Ground.Z = FMath::Max(Ground.Z, -FloatDepth);
 	}
 
 	FOWGBuildingRecord Record;

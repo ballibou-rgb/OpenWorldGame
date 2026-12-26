@@ -6,10 +6,16 @@
 
 namespace
 {
-	UMaterialInstanceDynamic* MakeColored(UPrimitiveComponent& Component)
+	UMaterialInstanceDynamic* MakeColored(UObject& Owner)
 	{
 		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-		return Base ? UMaterialInstanceDynamic::Create(Base, &Component) : nullptr;
+		return Base ? UMaterialInstanceDynamic::Create(Base, &Owner) : nullptr;
+	}
+
+	/** Aus Scripts/import-textures.sh, nullptr = noch nicht ausgefuehrt */
+	UMaterialInterface* FindWorldMaterial(const FString& Name)
+	{
+		return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/OWG/World/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
 }
 
@@ -49,14 +55,36 @@ bool OWGSurface::SetGround(UPrimitiveComponent& Component, FName Ground)
 	{
 		return false;
 	}
-	const FString Name = TEXT("MI_") + Ground.ToString();
-	const FString Path = FString::Printf(TEXT("/Game/OWG/World/%s.%s"), *Name, *Name);
-	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Base = FindWorldMaterial(TEXT("MI_") + Ground.ToString());
 	if (Base)
 	{
 		Component.SetMaterial(0, UMaterialInstanceDynamic::Create(Base, &Component));
 	}
 	return Base != nullptr;
+}
+
+UMaterialInterface* OWGSurface::MakeGround(UObject& Owner, FName Ground, const FLinearColor& Color)
+{
+	if (IsRunningDedicatedServer())
+	{
+		return nullptr;
+	}
+	if (UMaterialInterface* Photo = Ground.IsNone() ? nullptr : FindWorldMaterial(TEXT("MI_") + Ground.ToString()))
+	{
+		return Photo;
+	}
+	UMaterialInstanceDynamic* Colored = MakeColored(Owner);
+	if (Colored)
+	{
+		Colored->SetVectorParameterValue(TEXT("Color"), Color);
+	}
+	return Colored;
+}
+
+UMaterialInterface* OWGSurface::MakeWater(UObject& Owner)
+{
+	UMaterialInterface* Water = IsRunningDedicatedServer() ? nullptr : FindWorldMaterial(TEXT("M_Water"));
+	return Water ? Water : MakeGround(Owner, FName(), FLinearColor(0.02f, 0.10f, 0.16f));
 }
 
 void OWGSurface::SetColor(UPrimitiveComponent& Component, const FString& Hex)

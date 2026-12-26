@@ -23,6 +23,7 @@
 #include "OWGDataSubsystem.h"
 #include "OWGGameMode.h"
 #include "OWGInventoryComponent.h"
+#include "OWGLand.h"
 #include "OWGPlacement.h"
 #include "OWGPlayerController.h"
 #include "OWGPlayerSettings.h"
@@ -96,11 +97,34 @@ AOWGCharacter::AOWGCharacter()
 void AOWGCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateFloating();
 	if (IsLocallyControlled())
 	{
 		UpdatePreview();
 		// Weich nachziehen statt springen
 		CameraBoom->TargetArmLength = float(FMath::FInterpTo(CameraBoom->TargetArmLength, GetCameraDistance(), DeltaSeconds, 10.f));
+	}
+}
+
+void AOWGCharacter::UpdateFloating()
+{
+	constexpr float WalkJump = 450.f;
+	constexpr float SwimJump = 700.f; // damit man auch eine steile Uferkante hinaufkommt
+	const double FeetZ = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const bool bSwimming = OWGLand::IsSwimming(FVector(GetActorLocation().X, GetActorLocation().Y, FeetZ));
+	// Server und Client rechnen dasselbe, sonst wuerde der Sprung zurueckgesetzt.
+	GetCharacterMovement()->JumpZVelocity = bSwimming ? SwimJump : WalkJump;
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	// Ein Boot liegt im Wasser, obwohl die Figur darunter steht.
+	const double Lift = bSwimming && bOnBoat ? -FeetZ - MountHeight * 40.0 : 0.0;
+	if (Lift != ShownLift)
+	{
+		ShownLift = Lift;
+		Body->SetRelativeLocation(FVector(0.0, 0.0, MountHeight * 60.0 + Lift));
+		MountMesh->SetRelativeLocation(FVector(0.0, 0.0, MountHeight * 50.0 - 90.0 + Lift));
 	}
 }
 
@@ -156,6 +180,7 @@ void AOWGCharacter::OnRep_Appearance()
 	// Reittier oder Boot steht auf dem Boden, die Figur sitzt darauf.
 	FVector MountSize = FVector::ZeroVector;
 	FString MountColor;
+	bool bBoat = false;
 	if (const FOWGAnimalRow* Animal = Data.Find<FOWGAnimalRow>(Data.Animals, Mount))
 	{
 		MountSize = FVector(Animal->Size * 1.4, Animal->Size * 0.7, Animal->Size);
@@ -165,7 +190,11 @@ void AOWGCharacter::OnRep_Appearance()
 	{
 		MountSize = FVector(Boat->SizeX, Boat->SizeY, Boat->SizeZ);
 		MountColor = Boat->Color;
+		bBoat = true;
 	}
+	bOnBoat = bBoat;
+	MountHeight = MountSize.Z;
+	ShownLift = 0.0;
 	const bool bMounted = MountSize.Z > 0.0;
 	Body->SetRelativeLocation(FVector(0.0, 0.0, MountSize.Z * 60.0));
 	MountMesh->SetVisibility(bMounted);

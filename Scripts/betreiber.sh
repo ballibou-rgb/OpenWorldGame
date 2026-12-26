@@ -7,7 +7,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIR="${DATA_DIR:-$ROOT/ServerData}"
-WORLD="${WORLD:-World-${PORT:-7777}}"
+WORLD="${WORLD:-Land-${PORT:-7777}}"
 FILE="$DIR/Betreiber.txt"; ROLE=Betreiber
 if [ "${1:-}" = --mieter ]; then
   shift

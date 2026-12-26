@@ -118,7 +118,17 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   Löschen kann jeder mit Wasser. Offenes Feuer direkt an Holz kann selten einen Brand auslösen. Stein brennt nie.
 - Offen: sichtbarer Regen, Schneefall, Blitz, Donner und Flammen (Client), Brandpfeile, zugefrorenes Wasser, kahle Bäume.
 
-## Graben (erster Stand im Code), Wasser (noch nicht gebaut)
+## Landschaft und Wasser (Code da, noch nicht mit der Engine gebaut)
+- Berge bis etwa 100 m, Hügel, Täler, Buchten und Strände folgen aus dem Weltcode (`OWGLand`). Je Biom: `Height` und `Relief` in `Biomes.json`,
+  dazu `Shore` für den Strand. Vorschau ohne Engine: `Tools/landtest/run.py --karte MIDGARD karte.png`.
+- **Alle Gewässer liegen auf einer Höhe**, der des Meeres. Fluss und See sind Süßwasser. Bis 16 m neben offenem Wasser steht das Grundwasser gleich
+  hoch: Löcher und Keller unter dem Wasserspiegel laufen dort voll. Ein Kanal vom Ufer ins Land füllt sich weiter, ein Damm legt ihn trocken.
+- Im Tiefen schwimmt man auf der Stelle an der Oberfläche, Boote brauchen 1,3 m Wasser, Beute treibt. E am Ufer trinkt und schöpft Wasser.
+- Gebäude dürfen am Hang teilweise im Boden stecken. Am Steilhang ab etwa 40 Grad wächst nichts.
+- **Welten von vorher passen nicht mehr**, der Server lehnt sie mit einer Erklärung ab. Neue Welten heißen ohne Vorgabe `Land-<Port>`.
+- Noch nicht drin: Tauchen, Strömung, Bergseen, Wasserfälle, Regen in Löchern, Rinnen und Wasserräder, Fallschaden.
+
+## Graben (erster Stand im Code), Wasser umleiten (nur Kanäle)
 - **Code da:** Löcher, Tunnel und Aufschüttungen überall an Land bis 40 m tief. Oben 3 m Erde (Schaufel), darunter Gestein und Erzadern
   (Spitzhacke). Aufschütten kostet genau so viel Erde, wie das Loch gebracht hat. Untergrabene Gebäude verlieren ihren Halt.
   Unter der Erde ist man vor Regen und Blitz geschützt.
@@ -154,7 +164,7 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   entsteht dieselbe Welt noch einmal. Eigene Wörter wie `MIDGARD` gehen auch.
 - Gleicher Code heißt gleiche Welt nur bei gleicher Spielversion. Neue Biome ändern die Karte, neue Rohstoffe oder Tiere kommen
   dazu, ohne vorhandene zu verschieben. **Änderungen an `OWGWorldGenerator` oder `Biomes.json` verändern bestehende Welten.**
-- 12 x 12 Kacheln zu 200 m, ringsum Meer, Norden kalt, Süden heiß, ein Fluss vom Gebirge zum Meer. Der Boden ist noch flach.
+- 12 x 12 Kacheln zu 200 m, ringsum Meer, Norden kalt, Süden heiß, ein Fluss vom Gebirge zum Meer.
 - Jedes Biom hat eigene Bäume, Rohstoffe und Tiere, jedes Tier eigene Beute. Rezepte dürfen eine Gattung verlangen
   (`Group` in `Items.json`), z. B. `Wood` für jedes Holz oder `RawMeat` für jedes Fleisch.
 

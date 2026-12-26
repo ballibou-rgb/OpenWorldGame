@@ -3,6 +3,7 @@
 #include "GameFramework/Pawn.h"
 #include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
+#include "OWGLand.h"
 #include "OWGPlayerController.h"
 #include "OWGSlateHelpers.h"
 #include "Rendering/DrawElements.h"
@@ -57,9 +58,16 @@ int32 SOWGMap::OnPaint(const FPaintArgs&, const FGeometry& AllottedGeometry, con
 		}
 		if (const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(OWGBiomeMap::GetMapCellCenter(Cell))))
 		{
+			// Hoehe und Wasser: Berge heller, Taeler dunkler
+			const FVector Middle = OWGBiomeMap::GetMapCellCenter(Cell);
+			const double Height = OWGLand::GetHeight(Middle.X, Middle.Y);
+			const FLinearColor Land = FLinearColor(FColor::FromHex(Biome->Color)) * float(FMath::Clamp(0.75 + Height / 12000.0, 0.75, 1.5));
+			const FLinearColor Sea = FLinearColor(0.03f, 0.12f, 0.22f) * float(FMath::Clamp(1.3 + Height / 1500.0, 0.5, 1.3));
+			FLinearColor Color = Height < 0.0 ? Sea : Land;
+			Color.A = 1.f;
 			// Norden ist oben, wie im Weltgenerator.
 			DrawBox((Cell % OWGBiomeMap::MapSide) * CellPixels, (Cell / OWGBiomeMap::MapSide) * CellPixels, CellPixels + 0.5f,
-				FLinearColor(FColor::FromHex(Biome->Color)), LayerId + 1);
+				Color, LayerId + 1);
 		}
 	}
 

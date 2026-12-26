@@ -1,6 +1,6 @@
 """Laeuft im Unreal-Editor ohne Fenster, gestartet von Scripts/import-textures.sh.
 
-Legt in /Game/OWG/World je Bodentextur Farbe, Normal und Rauheit an, dazu das Material M_Ground und je Boden eine Instanz MI_<Name>.
+Legt in /Game/OWG/World je Bodentextur Farbe, Normal und Rauheit an, dazu das Material M_Ground und je Boden eine Instanz MI_<Name>, und M_Water.
 """
 import os
 import sys
@@ -43,8 +43,8 @@ def make_material(defaults):
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
     material = tools.create_asset("M_Ground", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
-    # Die Oberseite ist waagerecht und nach X und Y gekachelt, deshalb gilt die Normal-Map direkt in Weltrichtung.
-    material.set_editor_property("tangent_space_normal", False)
+    # Die Normal-Map gilt entlang der Oberflaeche, sonst saehen Haenge wie flacher Boden aus.
+    material.set_editor_property("tangent_space_normal", True)
 
     def add(kind, x, y, **values):
         node = materials.create_material_expression(material, kind, x, y)
@@ -91,6 +91,53 @@ def make_material(defaults):
     return material
 
 
+def make_water(ripples):
+    """Durchscheinendes Wasser. Zwei Wellenmuster wandern gegeneinander, als Vorlage dient die Normal-Map von Sand."""
+    path = f"{FOLDER}/M_Water"
+    if assets.does_asset_exist(path):
+        assets.delete_asset(path)
+    material = tools.create_asset("M_Water", FOLDER, unreal.Material, unreal.MaterialFactoryNew())
+    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    material.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    material.set_editor_property("two_sided", True)
+
+    def add(kind, x, y, **values):
+        node = materials.create_material_expression(material, kind, x, y)
+        for key, value in values.items():
+            node.set_editor_property(key, value)
+        return node
+
+    def connect(start, end, pin, output=""):
+        if not materials.connect_material_expressions(start, output, end, pin):
+            raise RuntimeError(f"Wasser: Verbindung zu {pin} fehlgeschlagen")
+
+    def output(node, name, target):
+        if not materials.connect_material_property(node, name, getattr(unreal.MaterialProperty, target)):
+            raise RuntimeError(f"Wasser: {target} fehlgeschlagen")
+
+    output(add(unreal.MaterialExpressionConstant3Vector, -300, -300, constant=unreal.LinearColor(0.012, 0.06, 0.08, 1.0)), "", "MP_BASE_COLOR")
+    output(add(unreal.MaterialExpressionConstant, -300, -150, r=0.12), "", "MP_ROUGHNESS")
+    output(add(unreal.MaterialExpressionConstant, -300, -50, r=0.8), "", "MP_OPACITY")
+    position = add(unreal.MaterialExpressionWorldPosition, -1500, 200)
+    flat = add(unreal.MaterialExpressionComponentMask, -1300, 200, r=True, g=True, b=False, a=False)
+    connect(position, flat, "")
+    waves = []
+    for index, (size, speed_x, speed_y) in enumerate(((900.0, 0.010, 0.014), (520.0, -0.018, 0.006))):
+        scaled = add(unreal.MaterialExpressionDivide, -1100, 200 + index * 250, const_b=size)
+        connect(flat, scaled, "A")
+        moving = add(unreal.MaterialExpressionPanner, -900, 200 + index * 250, speed_x=speed_x, speed_y=speed_y)
+        connect(scaled, moving, "Coordinate")
+        wave = add(unreal.MaterialExpressionTextureSample, -650, 200 + index * 250, texture=ripples, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        connect(moving, wave, "")
+        waves.append(wave)
+    mixed = add(unreal.MaterialExpressionLinearInterpolate, -300, 250, const_alpha=0.5)
+    connect(waves[0], mixed, "A", "RGB")
+    connect(waves[1], mixed, "B", "RGB")
+    output(mixed, "", "MP_NORMAL")
+    materials.recompile_material(material)
+    assets.save_loaded_asset(material, False)
+
+
 def make_instance(name, material, textures):
     path = f"{FOLDER}/MI_{name}"
     if assets.does_asset_exist(path):
@@ -111,6 +158,12 @@ def main():
     material = make_material(imported[NAMES[0]])
     for name in NAMES:
         make_instance(name, material, imported[name])
+    try:
+        make_water(imported.get("Ground_Sand", imported[NAMES[0]])["_N"])
+    except Exception as error:  # Ohne M_Water nimmt das Spiel einfarbiges Wasser, daran soll der Import nicht scheitern.
+        unreal.log_warning(f"OWG: Wasser fehlt: {error}")
+        if assets.does_asset_exist(f"{FOLDER}/M_Water"):
+            assets.delete_asset(f"{FOLDER}/M_Water")
     with open(os.environ["OWG_RESULT"], "w", encoding="utf-8") as result:
         result.write("ok\n")
     unreal.log(f"OWG: {len(NAMES)} Boeden angelegt")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Laedt die Bodentexturen und wandelt sie in Unreal-Dateien um (Content/OWG/World). Einmal vor dem Client-Build ausfuehren und
+# Laedt die Bodentexturen, wandelt sie in Unreal-Dateien um und legt das Wasser an (Content/OWG/World). Einmal vor dem Client-Build ausfuehren und
 # wieder, wenn sich in Tools/textures oder bei "Ground" in Biomes.json etwas geaendert hat. Ohne sie zeigt das Spiel einfarbige Boeden.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,8 +11,8 @@ TEXTURES="$OWG_BASE/texturen"
 RESULT="$ROOT/Dist/import-textures.ok"
 NAMES="$(python3 - "$ROOT/Content/OWG/Data/Biomes.json" <<'PY'
 import json, sys
-names = {row["Ground"] for row in json.load(open(sys.argv[1], encoding="utf-8"))} - {"None"}
-print(*sorted(names | {"Ground_Snow"}))
+names = {row[field] for row in json.load(open(sys.argv[1], encoding="utf-8")) for field in ("Ground", "Shore")} - {"None"}
+print(*sorted(names | {"Ground_Snow", "Ground_Sand", "Ground_Mud", "Rock_Granite"}))
 PY
 )"
 # shellcheck disable=SC2086

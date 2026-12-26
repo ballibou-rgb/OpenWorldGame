@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UPrimitiveComponent;
 
 /** Einfarbige Oberflaeche fuer die Platzhalter. Die Grundformen von Unreal tragen selbst ein Gittermaterial ohne Farbeinstellung. */
@@ -13,6 +14,10 @@ namespace OWGSurface
 	OWGWORLD_API void SetColor(UPrimitiveComponent& Component, const FLinearColor& Color);
 	/** Fototextur aus Content/OWG/World. false = fehlt, siehe Scripts/import-textures.sh */
 	OWGWORLD_API bool SetGround(UPrimitiveComponent& Component, FName Ground);
+	/** Material eines Bodens: Fototextur oder, falls sie fehlt, einfarbig. Owner haelt das neue Material fest. */
+	OWGWORLD_API UMaterialInterface* MakeGround(UObject& Owner, FName Ground, const FLinearColor& Color);
+	/** Durchscheinendes Wasser aus Content/OWG/World, sonst einfarbig */
+	OWGWORLD_API UMaterialInterface* MakeWater(UObject& Owner);
 	/** Farbe als Hex-Wert aus den Spieldaten */
 	OWGWORLD_API void SetColor(UPrimitiveComponent& Component, const FString& Hex);
 }

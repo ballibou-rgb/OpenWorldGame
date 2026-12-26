@@ -6,7 +6,9 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 11;
+	constexpr int32 SchemaVersion = 12;
+	/** Steht bei jeder neuen Welt. Erhoehen, wenn sich die Landschaft so aendert, dass alte Welten nicht mehr passen. */
+	constexpr int32 TerrainVersion = 1;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
 	constexpr int32 EquipmentOffset = 1000;
 
@@ -198,11 +200,24 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 11 && !UpgradeToVersion11())
+		{
+			return false;
+		}
+		// Version 12: Welten aus der Zeit vor der Landschaft haben 0, dort war der Boden flach.
+		return Run(TEXT("ALTER TABLE world_info ADD COLUMN terrain INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("PRAGMA user_version = 12"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion11()
+{
+	return Transaction([this]
+	{
 		// Version 11: Arbeit in Geraeten
 		return Run(TEXT("ALTER TABLE building ADD COLUMN job_recipe TEXT NOT NULL DEFAULT 'None'"))
 			&& Run(TEXT("ALTER TABLE building ADD COLUMN job_count INTEGER NOT NULL DEFAULT 0"))
-			&& Run(TEXT("ALTER TABLE building ADD COLUMN job_started_at INTEGER NOT NULL DEFAULT 0"))
-			&& Run(TEXT("PRAGMA user_version = 11"));
+			&& Run(TEXT("ALTER TABLE building ADD COLUMN job_started_at INTEGER NOT NULL DEFAULT 0"));
 	});
 }
 
@@ -683,13 +698,18 @@ bool FOWGWorldDatabase::LoadDigs(TArray<FOWGDig>& Out)
 
 bool FOWGWorldDatabase::SaveWorldCode(const FString& Code)
 {
-	return Run(TEXT("INSERT OR REPLACE INTO world_info (id, code) VALUES (1, ?1)"), Code);
+	return Run(TEXT("INSERT OR REPLACE INTO world_info (id, code, terrain) VALUES (1, ?1, ?2)"), Code, TerrainVersion);
 }
 
-bool FOWGWorldDatabase::LoadWorldCode(FString& Out)
+bool FOWGWorldDatabase::LoadWorldCode(FString& Out, bool& bOutFlat)
 {
-	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT code FROM world_info"));
-	return ReadRows(Statement, [&] { Statement.GetColumnValueByIndex(0, Out); });
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT code, terrain FROM world_info"));
+	bOutFlat = false;
+	return ReadRows(Statement, [&]
+	{
+		Statement.GetColumnValueByIndex(0, Out);
+		bOutFlat = ReadInt(Statement, 1) != TerrainVersion;
+	});
 }
 
 bool FOWGWorldDatabase::SaveWorldTime(double Seconds)

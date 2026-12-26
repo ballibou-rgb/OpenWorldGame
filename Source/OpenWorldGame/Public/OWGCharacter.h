@@ -101,6 +101,11 @@ private:
 	/** Punkt im Gelaende, auf den der Spieler schaut. false, wenn er nichts Grabbares trifft */
 	bool AimAtTerrain(FVector& OutPoint) const;
 	void UpdatePreview();
+	/** Schwimmen: hoeher springen, Boote auf der Wasseroberflaeche zeigen */
+	void UpdateFloating();
+	bool bOnBoat = false;
+	double MountHeight = 0.0;
+	double ShownLift = 0.0;
 	void ToggleMenu();
 	void ToggleMap();
 	void TogglePause();

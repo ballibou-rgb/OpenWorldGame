@@ -154,9 +154,15 @@ bool AOWGGameMode::PrepareWorldCode()
 	}
 
 	FString Code;
-	if (!Database.LoadWorldCode(Code))
+	bool bFlat = false;
+	if (!Database.LoadWorldCode(Code, bFlat))
 	{
 		ShutdownWithError(TEXT("Weltcode laesst sich nicht lesen"));
+		return false;
+	}
+	if (bFlat)
+	{
+		ShutdownWithError(TEXT("Diese Welt stammt aus der Zeit vor Bergen und Wasser. Bitte einen neuen Weltnamen waehlen, z. B. WORLD=Midgard. Die alte Datei bleibt liegen."));
 		return false;
 	}
 	if (Code.IsEmpty())

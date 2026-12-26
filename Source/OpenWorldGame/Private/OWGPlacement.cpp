@@ -5,13 +5,14 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
-#include "OWGBiomeMap.h"
 #include "OWGBuilding.h"
 #include "OWGCharacter.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGLand.h"
 #include "OWGStability.h"
 #include "OWGTerrainChunk.h"
+#include "OWGTestArena.h"
 
 namespace
 {
@@ -43,6 +44,12 @@ namespace
 		}
 		return Buildings;
 	}
+}
+
+double FOWGPlacement::GetFloatHeight(const FOWGBuildableRow& Row, const FVector& Location)
+{
+	// Zwei Fuenftel des Rumpfs liegen unter Wasser, im Flachen sitzt das Boot auf.
+	return FMath::Max(OWGLand::GetHeight(Location.X, Location.Y), -Row.SizeZ * 40.0);
 }
 
 bool FOWGPlacement::IsOnTerrain(const UWorld* World, const FOWGBuildableRow& Row, const FVector& Location, float Yaw)
@@ -114,6 +121,16 @@ FOWGPlacement FOWGPlacement::Aim(const AOWGCharacter& Character, const FOWGBuild
 	{
 		Result.Problem = TEXT("Hier ist kein Boden.");
 		return Result;
+	}
+
+	// Boote schwimmen: Es zaehlt, wo der Blick die Wasseroberflaeche trifft, nicht der Grund darunter.
+	if (Row.Function == EOWGBuildFunction::Boat)
+	{
+		if (Result.Location.Z < 0.0 && ViewLocation.Z > 0.0)
+		{
+			Result.Location = ViewLocation + (Result.Location - ViewLocation) * (ViewLocation.Z / (ViewLocation.Z - Result.Location.Z));
+		}
+		Result.Location.Z = GetFloatHeight(Row, Result.Location);
 	}
 
 	// 2. Einrasten: das Punktepaar mit dem kleinsten Abstand gewinnt.
@@ -198,16 +215,16 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 		}
 	}
 
-	const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Location));
-	if (Row.Function == EOWGBuildFunction::Boat && (!bOnTerrain || Biome->WaterType == EOWGWaterType::None))
+	const double WaterDepth = OWGLand::GetWaterDepth(Location.X, Location.Y);
+	if (Row.Function == EOWGBuildFunction::Boat && (WaterDepth < OWGLand::SwimDepth || FMath::Abs(Location.Z - GetFloatHeight(Row, Location)) > 20.0))
 	{
-		return TEXT("Boote baust du am Fjord, am Meer, am Fluss oder am See.");
+		return TEXT("Boote baust du im Wasser, das mindestens 1,3 m tief ist.");
 	}
-	if (Row.Function == EOWGBuildFunction::Field && (!bOnTerrain || Biome->bOpenWater))
+	if (Row.Function == EOWGBuildFunction::Field && (!bOnTerrain || WaterDepth > 0.0))
 	{
 		return TEXT("Hier lässt sich kein Acker anlegen.");
 	}
-	if (Biome->bOpenWater && Row.Function != EOWGBuildFunction::Boat && !AOWGBuilding::IsConstruction(Row))
+	if (WaterDepth > 50.0 && Location.Z < 0.0 && Row.Function != EOWGBuildFunction::Boat && !AOWGBuilding::IsConstruction(Row))
 	{
 		return TEXT("Das geht nicht im offenen Wasser.");
 	}
@@ -224,7 +241,16 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 	Obstacles.AddObjectTypesToQuery(ECC_Pawn);
 	FCollisionQueryParams Params;
 	Params.AddIgnoredActor(&Character);
-	// Umgegrabener Boden ist uneben. Haeuser duerfen darin stecken, sonst liesse sich dort nie bauen.
+	// Der Boden ist uneben. Haeuser duerfen darin stecken, sonst liesse sich am Hang nie bauen, nur ganz versenken gilt nicht.
+	const double Top = Location.Z + HalfSize.Z * 2.0;
+	if (bOnTerrain && Top < OWGLand::GetHeight(Location.X, Location.Y) - 20.0 && OWGLand::GetDepth(Character.GetActorLocation()) < 0.0)
+	{
+		return TEXT("Das steckt ganz im Boden.");
+	}
+	for (TActorIterator<AOWGTestArena> It(World); It; ++It)
+	{
+		Params.AddIgnoredActor(*It);
+	}
 	for (TActorIterator<AOWGTerrainChunk> It(World); It; ++It)
 	{
 		if (FVector::Dist(It->GetActorLocation(), Location) < 3000.0)

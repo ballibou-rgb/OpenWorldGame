@@ -153,6 +153,18 @@ struct OWGDATA_API FOWGBiomeRow : public FTableRowBase
 	/** Bodentextur aus Tools/textures, None = nur Color */
 	UPROPERTY()
 	FName Ground;
+
+	/** Dasselbe fuer Straende und den Grund unter Wasser */
+	UPROPERTY()
+	FName Shore;
+
+	/** Mittlere Hoehe ueber dem Meer in Metern, negativ = Wasser. Aendert bestehende Welten! */
+	UPROPERTY()
+	float Height = 0.f;
+
+	/** So weit gehen Huegel und Taeler darueber und darunter, in Metern. Aendert bestehende Welten! */
+	UPROPERTY()
+	float Relief = 0.f;
 };
 
 USTRUCT()

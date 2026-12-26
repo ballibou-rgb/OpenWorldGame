@@ -28,6 +28,8 @@ struct OPENWORLDGAME_API FOWGPlacement
 
 	/** Einrastpunkte eines Teils im eigenen Koordinatensystem: Ecken unten und oben, bei duennen Teilen deren Mittellinie */
 	static TArray<FVector> GetSnapPoints(const FOWGBuildableRow& Row);
+	/** Hoehe, in der ein Boot an dieser Stelle liegt */
+	static double GetFloatHeight(const FOWGBuildableRow& Row, const FVector& Location);
 	/** Beruehrt ein Teil an diesem Platz den Boden? */
 	static bool IsOnTerrain(const UWorld* World, const FOWGBuildableRow& Row, const FVector& Location, float Yaw);
 };

@@ -2,6 +2,8 @@
 
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGLand.h"
+#include "OWGWeather.h"
 #include "OWGWorldGenerator.h"
 
 namespace
@@ -22,6 +24,15 @@ void OWGBiomeMap::Generate(const FString& WorldCode)
 		Spec.Layout = Row.Layout;
 	});
 	GTiles = OWGWorldGenerator::GenerateTiles(WorldCode, Biomes, TilesX, TilesY);
+	TArray<OWGLand::FShape> Shapes;
+	for (const FName Tile : GTiles)
+	{
+		const FOWGBiomeRow* Row = FindBiome(Tile);
+		OWGLand::FShape& Shape = Shapes.AddDefaulted_GetRef();
+		Shape.Base = Row->Height;
+		Shape.Relief = Row->Relief;
+	}
+	OWGLand::Generate(OWGWeather::MakeSeed(WorldCode), Shapes, TilesX, TilesY, TileSize);
 	++GRevision;
 }
 
@@ -55,10 +66,36 @@ TArray<int32> OWGBiomeMap::GetTilesOf(FName Biome)
 
 FName OWGBiomeMap::GetBiomeAt(const FVector& Location)
 {
-	const int32 TileX = FMath::FloorToInt32(Location.X / TileSize + TilesX * 0.5);
-	const int32 TileY = FMath::FloorToInt32(Location.Y / TileSize + TilesY * 0.5);
-	const bool bInside = TileX >= 0 && TileX < TilesX && TileY >= 0 && TileY < TilesY;
-	return bInside ? GetBiomeOfTile(TileY * TilesX + TileX) : FName(OutsideBiome);
+	// Leicht verbogen, sonst waeren alle Grenzen schnurgerade
+	const FVector Bent = OWGLand::Bend(Location);
+	const double GridX = Bent.X / TileSize + TilesX * 0.5;
+	const double GridY = Bent.Y / TileSize + TilesY * 0.5;
+	auto GetTile = [](int32 X, int32 Y) { return X >= 0 && X < TilesX && Y >= 0 && Y < TilesY ? GetBiomeOfTile(Y * TilesX + X) : FName(OutsideBiome); };
+	const FName Biome = GetTile(FMath::FloorToInt32(GridX), FMath::FloorToInt32(GridY));
+
+	// An der Kueste reicht das Land bis in die Wasserkachel hinein. Dort gilt das Biom des Landes nebenan.
+	constexpr double DryHeight = 50.0;
+	const FOWGBiomeRow* Row = FindBiome(Biome);
+	if (!Row || !Row->bOpenWater || OWGLand::GetHeight(Location.X, Location.Y) < DryHeight)
+	{
+		return Biome;
+	}
+	FName Nearest = Biome;
+	double NearestDistance = TNumericLimits<double>::Max();
+	for (int32 Index = 0; Index < 9; ++Index)
+	{
+		const int32 X = FMath::FloorToInt32(GridX) + Index % 3 - 1;
+		const int32 Y = FMath::FloorToInt32(GridY) + Index / 3 - 1;
+		const double Distance = FVector(X + 0.5 - GridX, Y + 0.5 - GridY, 0.0).Size();
+		const FName Other = GetTile(X, Y);
+		const FOWGBiomeRow* OtherRow = FindBiome(Other);
+		if (Distance < NearestDistance && OtherRow && !OtherRow->bOpenWater)
+		{
+			Nearest = Other;
+			NearestDistance = Distance;
+		}
+	}
+	return Nearest;
 }
 
 const FOWGBiomeRow* OWGBiomeMap::FindBiome(FName Biome)

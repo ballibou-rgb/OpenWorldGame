@@ -6,9 +6,14 @@
 
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
-class UStaticMeshComponent;
+class UMaterialInterface;
+class UProceduralMeshComponent;
+struct FOWGBiomeRow;
 
-/** Vorlaeufige Welt: ein flacher Boden mit einer Farbe je Biom, dazu Sonne und Himmel. Wird vom Server erzeugt. */
+/**
+ * Boden mit den Hoehen aus OWGLand, Wasser, Sonne und Himmel. Uebertragen wird nur der Weltcode,
+ * das Netz baut jeder Rechner selbst. Wo jemand graebt, uebernimmt AOWGTerrainChunk.
+ */
 UCLASS()
 class OPENWORLDGAME_API AOWGTestArena : public AActor
 {
@@ -19,33 +24,59 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** Oeffnet oder schliesst den Boden ueber einem umgegrabenen Wuerfel. Sichtbar nach RebuildGround. */
+	/** Oeffnet oder schliesst den Boden ueber einem umgegrabenen Wuerfel. Wirkt nach RebuildGround. */
 	void SetHole(const FIntVector& Chunk, bool bHole);
+	/** Baut, was sich seit dem letzten Mal geaendert hat, beim ersten Mal die ganze Welt. Danach stimmt auch die Kollision. */
 	void RebuildGround();
+
+	/** Bodentextur an einer Stelle: Strand, Fels am Steilhang oder der Boden des Bioms */
+	static FName GetGroundAt(const FOWGBiomeRow& Biome, const FVector& Location);
 
 protected:
 	virtual void BeginPlay() override;
 
 private:
+	/** Ein Teil des Bodens mit eigenem Material */
+	struct FGround
+	{
+		FName Biome;
+		FName Texture;
+	};
+
+	void BuildTile(int32 Tile);
+	void BuildWater();
 	void ColorTiles();
 	void ShowLightning(const FVector& Location);
+	UMaterialInterface* GetGround(FName Texture, const FString& Color);
 
-	/** Karte, fuer die der Boden zuletzt eingefaerbt wurde */
-	int32 ShownRevision = 0;
+	/** Karte, fuer die Boden, Wasser und Farben zuletzt gebaut wurden */
+	int32 BuiltRevision = 0;
+	int32 BuiltWater = -1;
 	int32 ShownSeason = -1;
+	bool bRecolor = false;
 	/** Heller Himmel kurz nach einem Blitz, klingt schnell ab */
 	float Flash = 0.f;
 	bool bListening = false;
 
 	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Tiles;
+	TArray<TObjectPtr<UProceduralMeshComponent>> Tiles;
+	/** Je Kachel: was zu welchem Abschnitt des Netzes gehoert */
+	TArray<TArray<FGround>> Sections;
 
-	/** Ersatzstuecke fuer Kacheln mit Loechern */
 	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> Patches;
-	TMap<UStaticMeshComponent*, int32> TileOfPatch;
+	TObjectPtr<UProceduralMeshComponent> Water;
+
+	/** Unsichtbar unter der Wasseroberflaeche: Darauf bewegen sich Schwimmende. Haelt nur Figuren und Tiere auf. */
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> SwimFloor;
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UMaterialInterface>> Materials;
+
 	/** Je Kachel 25 Zeilen mit je 25 Feldern zu 8 m, gesetztes Bit = Loch */
 	TMap<int32, TArray<uint32>> Holes;
+	/** Umgegrabene Wuerfel, die ein Loch offen halten. In einer Spalte koennen es mehrere sein. */
+	TSet<int32> HoleChunks;
 	TSet<int32> ChangedTiles;
 
 	UPROPERTY()

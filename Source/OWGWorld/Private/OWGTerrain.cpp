@@ -1,5 +1,7 @@
 #include "OWGTerrain.h"
 
+#include "OWGLand.h"
+
 FVector OWGTerrain::GetOrigin(const FIntVector& Chunk)
 {
 	return FVector(Chunk.X * ChunkSize, Chunk.Y * ChunkSize, BottomOfChunkZero + Chunk.Z * ChunkSize);
@@ -14,6 +16,30 @@ FIntVector OWGTerrain::GetChunkAt(const FVector& Location)
 int32 OWGTerrain::GetId(const FIntVector& Chunk)
 {
 	return ((Chunk.Z + 64) * 1024 + Chunk.Y + 512) * 1024 + Chunk.X + 512;
+}
+
+FIntPoint OWGTerrain::GetSurfaceRange(int32 ChunkX, int32 ChunkY)
+{
+	constexpr double Margin = 60.0;
+	double Min = TNumericLimits<double>::Max();
+	double Max = -TNumericLimits<double>::Max();
+	const int32 Steps = FMath::RoundToInt32(ChunkSize / OWGLand::Spacing);
+	for (int32 Y = 0; Y <= Steps; ++Y)
+	{
+		for (int32 X = 0; X <= Steps; ++X)
+		{
+			const double Height = OWGLand::GetHeight(ChunkX * ChunkSize + X * OWGLand::Spacing, ChunkY * ChunkSize + Y * OWGLand::Spacing);
+			Min = FMath::Min(Min, Height);
+			Max = FMath::Max(Max, Height);
+		}
+	}
+	return FIntPoint(FMath::FloorToInt32((Min - Margin - BottomOfChunkZero) / ChunkSize), FMath::FloorToInt32((Max + Margin - BottomOfChunkZero) / ChunkSize));
+}
+
+bool OWGTerrain::HasSurface(const FIntVector& Chunk)
+{
+	const FIntPoint Range = GetSurfaceRange(Chunk.X, Chunk.Y);
+	return Chunk.Z >= Range.X && Chunk.Z <= Range.Y;
 }
 
 TArray<FIntVector> OWGTerrain::GetTouched(const FOWGDig& Dig)
@@ -45,7 +71,8 @@ bool OWGTerrain::IsRoofSafe(const FVector& Start, double MaxDistance, const TArr
 	auto ToLocation = [&](int32 X, int32 Y, int32 Z) { return Start + FVector((X - Range) * Voxel, (Y - Range) * Voxel, (Z - Range) * Voxel); };
 	auto IsOpen = [&](const FVector& Location)
 	{
-		for (double Z = Location.Z + Voxel; Z < Voxel; Z += Voxel)
+		const double Surface = OWGLand::GetHeight(Location.X, Location.Y);
+		for (double Z = Location.Z + Voxel; Z < Surface + Voxel; Z += Voxel)
 		{
 			if (IsSolid(FVector(Location.X, Location.Y, Z)))
 			{
@@ -100,12 +127,18 @@ OWGTerrain::FField::FField(const FIntVector& Chunk)
 	: Origin(GetOrigin(Chunk))
 {
 	Density.SetNumZeroed(Points * Points * Points);
-	for (int32 Z = 0; Z < Points; ++Z)
+	// Ueber mehrere Schritte linear, damit auch an steilen Haengen genau die Oberflaeche des unberuehrten Bodens entsteht
+	constexpr double Limit = 4.0;
+	for (int32 Y = 0; Y < Points; ++Y)
 	{
-		const float Value = float(FMath::Clamp(-GetPoint(0, 0, Z).Z / Voxel, -1.0, 1.0));
-		for (int32 Index = GetIndex(0, 0, Z); Index < GetIndex(0, 0, Z + 1); ++Index)
+		for (int32 X = 0; X < Points; ++X)
 		{
-			Density[Index] = Value;
+			const FVector Bottom = GetPoint(X, Y, 0);
+			const double Height = OWGLand::GetHeight(Bottom.X, Bottom.Y);
+			for (int32 Z = 0; Z < Points; ++Z)
+			{
+				Density[GetIndex(X, Y, Z)] = float(FMath::Clamp((Height - (Bottom.Z + Z * Voxel)) / Voxel, -Limit, Limit));
+			}
 		}
 	}
 }
@@ -119,7 +152,11 @@ double OWGTerrain::FField::GetNew(const FOWGDig& Dig, int32 X, int32 Y, int32 Z)
 {
 	// Weiter als einen Schritt von der Kugel weg aendert sich nichts. Deshalb passen Nachbarwuerfel immer zusammen.
 	const double Old = Density[GetIndex(X, Y, Z)];
-	const double Outside = FMath::Clamp((FVector::Dist(GetPoint(X, Y, Z), Dig.GetCenter()) - Dig.GetRadius()) / Voxel, -1.0, 1.0);
+	const double Outside = FMath::Max((FVector::Dist(GetPoint(X, Y, Z), Dig.GetCenter()) - Dig.GetRadius()) / Voxel, -1.0);
+	if (Outside >= 1.0)
+	{
+		return Old;
+	}
 	return Dig.bFill ? FMath::Max(Old, -Outside) : FMath::Min(Old, Outside);
 }
 
@@ -161,6 +198,23 @@ bool OWGTerrain::FField::IsSolid(const FVector& Location) const
 {
 	auto ToPoint = [](double Offset) { return FMath::Clamp(FMath::RoundToInt32(Offset / Voxel) + 1, 0, Points - 1); };
 	return Density[GetIndex(ToPoint(Location.X - Origin.X), ToPoint(Location.Y - Origin.Y), ToPoint(Location.Z - Origin.Z))] > 0.f;
+}
+
+bool OWGTerrain::FField::IsOpenBelowWater() const
+{
+	constexpr double Below = -75.0;
+	const int32 Z = FMath::RoundToInt32((Below - Origin.Z) / Voxel) + 1;
+	for (int32 Y = 1; Y <= Cells; ++Y)
+	{
+		for (int32 X = 1; X <= Cells; ++X)
+		{
+			if (Density[GetIndex(X, Y, Z)] <= 0.f)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 void OWGTerrain::FField::BuildMesh(double RockDepth, FMesh (&Out)[int32(ELayer::Count)]) const
@@ -211,9 +265,11 @@ void OWGTerrain::FField::BuildMesh(double RockDepth, FMesh (&Out)[int32(ELayer::
 		{
 			Face = Face * -1.0;
 		}
-		const double Height = Origin.Z + (A.Position.Z + B.Position.Z + C.Position.Z) / 3.0;
+		const double Depth = OWGLand::GetDepth(Origin + (A.Position + B.Position + C.Position) / 3.0);
 		const bool bFlat = Face.Z > Face.Size() * 0.7;
-		const int32 Layer = int32(Height < -RockDepth ? ELayer::Rock : bFlat && Height > -30.0 ? ELayer::Grass : ELayer::Earth);
+		// Unberuehrtes bleibt Gras, auch am Hang
+		const bool bNatural = FMath::Abs(Depth) < 1.0;
+		const int32 Layer = int32(Depth > RockDepth ? ELayer::Rock : bNatural || (bFlat && Depth < 30.0) ? ELayer::Grass : ELayer::Earth);
 		FMesh& Mesh = Out[Layer];
 		for (const FCut* Corner : { &A, static_cast<const FCut*>(&B), static_cast<const FCut*>(&C) })
 		{
@@ -222,7 +278,9 @@ void OWGTerrain::FField::BuildMesh(double RockDepth, FMesh (&Out)[int32(ELayer::
 			if (!Existing)
 			{
 				Vertex = Mesh.Vertices.Add(Corner->Position);
-				Mesh.Normals.Add(Corner->Normal);
+				// An der Naht zum unberuehrten Boden dieselbe Beleuchtung wie dort
+				const FVector There = Origin + Corner->Position;
+				Mesh.Normals.Add(FMath::Abs(OWGLand::GetDepth(There)) < 1.0 ? OWGLand::GetNormal(There.X, There.Y) : Corner->Normal);
 				Known[Layer].Add(Corner->Key, Vertex);
 			}
 			Mesh.Triangles.Add(Vertex);

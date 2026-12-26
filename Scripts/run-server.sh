@@ -13,7 +13,7 @@ PORT="${PORT:-7777}"
 DEV=(); [ "${OWG_LOGIN:-}" = ticket ] || DEV=(-OWGDev)
 # Spielstaende liegen ausserhalb von Dist, damit ein neuer Build sie nicht loescht.
 ARGS=("${DEV[@]}" -log -port="$PORT" -LOG="Server-$PORT.log"
-  -OWGWorld="${WORLD:-World-$PORT}" -OWGSaveDir="${DATA_DIR:-$ROOT/ServerData}")
+  -OWGWorld="${WORLD:-Land-$PORT}" -OWGSaveDir="${DATA_DIR:-$ROOT/ServerData}")
 # Hat der Rechner mehrere Netze, antwortet er sonst womoeglich von einer anderen Adresse, und der Client verwirft die Antwort.
 [ -z "${BIND_IP:-}" ]         || ARGS+=(-multihome="$BIND_IP")
 [ -z "${EPOCH_MODE:-}" ]  || ARGS+=(-OWGEpochMode="$EPOCH_MODE")

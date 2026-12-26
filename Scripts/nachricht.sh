@@ -7,7 +7,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIR="${DATA_DIR:-$ROOT/ServerData}"
-WORLD="${WORLD:-World-${PORT:-7777}}"
+WORLD="${WORLD:-Land-${PORT:-7777}}"
 FILE="$DIR/$WORLD-Nachricht.txt"
 [ -f "$DIR/$WORLD.db" ] || { echo "Keine Welt '$WORLD' in $DIR. Stimmen PORT, WORLD und DATA_DIR?" >&2; exit 1; }
 
