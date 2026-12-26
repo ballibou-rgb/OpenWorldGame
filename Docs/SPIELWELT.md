@@ -72,8 +72,8 @@ Regen, Schnee, Gewitter, Nebel und Sandsturm ziehen als Fronten übers Land. **B
 | **Savanne** | 27° | goldenes Gras, Akazien | Hirse, Aloe | **Nemeischer Löwe** |
 | **Wüste** | 36° | Dünen, Sandstürme, tödliche Hitze | Sand, Salz, Aloe | Kamel, Giftschlange |
 | **Oase** | 29° | das eine Wasser weit und breit | Datteln, Feigen, Quelle | Kamel |
-| **Dschungel** | 28° | dicht, dampfend, fast täglich Regen | Urwaldriesen, Kakao, Gewürze, Edelsteine | Jaguar, Krokodil, Schlange |
-| **Sumpf und Moor** | 14° | jeder vierte Tag im Nebel | Torf, Ton, Raseneisen, Weiden | Krokodil, Ratten, **Moorschlange** |
+| **Dschungel** | 28° | dicht, dampfend, fast die Hälfte der Zeit Regen | Urwaldriesen, Kakao, Gewürze, Edelsteine | Jaguar, Krokodil, Schlange |
+| **Sumpf und Moor** | 14° | ein Viertel der Zeit im Nebel | Torf, Ton, Raseneisen, Weiden | Krokodil, Ratten, **Moorschlange** |
 | **Ödland** | 18° | rissig, grau, tote Bäume, sonst **nichts** | nur Totholz | leer |
 | **Vulkanregion** | 33° | schwarzer Fels, Lava, Schwefel | Vulkanasche, Schwefel, Obsidian, Edelsteine | **Lindwurm** |
 | **Meer** | 12° | umschließt alles | Salz, Fisch | Wal |
@@ -244,7 +244,7 @@ Das größte Bauwerk des Spiels gibt es erst auf der höchsten Stufe. Es ist ein
 
 | Mittel | Stand |
 |---|---|
-| **Aufgaben** mit kurzem Text: sammeln, bauen, ernten, zähmen, herstellen, jagen, austauschen | da, 45 Stück, bisher nur nüchterne Sätze wie „Baue Holzwände“ |
+| **Aufgaben** mit kurzem Text: sammeln, bauen, ernten, zähmen, herstellen, jagen, austauschen | da, 58 Stück, bisher nur nüchterne Sätze wie „Baue Holzwände“ |
 | Beschreibungen der Völker und Ränge | da |
 | Nachrichten an alle Spieler | da |
 | Runensteine | da, aber ohne Inschrift |
@@ -341,6 +341,6 @@ Was findet man dort?
 1. **Erst der Kern:** Fragen 1, 4 und 8. Daraus folgt fast alles andere.
 2. Dann je Volk der **Text beim ersten Aufwachen**. Den kann ich als Erstes ins Spiel bringen.
 3. Dann die vier Wesen.
-4. Dann die 45 Aufgaben neu schreiben, sodass sie eine Geschichte erzählen.
+4. Dann die 58 Aufgaben neu schreiben, sodass sie eine Geschichte erzählen.
 
 **Erst danach** lohnen sich Ruinen, Inschriften und Figuren, denn dann wissen wir, was sie erzählen sollen.
