@@ -8,8 +8,7 @@
 #include "OWGInventoryComponent.h"
 #include "OWGPlayerController.h"
 #include "OWGSlateHelpers.h"
-#include "Widgets/Input/SButton.h"
-#include "Widgets/Layout/SBox.h"
+#include "SOWGItemSlot.h"
 #include "Widgets/SOverlay.h"
 
 using namespace OWGSlate;
@@ -41,38 +40,64 @@ void SOWGHotbar::Construct(const FArguments& InArgs)
 
 TSharedRef<SWidget> SOWGHotbar::MakeSlot(int32 Slot)
 {
-	constexpr float Size = 56.f;
-	return SNew(SBox).WidthOverride(Size).HeightOverride(Size)
-		[
-			SNew(SButton).ButtonStyle(&OWGArt::GetSlotStyle())
-			.ButtonColorAndOpacity(this, &SOWGHotbar::GetFrameColor, Slot)
-			.ToolTipText(this, &SOWGHotbar::GetTip, Slot)
-			.OnClicked_Lambda([this, Slot]
+	return SNew(SOWGItemSlot)
+		.Size(56.f)
+		.Icon(TFunction<const FSlateBrush*()>([this, Slot] { return GetIcon(Slot); }))
+		.IconColor(TFunction<FLinearColor()>([this, Slot] { return FLinearColor(1.f, 1.f, 1.f, IsMissing(Slot) ? 0.3f : 1.f); }))
+		.FrameColor(TFunction<FLinearColor()>([this, Slot] { return GetFrameColor(Slot); }))
+		.Tip(TFunction<FText()>([this, Slot] { return GetTip(Slot); }))
+		.OnPressed(TFunction<void(bool)>([this, Slot](bool bRight)
+		{
+			if (bRight && Player.IsValid())
 			{
-				if (OnSlot)
-				{
-					OnSlot(Slot);
-				}
-				return FReply::Handled();
-			})
+				Player->AssignHotbar(Slot, FName());
+			}
+			else if (OnSlot)
+			{
+				OnSlot(Slot);
+			}
+		}))
+		.OnDragged(TFunction<TSharedPtr<FOWGItemDrag>()>([this, Slot] { return Drag(Slot); }))
+		.OnDropped(TFunction<bool(const FOWGItemDrag&)>([this, Slot](const FOWGItemDrag& Dropped)
+		{
+			if (Player.IsValid())
+			{
+				Player->AssignHotbar(Slot, Dropped.Item);
+			}
+			return true;
+		}))
+		.Overlay(TSharedPtr<SWidget>(SNew(SOverlay)
+			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
 			[
-				SNew(SOverlay)
-				+ SOverlay::Slot()
-				[
-					SNew(SImage)
-					.Image_Lambda([this, Slot] { return GetIcon(Slot); })
-					.ColorAndOpacity_Lambda([this, Slot] { return FSlateColor(FLinearColor(1.f, 1.f, 1.f, IsMissing(Slot) ? 0.3f : 1.f)); })
-				]
-				+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
-				[
-					MakeText(FString::Printf(TEXT("%d"), Slot + 1), 11)
-				]
-				+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom)
-				[
-					MakeLiveText([this, Slot] { return GetText(Slot); }, 10)
-				]
+				MakeText(FString::Printf(TEXT("%d"), Slot + 1), 11)
 			]
-		];
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom)
+			[
+				MakeLiveText([this, Slot] { return GetText(Slot); }, 10)
+			]));
+}
+
+TSharedPtr<FOWGItemDrag> SOWGHotbar::Drag(int32 Slot) const
+{
+	if (GetItem(Slot).IsNone())
+	{
+		return nullptr;
+	}
+	const TSharedRef<FOWGItemDrag> Operation = MakeShared<FOWGItemDrag>();
+	Operation->Item = GetItem(Slot);
+	Operation->HotbarSlot = Slot;
+	Operation->Icon = GetIcon(Slot);
+	// Neben die Leiste gezogen heisst: weg damit. Der Gegenstand selbst bleibt im Inventar.
+	const TWeakObjectPtr<AOWGPlayerController> Owner = Player;
+	Operation->OnLost = [Owner, Slot]
+	{
+		if (Owner.IsValid())
+		{
+			Owner->AssignHotbar(Slot, FName());
+		}
+	};
+	Operation->Start();
+	return Operation;
 }
 
 const UOWGInventoryComponent* SOWGHotbar::GetInventory() const
@@ -129,7 +154,7 @@ FText SOWGHotbar::GetTip(int32 Slot) const
 	return FText::FromString(Row ? Row->DisplayName : FString(TEXT("Frei")));
 }
 
-FSlateColor SOWGHotbar::GetFrameColor(int32 Slot) const
+FLinearColor SOWGHotbar::GetFrameColor(int32 Slot) const
 {
 	const bool bSelected = Player.IsValid() && !GetItem(Slot).IsNone() && Player->SelectedItem == GetItem(Slot);
 	return IsWorn(Slot) || (bSelected && !IsMissing(Slot)) ? FLinearColor(1.f, 0.85f, 0.4f) : FLinearColor(0.7f, 0.7f, 0.7f);
@@ -138,7 +163,5 @@ FSlateColor SOWGHotbar::GetFrameColor(int32 Slot) const
 const FSlateBrush* SOWGHotbar::GetIcon(int32 Slot) const
 {
 	const FName Item = GetItem(Slot);
-	// Ein leerer Pinsel statt keiner: Sonst zeichnet Slate ein weisses Feld.
-	const FSlateBrush* Icon = Item.IsNone() ? nullptr : OWGArt::FindIcon(TEXT("Items"), Item, GetEpoch(Player));
-	return Icon ? Icon : FCoreStyle::Get().GetBrush("NoBrush");
+	return Item.IsNone() ? nullptr : OWGArt::FindIcon(TEXT("Items"), Item, GetEpoch(Player));
 }

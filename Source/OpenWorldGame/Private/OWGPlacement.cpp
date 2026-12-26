@@ -135,7 +135,8 @@ FOWGPlacement FOWGPlacement::Aim(const AOWGCharacter& Character, const FOWGBuild
 	}
 
 	// 2. Einrasten: das Punktepaar mit dem kleinsten Abstand gewinnt.
-	if (bSnap && AOWGBuilding::IsConstruction(Row))
+	// Eine Leiter lehnt irgendwo an der Wand, sie soll nicht in die Ecke springen.
+	if (bSnap && AOWGBuilding::IsConstruction(Row) && Row.Shape != EOWGBuildShape::Ladder)
 	{
 		const FRotator Turn(0.0, Result.Yaw, 0.0);
 		const TArray<FVector> OwnPoints = GetSnapPoints(Row);
@@ -218,6 +219,26 @@ FString FOWGPlacement::Check(const AOWGCharacter& Character, const FOWGBuildable
 		if (Support <= 0.0)
 		{
 			return TEXT("Das würde einstürzen. Stütze es ab, zum Beispiel mit Pfosten.");
+		}
+	}
+
+	if (Row.bGroundOnly && !bOnTerrain)
+	{
+		return TEXT("Das muss auf dem Erdboden stehen, kein Boden aus Bauteilen hält es.");
+	}
+	if (Row.bHot)
+	{
+		// Was heiss wird, darf nicht auf Holz stehen. Es zaehlt nur, was direkt darunter liegt.
+		constexpr double Gap = 15.0;
+		const OWGStability::FPart Hot = AOWGBuilding::MakePart(Row, Location, Yaw, false);
+		for (TActorIterator<AOWGBuilding> It(World); It; ++It)
+		{
+			const FOWGBuildableRow* Floor = It->GetRow();
+			if (Floor && Floor->Flammability > 0.f && FMath::Abs(It->GetActorLocation().Z + Floor->SizeZ * 100.0 - Location.Z) < Gap
+				&& OWGStability::Touches(It->GetPart().Box, Hot.Box))
+			{
+				return FString::Printf(TEXT("%s ist aus Holz und würde Feuer fangen. Leg zuerst einen Steinboden."), *Floor->DisplayName);
+			}
 		}
 	}
 

@@ -6,9 +6,10 @@
 struct FOWGItemRow;
 struct FSlateBrush;
 class AOWGPlayerController;
+class FOWGItemDrag;
 class UOWGInventoryComponent;
 
-/** Die neun Felder der Schnellleiste. Im Spiel nur Anzeige, im Inventar zum Belegen anklickbar. */
+/** Die neun Felder der Schnellleiste. Im Spiel nur Anzeige, im Inventar belegt man sie durch Ziehen oder Klicken. */
 class SOWGHotbar : public SCompoundWidget
 {
 public:
@@ -24,6 +25,7 @@ public:
 private:
 	TSharedRef<SWidget> MakeSlot(int32 Slot);
 	const UOWGInventoryComponent* GetInventory() const;
+	TSharedPtr<FOWGItemDrag> Drag(int32 Slot) const;
 	FName GetItem(int32 Slot) const;
 	const FOWGItemRow* GetRow(int32 Slot) const;
 	/** In der Hand oder am Koerper */
@@ -31,7 +33,7 @@ private:
 	bool IsMissing(int32 Slot) const;
 	FText GetText(int32 Slot) const;
 	FText GetTip(int32 Slot) const;
-	FSlateColor GetFrameColor(int32 Slot) const;
+	FLinearColor GetFrameColor(int32 Slot) const;
 	const FSlateBrush* GetIcon(int32 Slot) const;
 
 	TWeakObjectPtr<AOWGPlayerController> Player;

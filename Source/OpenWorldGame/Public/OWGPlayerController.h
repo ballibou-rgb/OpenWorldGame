@@ -7,6 +7,7 @@
 #include "OWGTypes.h"
 #include "OWGPlayerController.generated.h"
 
+class UOWGInventoryComponent;
 class AOWGBuilding;
 class AOWGPlayerState;
 
@@ -120,6 +121,9 @@ public:
 	void ClientShowCharacters(const TArray<FOWGCharacterSummary>& Characters, const TArray<FName>& Epochs, const FString& Message);
 
 	UFUNCTION(Client, Reliable)
+	void ClientLoadHotbar(const TArray<FName>& Items, const TArray<FName>& Offered);
+
+	UFUNCTION(Client, Reliable)
 	void ClientNotify(const FString& Message);
 
 	/** Was passiert ist, waehrend der Spieler weg war */
@@ -163,6 +167,9 @@ public:
 
 	UFUNCTION(Server, Reliable)
 	void ServerSelectCharacter(FGuid CharacterId);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSaveHotbar(const TArray<FName>& Items, const TArray<FName>& Offered);
 
 	UFUNCTION(Server, Reliable)
 	void ServerUseItem(FName Item);
@@ -315,8 +322,11 @@ public:
 
 	/** Nur Client: womit E am Ziel arbeitet, etwa Saatgut oder Futter. Waehlt man mit 1 bis 9, Q oder im Inventar. */
 	FName SelectedItem;
-	/** Nur Client */
+	/** Nur Client. Aendern mit AssignHotbar, damit der Server es speichert */
 	FOWGHotbar Hotbar;
+	void AssignHotbar(int32 Slot, FName Item);
+	/** Neue Waffen und Werkzeuge auf freie Felder legen */
+	void OfferHotbar(const UOWGInventoryComponent& Inventory);
 	/** Nur Client: Bauteil, das gerade platziert wird, sonst None */
 	FName PendingBuildable;
 	uint8 PendingRotation = 0;

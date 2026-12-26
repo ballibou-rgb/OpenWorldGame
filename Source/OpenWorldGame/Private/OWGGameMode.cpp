@@ -476,6 +476,7 @@ void AOWGGameMode::SelectCharacter(AOWGPlayerController* Player, const FGuid& Ch
 		Active.Grave = FGuid();
 	}
 	SyncPlayer(Player);
+	Player->ClientLoadHotbar(Active.Hotbar, Active.HotbarOffered);
 	ShowEvents(Player);
 	if (bFirstTime)
 	{

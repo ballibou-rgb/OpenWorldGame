@@ -25,7 +25,10 @@ class OPENWORLDGAME_API AOWGCharacter : public ACharacter
 	GENERATED_BODY()
 
 public:
-	AOWGCharacter();
+	explicit AOWGCharacter(const FObjectInitializer& Initializer);
+
+	/** Weder auf einem Tier noch auf einem Boot */
+	bool IsOnFoot() const { return Mount.IsNone(); }
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -183,11 +186,24 @@ private:
 
 	/** Fackel und Laterne in der Hand */
 	void UpdateHandLight();
+	/** Hebt das Modell der Figur an, etwa auf ein Reittier. 0 = steht auf dem Boden */
+	void LiftModel(double Lift);
 	/** Zeigt allen, was in den Haenden steckt. */
 	void UpdateHeldItems();
 	/** Zuletzt gezeigt, die Zeilen selbst leben in den Datentabellen */
 	const FOWGItemRow* ShownMain = nullptr;
 	const FOWGItemRow* ShownOff = nullptr;
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> Face;
+
+	/** Die rechte Hand: neben dem Platzhalter oder am Skelett der Figur */
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<USceneComponent> HeldRoot;
+
+	/** Vorschau von Treppen, Schraegen und Leitern */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> PreviewPieces;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> HeldHandle;

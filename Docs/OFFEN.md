@@ -13,7 +13,9 @@
 - Zugang mit Key und Konto, Sperren, Verschlüsselung und Verkauf, vor jedem öffentlichen Server: Entwurf in `KEYS.md`
 - Serverliste mit Online-Status und Spielerzahl
 - Rechte innerhalb einer Gruppe
-- Mitfahrer auf Schiffen
+- Schiffe aus Einzelteilen, Hausboot, Mitfahrer, siehe `ENTSCHEIDUNGEN.md`
+- Rüstung sichtbar an der Figur, siehe `FIGUR.md`
+- Bauteile: Bodenluke, Giebel, Dachfirst
 - Stufenweises Licht: Talg-/Wachskerzen, Laternen, Feuerschalen (bisher Fackel, Tranlampe, Feuer)
 - Wasserbau: Holzrinne, Wasserrad, Schöpfrad, Damm
 - Fließendes Wasser, Regen in Löchern, überflutete Keller, sichtbarer Regen, Schnee und Flammen, siehe `ENTSCHEIDUNGEN.md`

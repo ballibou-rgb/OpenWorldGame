@@ -2,11 +2,14 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Animation/AnimInstance.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/HitResult.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -22,6 +25,8 @@
 #include "Net/UnrealNetwork.h"
 #include "OWGAnimal.h"
 #include "OWGBiomeMap.h"
+#include "OWGBuilding.h"
+#include "OWGCharacterMovement.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGGameMode.h"
@@ -30,14 +35,14 @@
 #include "OWGPlacement.h"
 #include "OWGPlayerController.h"
 #include "OWGPlayerSettings.h"
-#include "OWGPlayerState.h"
 #include "OWGSurface.h"
 #include "OWGTypes.h"
 #include "OWGTerrainChunk.h"
 #include "OWGVitalsComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
-AOWGCharacter::AOWGCharacter()
+AOWGCharacter::AOWGCharacter(const FObjectInitializer& Initializer)
+	: Super(Initializer.SetDefaultSubobjectClass<UOWGCharacterMovement>(ACharacter::CharacterMovementComponentName))
 {
 	SpawnCollisionHandlingMethod = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	GetCapsuleComponent()->InitCapsuleSize(40.f, 90.f);
@@ -103,6 +108,13 @@ AOWGCharacter::AOWGCharacter()
 	HandLight->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f));
 	HandLight->SetVisibility(false);
 
+	// Echte Figur, falls es eine gibt. Unreal-Figuren stehen auf ihrem Nullpunkt und schauen nach +Y.
+	GetMesh()->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -90.0), FRotator(0.0, -90.0, 0.0));
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HeldRoot = CreateDefaultSubobject<USceneComponent>(TEXT("HeldRoot"));
+	HeldRoot->SetupAttachment(RootComponent);
+	HeldRoot->SetRelativeLocation(FVector(35.0, 45.0, -10.0));
+
 	// Platzhalter fuer das, was die Figur in den Haenden haelt: Stiel, Kopf oder Klinge, Schild
 	auto MakeHeld = [&](const TCHAR* Name)
 	{
@@ -114,10 +126,13 @@ AOWGCharacter::AOWGCharacter()
 		return Part;
 	};
 	HeldHandle = MakeHeld(TEXT("HeldHandle"));
+	HeldHandle->SetupAttachment(HeldRoot);
 	HeldHead = MakeHeld(TEXT("HeldHead"));
+	HeldHead->SetupAttachment(HeldRoot);
 	HeldShield = MakeHeld(TEXT("HeldShield"));
+	HeldShield->SetRelativeLocation(FVector(30.0, -48.0, 10.0));
 
-	UStaticMeshComponent* Face = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Face"));
+	Face = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Face"));
 	Face->SetupAttachment(RootComponent);
 	Face->SetStaticMesh(Cube.Object);
 	Face->SetRelativeLocation(FVector(35.f, 0.f, 60.f));
@@ -159,9 +174,9 @@ void AOWGCharacter::Tick(float DeltaSeconds)
 	if (IsLocallyControlled())
 	{
 		AOWGPlayerController* Player = GetController<AOWGPlayerController>();
-		if (const AOWGPlayerState* Self = Player ? Player->GetPlayerState<AOWGPlayerState>() : nullptr)
+		if (Player)
 		{
-			Player->Hotbar.Update(Self->CharacterId, *Inventory);
+			Player->OfferHotbar(*Inventory);
 		}
 		UpdatePreview();
 		// Weich nachziehen statt springen
@@ -207,7 +222,7 @@ void AOWGCharacter::UpdateHeldItems()
 	HeldShield->SetVisibility(Off && Off->Block > 0);
 	if (Main)
 	{
-		// Alles in Metern. Die Hand ist rechts vorn auf Huefthoehe, der Stiel zeigt nach oben.
+		// Alles in Metern, von der Hand aus. Der Stiel zeigt nach oben.
 		double Handle = 0.9;
 		FVector Head(0.3, 0.05, 0.18); // Axt und Hammer
 		double HeadShift = 0.1;
@@ -247,8 +262,7 @@ void AOWGCharacter::UpdateHeldItems()
 			HeadShift = 0.0;
 		}
 		constexpr double Meter = 100.0;
-		const FVector Hand(35.0, 45.0, -10.0);
-		const FVector Middle = Hand + FVector(0.0, 0.0, Handle * Meter * 0.25);
+		const FVector Middle(0.0, 0.0, Handle * Meter * 0.25);
 		HeldHandle->SetRelativeLocation(Middle);
 		HeldHandle->SetRelativeScale3D(FVector(0.04, 0.04, Handle));
 		HeldHead->SetRelativeLocation(Middle + FVector(HeadShift * Meter, 0.0, (Handle + Head.Z) * Meter * 0.5));
@@ -258,7 +272,6 @@ void AOWGCharacter::UpdateHeldItems()
 	}
 	if (Off && Off->Block > 0)
 	{
-		HeldShield->SetRelativeLocation(FVector(30.0, -48.0, 10.0));
 		HeldShield->SetRelativeScale3D(FVector(0.5, 0.05, 0.7));
 		OWGSurface::SetColor(*HeldShield, Wood);
 	}
@@ -319,6 +332,14 @@ void AOWGCharacter::SetClimbAngle(float Degrees)
 	OnRep_MoveSpeed();
 }
 
+void AOWGCharacter::LiftModel(double Lift)
+{
+	const FVector Place(0.0, 0.0, Lift - 90.0);
+	GetMesh()->SetRelativeLocation(Place);
+	// Unreal schiebt das Modell beim Glaetten der Bewegung und beim Ducken selbst herum und braucht dafuer die Ruhelage.
+	CacheInitialMeshOffset(Place, FRotator(0.0, -90.0, 0.0));
+}
+
 void AOWGCharacter::UpdateFloating()
 {
 	constexpr float WalkJump = 450.f;
@@ -337,6 +358,7 @@ void AOWGCharacter::UpdateFloating()
 	{
 		ShownLift = Lift;
 		Body->SetRelativeLocation(FVector(0.0, 0.0, MountHeight * 60.0 + Lift));
+		LiftModel(MountHeight * 60.0 + Lift);
 		MountMesh->SetRelativeLocation(FVector(0.0, 0.0, MountHeight * 50.0 - 90.0 + Lift));
 	}
 }
@@ -398,6 +420,27 @@ void AOWGCharacter::OnRep_Appearance()
 	Body->SetRelativeScale3D(FVector(Width, Width, 1.8f));
 	OWGSurface::SetColor(*Body, Row->Color);
 
+	// Die echte Figur ersetzt den Zylinder, sobald ihre Dateien da sind.
+	const FString& ModelPath = bFemale ? Row->FemaleModel : Row->MaleModel;
+	USkeletalMesh* Model = ModelPath.IsEmpty() ? nullptr : LoadObject<USkeletalMesh>(nullptr, *ModelPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (Model != GetMesh()->GetSkeletalMeshAsset())
+	{
+		GetMesh()->SetSkeletalMeshAsset(Model);
+		GetMesh()->SetAnimInstanceClass(Model && !Row->Animation.IsEmpty()
+			? LoadClass<UAnimInstance>(nullptr, *Row->Animation, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr);
+		Body->SetVisibility(!Model);
+		Face->SetVisibility(!Model);
+		if (Model)
+		{
+			const FAttachmentTransformRules Keep = FAttachmentTransformRules::KeepRelativeTransform;
+			HeldRoot->AttachToComponent(GetMesh(), Keep, TEXT("hand_r"));
+			HeldRoot->SetRelativeLocation(FVector::ZeroVector);
+			HeldRoot->SetRelativeRotation(FRotator(OWGSettings::Get(TEXT("HeldPitch")), OWGSettings::Get(TEXT("HeldYaw")), OWGSettings::Get(TEXT("HeldRoll"))));
+			HeldShield->AttachToComponent(GetMesh(), Keep, TEXT("hand_l"));
+			HeldShield->SetRelativeLocation(FVector::ZeroVector);
+		}
+	}
+
 	// Reittier oder Boot steht auf dem Boden, die Figur sitzt darauf.
 	FVector MountSize = FVector::ZeroVector;
 	FString MountColor;
@@ -418,23 +461,24 @@ void AOWGCharacter::OnRep_Appearance()
 	ShownLift = 0.0;
 	const bool bMounted = MountSize.Z > 0.0;
 	Body->SetRelativeLocation(FVector(0.0, 0.0, MountSize.Z * 60.0));
+	LiftModel(MountSize.Z * 60.0);
 	MountMesh->SetVisibility(bMounted);
 	if (bMounted)
 	{
 		MountMesh->SetRelativeScale3D(MountSize);
 		MountMesh->SetRelativeLocation(FVector(0.0, 0.0, MountSize.Z * 50.0 - 90.0));
 		FLinearColor Tint = FLinearColor::White;
-		UStaticMesh* Model = bBoat ? nullptr : AOWGAnimal::FindLook(Mount, MountTraits, bMountOld, /*bYoung*/ false, Tint);
+		UStaticMesh* MountModel = bBoat ? nullptr : AOWGAnimal::FindLook(Mount, MountTraits, bMountOld, /*bYoung*/ false, Tint);
 		const FOWGAnimalFactors Factors = AOWGAnimal::ComputeFactors(MountTraits, bMountOld);
-		if (Model)
+		if (MountModel)
 		{
 			// Modelle stehen auf ihrem Nullpunkt und haben schon die richtige Groesse.
 			MountMesh->SetRelativeScale3D(FVector(Factors.Size, Factors.Size * Factors.Width, Factors.Size));
 			MountMesh->SetRelativeLocation(FVector(0.0, 0.0, -90.0));
 		}
 		MountMesh->EmptyOverrideMaterials();
-		MountMesh->SetStaticMesh(Model ? Model : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-		if (Model)
+		MountMesh->SetStaticMesh(MountModel ? MountModel : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		if (MountModel)
 		{
 			OWGSurface::SetTint(*MountMesh, Tint);
 		}
@@ -596,6 +640,15 @@ void AOWGCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompon
 void AOWGCharacter::Move(const FInputActionValue& Value)
 {
 	const FVector2D Direction = Value.Get<FVector2D>();
+	const UOWGCharacterMovement* Movement = Cast<UOWGCharacterMovement>(GetCharacterMovement());
+	if (Movement && Movement->IsClimbing())
+	{
+		// Vor heisst hinauf, dabei leicht an die Leiter gedrueckt: So kommt man oben ueber die Kante. Seitlich steigt man ab.
+		AddMovementInput(FVector::UpVector, float(Direction.Y));
+		AddMovementInput(Movement->GetLadderDirection(), float(FMath::Max(0.0, Direction.Y) * 0.4));
+		AddMovementInput(FRotationMatrix(FRotator(0.f, GetControlRotation().Yaw, 0.f)).GetUnitAxis(EAxis::Y), float(Direction.X));
+		return;
+	}
 	const FRotationMatrix CameraYaw(FRotator(0.f, GetControlRotation().Yaw, 0.f));
 	AddMovementInput(CameraYaw.GetUnitAxis(EAxis::X), Direction.Y);
 	AddMovementInput(CameraYaw.GetUnitAxis(EAxis::Y), Direction.X);
@@ -1017,19 +1070,46 @@ void AOWGCharacter::UpdatePreview()
 	const AOWGPlayerController* Player = GetController<AOWGPlayerController>();
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGBuildableRow* Row = Player ? Data.Find<FOWGBuildableRow>(Data.Buildables, Player->PendingBuildable) : nullptr;
-	PreviewMesh->SetVisibility(Row != nullptr);
+	const TArray<FTransform> Pieces = Row ? AOWGBuilding::GetPieces(*Row) : TArray<FTransform>();
+	PreviewMesh->SetVisibility(Row != nullptr && Pieces.IsEmpty());
+	for (int32 Index = Pieces.Num(); Index < PreviewPieces.Num(); ++Index)
+	{
+		PreviewPieces[Index]->SetVisibility(false);
+	}
 	if (!Row)
 	{
 		return;
 	}
 
 	const FOWGPlacement Placement = FOWGPlacement::Aim(*this, *Row, Player->PendingRotation, Player->bSnapping);
-	PreviewMesh->SetWorldLocationAndRotation(
-		Placement.Location + FVector(0.0, 0.0, Row->SizeZ * 50.0 + 1.0), FRotator(0.0, Placement.Yaw, 0.0));
+	const FLinearColor Color = !Placement.Problem.IsEmpty() ? FLinearColor(0.9f, 0.1f, 0.1f)
+		: Placement.bSnapped ? FLinearColor(0.1f, 0.5f, 0.9f) : FLinearColor(0.1f, 0.8f, 0.2f);
+	const FRotator Turn(0.0, Placement.Yaw, 0.0);
+	PreviewMesh->SetWorldLocationAndRotation(Placement.Location + FVector(0.0, 0.0, Row->SizeZ * 50.0 + 1.0), Turn);
 	PreviewMesh->SetWorldScale3D(FVector(Row->SizeX, Row->SizeY, Row->SizeZ));
-	OWGSurface::SetColor(*PreviewMesh,
-		!Placement.Problem.IsEmpty() ? FLinearColor(0.9f, 0.1f, 0.1f)
-		: Placement.bSnapped ? FLinearColor(0.1f, 0.5f, 0.9f) : FLinearColor(0.1f, 0.8f, 0.2f));
+	OWGSurface::SetColor(*PreviewMesh, Color);
+
+	// Treppe, Schraege, Leiter: Man muss sehen, wohin es hinaufgeht.
+	const FTransform Place(Turn, Placement.Location + FVector(0.0, 0.0, 1.0));
+	for (int32 Index = 0; Index < Pieces.Num(); ++Index)
+	{
+		if (!PreviewPieces.IsValidIndex(Index))
+		{
+			UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(this);
+			Piece->SetupAttachment(RootComponent);
+			Piece->SetUsingAbsoluteLocation(true);
+			Piece->SetUsingAbsoluteRotation(true);
+			Piece->SetUsingAbsoluteScale(true);
+			Piece->SetStaticMesh(PreviewMesh->GetStaticMesh());
+			Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Piece->SetCastShadow(false);
+			Piece->RegisterComponent();
+			PreviewPieces.Add(Piece);
+		}
+		PreviewPieces[Index]->SetVisibility(true);
+		PreviewPieces[Index]->SetWorldTransform(Pieces[Index] * Place);
+		OWGSurface::SetColor(*PreviewPieces[Index], Color);
+	}
 }
 
 void AOWGCharacter::ServerInteract_Implementation(FName SelectedItem)

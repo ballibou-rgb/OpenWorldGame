@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 17;
+	constexpr int32 SchemaVersion = 18;
 	/** Steht bei jeder neuen Welt. Erhoehen, wenn sich die Landschaft so aendert, dass alte Welten nicht mehr passen. */
 	constexpr int32 TerrainVersion = 1;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
@@ -27,6 +27,31 @@ namespace
 		Statement.GetColumnValueByIndex(Column, Text);
 		return FName(*Text);
 	}
+	/** Namen mit Komma getrennt, None steht fuer einen leeren Platz */
+	FString JoinNames(const TArray<FName>& Names)
+	{
+		FString Text;
+		for (const FName Name : Names)
+		{
+			Text += (Text.IsEmpty() ? FString() : FString(TEXT(","))) + Name.ToString();
+		}
+		return Text;
+	}
+
+	TArray<FName> ReadNames(const FSQLitePreparedStatement& Statement, int32 Column)
+	{
+		FString Text;
+		Statement.GetColumnValueByIndex(Column, Text);
+		TArray<FString> Parts;
+		Text.ParseIntoArray(Parts, TEXT(","));
+		TArray<FName> Names;
+		for (const FString& Part : Parts)
+		{
+			Names.Add(FName(*Part));
+		}
+		return Names;
+	}
+
 
 	int32 ReadInt(const FSQLitePreparedStatement& Statement, int32 Column)
 	{
@@ -224,13 +249,27 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 17 && !UpgradeToVersion17())
+		{
+			return false;
+		}
+		// Version 18: Schnellleiste
+		return Run(TEXT("ALTER TABLE character ADD COLUMN hotbar TEXT NOT NULL DEFAULT ''"))
+			&& Run(TEXT("ALTER TABLE character ADD COLUMN hotbar_offered TEXT NOT NULL DEFAULT ''"))
+			&& Run(TEXT("PRAGMA user_version = 18"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion17()
+{
+	return Transaction([this]
+	{
 		// Version 17: Besonderheiten zahmer Tiere
 		return Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN rank TEXT NOT NULL DEFAULT 'None'"))
 			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN build TEXT NOT NULL DEFAULT 'None'"))
 			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN coat TEXT NOT NULL DEFAULT 'None'"))
 			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN mark TEXT NOT NULL DEFAULT 'None'"))
-			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN shade INTEGER NOT NULL DEFAULT 128"))
-			&& Run(TEXT("PRAGMA user_version = 17"));
+			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN shade INTEGER NOT NULL DEFAULT 128"));
 	});
 }
 
@@ -452,7 +491,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 	bool bFound = false;
 
 	FSQLitePreparedStatement Statement = Prepare(
-		TEXT("SELECT name, epoch, female, stage, has_location, x, y, z, yaw, health, food, water, stamina, group_id, has_start, start_x, start_y, start_z, bed_id, grave_id, grave_x, grave_y, grave_z, explored, experience FROM character WHERE id = ?1 AND account = ?2"),
+		TEXT("SELECT name, epoch, female, stage, has_location, x, y, z, yaw, health, food, water, stamina, group_id, has_start, start_x, start_y, start_z, bed_id, grave_id, grave_x, grave_y, grave_z, explored, experience, hotbar, hotbar_offered FROM character WHERE id = ?1 AND account = ?2"),
 		IdText, Account);
 	const bool bRead = ReadRows(Statement, [&]
 	{
@@ -480,6 +519,8 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 		Out.Explored.SetNumZeroed(Explored.Len() / 2);
 		HexToBytes(Explored, Out.Explored.GetData());
 		Out.Experience = ReadInt64(Statement, 24);
+		Out.Hotbar = ReadNames(Statement, 25);
+		Out.HotbarOffered = ReadNames(Statement, 26);
 	});
 	if (!bRead || !bFound)
 	{
@@ -548,14 +589,15 @@ bool FOWGWorldDatabase::SaveCharacter(const FOWGCharacterRecord& Record)
 {
 	return Transaction([&]
 	{
-		return Run(TEXT("UPDATE character SET stage = ?2, has_location = ?3, x = ?4, y = ?5, z = ?6, yaw = ?7, health = ?8, food = ?9, water = ?10, stamina = ?11, group_id = ?12, has_start = ?13, start_x = ?14, start_y = ?15, start_z = ?16, bed_id = ?17, grave_id = ?18, grave_x = ?19, grave_y = ?20, grave_z = ?21, explored = ?22, experience = ?23 WHERE id = ?1"),
+		return Run(TEXT("UPDATE character SET stage = ?2, has_location = ?3, x = ?4, y = ?5, z = ?6, yaw = ?7, health = ?8, food = ?9, water = ?10, stamina = ?11, group_id = ?12, has_start = ?13, start_x = ?14, start_y = ?15, start_z = ?16, bed_id = ?17, grave_id = ?18, grave_x = ?19, grave_y = ?20, grave_z = ?21, explored = ?22, experience = ?23, hotbar = ?24, hotbar_offered = ?25 WHERE id = ?1"),
 				Record.Summary.Id.ToString(), Record.Summary.Stage, int32(Record.bHasLocation),
 				double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.Yaw,
 				double(Record.Vitals.Health), double(Record.Vitals.Food), double(Record.Vitals.Water), double(Record.Vitals.Stamina),
 				Record.Group.ToString(), int32(Record.bHasStart), double(Record.Start.X), double(Record.Start.Y), double(Record.Start.Z),
 				Record.Bed.ToString(), Record.Grave.ToString(),
 				double(Record.GraveLocation.X), double(Record.GraveLocation.Y), double(Record.GraveLocation.Z),
-				BytesToHex(Record.Explored.GetData(), Record.Explored.Num()), Record.Experience)
+				BytesToHex(Record.Explored.GetData(), Record.Explored.Num()), Record.Experience,
+				JoinNames(Record.Hotbar), JoinNames(Record.HotbarOffered))
 			&& WriteDetails(Record);
 	});
 }

@@ -15,6 +15,109 @@
 
 TFunction<bool(const AOWGBuilding&, const AActor*)> AOWGBuilding::CanSeeTrap;
 
+namespace
+{
+	/** Alle Leitern dieses Prozesses. Beim Klettern wird jeden Schritt gesucht, da waere die Liste aller Bauteile zu lang. */
+	TArray<TWeakObjectPtr<const AOWGBuilding>> Ladders;
+}
+
+const AOWGBuilding* AOWGBuilding::FindLadder(const UWorld* World, const FVector& Feet)
+{
+	constexpr double Side = 30.0;
+	constexpr double Front = 70.0;
+	constexpr double Below = 30.0;
+	constexpr double Above = 40.0; // So hoch, dass man ueber die Kante des naechsten Bodens kommt
+	Ladders.RemoveAll([](const TWeakObjectPtr<const AOWGBuilding>& Entry) { return !Entry.IsValid(); });
+	for (const TWeakObjectPtr<const AOWGBuilding>& Entry : Ladders)
+	{
+		const FOWGBuildableRow* Row = Entry->GetRow();
+		if (Entry->GetWorld() != World || !Row)
+		{
+			continue;
+		}
+		const FVector Local = Entry->GetActorTransform().InverseTransformPosition(Feet);
+		if (FMath::Abs(Local.X) < Row->SizeX * 50.0 + Side && FMath::Abs(Local.Y) < Row->SizeY * 50.0 + Front
+			&& Local.Z > -Below && Local.Z < Row->SizeZ * 100.0 + Above)
+		{
+			return Entry.Get();
+		}
+	}
+	return nullptr;
+}
+
+TArray<FTransform> AOWGBuilding::GetPieces(const FOWGBuildableRow& Row)
+{
+	constexpr double Meter = 100.0;
+	const double X = Row.SizeX;
+	const double Y = Row.SizeY;
+	const double Z = Row.SizeZ;
+	TArray<FTransform> Result;
+	auto Add = [&](const FRotator& Turn, const FVector& Middle, const FVector& Size) { Result.Add(FTransform(Turn, Middle * Meter, Size)); };
+	if (Row.Shape == EOWGBuildShape::Stairs)
+	{
+		// Niedriger als 45 cm, sonst kaeme die Figur nicht hinauf
+		constexpr double StepHeight = 0.3;
+		const int32 Steps = FMath::Max(1, FMath::CeilToInt32(Z / StepHeight));
+		const double Rise = Z / Steps;
+		const double Depth = Y / Steps;
+		for (int32 Step = 0; Step < Steps; ++Step)
+		{
+			// Jede Stufe reicht unter die naechste, damit man nicht hindurchsieht.
+			const double Length = Step + 1 < Steps ? Depth * 1.5 : Depth;
+			Add(FRotator::ZeroRotator, FVector(0.0, -Y * 0.5 + Step * Depth + Length * 0.5, (Step + 0.5) * Rise), FVector(X, Length, Rise));
+		}
+	}
+	else if (Row.Shape == EOWGBuildShape::Slope)
+	{
+		constexpr double Thickness = 0.2;
+		const double Angle = FMath::RadiansToDegrees(FMath::Atan2(Z, Y));
+		Add(FRotator(0.0, 0.0, -Angle), FVector(0.0, 0.0, Z * 0.5), FVector(X, FMath::Sqrt(Y * Y + Z * Z), Thickness));
+	}
+	else if (Row.Shape == EOWGBuildShape::Ladder)
+	{
+		constexpr double Rail = 0.08;
+		constexpr double RungGap = 0.3;
+		Add(FRotator::ZeroRotator, FVector((X - Rail) * 0.5, 0.0, Z * 0.5), FVector(Rail, Rail, Z));
+		Add(FRotator::ZeroRotator, FVector((Rail - X) * 0.5, 0.0, Z * 0.5), FVector(Rail, Rail, Z));
+		for (double Height = RungGap; Height < Z; Height += RungGap)
+		{
+			Add(FRotator::ZeroRotator, FVector(0.0, 0.0, Height), FVector(X, 0.05, 0.05));
+		}
+	}
+	return Result;
+}
+
+void AOWGBuilding::MakePieces(const FOWGBuildableRow& Row)
+{
+	const bool bLadder = Row.Shape == EOWGBuildShape::Ladder;
+	if (Row.Shape == EOWGBuildShape::Box || !Pieces.IsEmpty())
+	{
+		return;
+	}
+	if (bLadder)
+	{
+		Ladders.Add(this);
+	}
+	else
+	{
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	const TArray<FTransform> Places = GetPieces(Row);
+	for (int32 Index = 0; Index < Places.Num(); ++Index)
+	{
+		// Fester Name, damit Server und Client dieselbe Stufe meinen, wenn jemand darauf steht
+		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(this, FName(*FString::Printf(TEXT("Piece%d"), Index)));
+		Piece->SetNetAddressable();
+		Piece->SetupAttachment(RootComponent);
+		Piece->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *Row.Mesh));
+		Piece->SetRelativeTransform(Places[Index]);
+		// Gegen Sprossen wuerde man beim Klettern stossen, dort zaehlt der unsichtbare Quader.
+		Piece->SetCollisionProfileName(bLadder ? TEXT("NoCollision") : TEXT("BlockAll"));
+		Piece->RegisterComponent();
+		Pieces.Add(Piece);
+	}
+}
+
 AOWGBuilding::AOWGBuilding()
 {
 	bReplicates = true;
@@ -182,6 +285,8 @@ void AOWGBuilding::OnRep_Type()
 		Mesh->SetCollisionProfileName(TEXT("OverlapAll"));
 	}
 
+	MakePieces(*Row);
+
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		const FName* OwnSurface = Row->EpochSurface.Find(Style);
@@ -193,7 +298,15 @@ void AOWGBuilding::OnRep_Type()
 		UStaticMesh* Prop = OWGSurface::FindProp(Type, Style);
 		Look->SetStaticMesh(Prop);
 		Look->SetVisibility(Prop != nullptr);
-		Mesh->SetVisibility(Prop == nullptr);
+		Mesh->SetVisibility(Prop == nullptr && Pieces.IsEmpty());
+		for (UStaticMeshComponent* Piece : Pieces)
+		{
+			if (!OWGSurface::SetWall(*Piece, OwnSurface ? *OwnSurface : Row->Surface, Piece->GetRelativeScale3D()))
+			{
+				OWGSurface::SetColor(*Piece, Row->Color);
+			}
+			Piece->SetVisibility(Prop == nullptr);
+		}
 		if (Type == TEXT("Grave") && !BirdTimer.IsValid())
 		{
 			constexpr float BirdDelay = 120.f;

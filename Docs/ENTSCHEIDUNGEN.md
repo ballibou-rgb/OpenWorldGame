@@ -53,12 +53,12 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 
 ## Schnellleiste und Baumodus (Wunsch des Nutzers, Code da)
 - Vom Nutzer: Felder wie bei WoW, rechts von oben nach unten, Tasten 1 bis 9, frei belegbar, damit wechselt man Waffe und Werkzeug. Der Baumodus muss sich klar verlassen lassen.
-- Ein Feld merkt sich den Gegenstand, kein Fach im Inventar. Gespeichert je Charakter auf dem Client (`FOWGHotbar`). Neue Waffen, Werkzeuge und Schilde
+- Ein Feld merkt sich den Gegenstand, kein Fach im Inventar. Der Server speichert die Leiste beim Charakter (`FOWGHotbar`), belegt wird sie durch Ziehen. Neue Waffen, Werkzeuge und Schilde
   legen sich einmalig auf ein freies Feld.
 - Taste: Waffe oder Schild in die Hand, noch einmal legt weg. Essen und Heilung werden verbraucht, anderes wird für E gewählt. 0 leert die Hand.
 - Was man selbst in die Hand genommen hat, bleibt auch im Kampf dort. Beim Abbauen greift die Figur weiter von allein zum passenden Werkzeug.
 - Bauen endet mit Esc, Rechtsklick oder 1 bis 9. B öffnet das Baumenü, schließt man es ohne Auswahl, ist man fertig.
-- In den Händen sind einfache Platzhalter zu sehen. Offen: echte Modelle, Ziehen mit der Maus.
+- In den Händen sind einfache Platzhalter zu sehen. Offen: echte Modelle.
 
 ## Fertigkeiten (vom Nutzer entschieden, Code da)
 - Man wird durch Benutzen besser, wie in Valheim, Stufe 0 bis 100. Jede Stufe braucht mehr Übung. Liste und Werte: `Skills.json`.
@@ -118,7 +118,17 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   Holz schafft etwa 4 Stockwerke und 3 Böden freien Überhang, Pfosten und Stein deutlich mehr. Einstürze verletzen und lassen 30 % Material
   liegen. Beim Laden eines Spielstands stürzt nie etwas ein. Werte: `SupportLossUp`, `SupportLossSide` in `Buildables.json`.
 - Tab Inventar, Ausrüstung und Handwerk. B Baumenü mit Kategorien. J Aufgaben, Gruppe, Diplomatie. M Karte.
-- Offen: Bilder für Gegenstände und Bauteile (bis dahin Farben), Ziehen mit der Maus statt zwei Klicks, Hammer als Bauwerkzeug.
+- Ziehen mit der Maus zwischen Inventar, Ausrüstung und Schnellleiste, Rechtsklick benutzt oder legt an.
+- **Mehrere Etagen (vom Nutzer gewünscht):** Leiter, Holz- und Steintreppe, Steinboden, Geländer und schräge Dächer. Für die Öffnung im Boden lässt man ein
+  Feld oder einen halben Boden frei. Leiter: davorstellen, W hinauf, S hinunter, seitlich steigt man ab.
+- **Was zusammenpasst (vom Nutzer gewünscht):** Heißes (`bHot`) darf nicht auf Brennbarem stehen, Holzboden also nur mit Steinboden darüber. Schweres und
+  Eingegrabenes (`bGroundOnly`) steht nur auf dem Erdboden. Beides in `Buildables.json`. Was vorher schon stand, bleibt stehen.
+
+## Schiffe selbst bauen (Wunsch des Nutzers, noch kein Code)
+- Vom Nutzer: ganze Schiffe aus Einzelteilen, auch ein Hausboot mit Bett. Das Bett setzt dort **keinen** Startpunkt.
+- Vorschlag: Ein Kiel ist der Anfang, alles darauf Gebaute gehört zum Schiff und fährt mit. Ein Steuerruder lenkt, mehrere Leute können mitfahren.
+  Tragkraft aus dem Rumpf, Tempo aus Segel, Rudern und Gewicht. Die fertigen Boote bleiben als schneller Weg.
+- Schwierig ist, dass Personen auf einem fahrenden Schiff laufen. Das muss auf einem echten Server ausprobiert werden, bevor der Rest darauf aufbaut.
 
 ## Wetter und Feuer (Code da)
 - Wetter zieht als Fronten über die Karte und folgt allein aus Weltcode, Weltzeit und Ort (`OWGWeather`). Je Biom und Jahreszeit

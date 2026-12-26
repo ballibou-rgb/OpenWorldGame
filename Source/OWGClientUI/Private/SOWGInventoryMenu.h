@@ -7,6 +7,7 @@
 struct FOWGRecipeRow;
 struct FSlateBrush;
 class AOWGPlayerController;
+class FOWGItemDrag;
 class SVerticalBox;
 class SWrapBox;
 class UOWGInventoryComponent;
@@ -45,26 +46,30 @@ private:
 	/** Brennstoff, Werkzeug und Beruf eines Rezepts, sonst leer */
 	FString DescribeNeeds(const FOWGRecipeRow& Row) const;
 	const FSlateBrush* GetSlotIcon(int32 Slot) const;
-	FSlateColor GetSlotColor(int32 Slot) const;
+	FLinearColor GetSlotColor(int32 Slot) const;
 	const FSlateBrush* GetEquipmentIcon(EOWGEquipSlot Slot) const;
 	FText GetEquipmentText(EOWGEquipSlot Slot) const;
 	FText GetSummaryText() const;
 	FText GetSelectedText() const;
 	FSlateColor GetRecipeColor(FName Recipe) const;
 
-	FReply ClickSlot(int32 Slot);
-	/** Legt den gewaehlten Gegenstand auf ein Feld der Schnellleiste. Ist nichts gewaehlt, wird das Feld frei. */
+	void PressSlot(int32 Slot, bool bRight);
+	TSharedPtr<FOWGItemDrag> DragSlot(int32 Slot) const;
+	TSharedPtr<FOWGItemDrag> DragEquipment(EOWGEquipSlot Slot) const;
+	bool DropOnSlot(int32 Slot, const FOWGItemDrag& Dropped);
+	bool DropOnEquipment(EOWGEquipSlot Slot, const FOWGItemDrag& Dropped);
+	/** Legt den gewaehlten Gegenstand auf ein Feld der Schnellleiste. */
 	void AssignHotbar(int32 Field);
 	FReply UseSelected();
 	FReply DropSelected();
 	FReply RepairAll();
-	FReply Unequip(EOWGEquipSlot Slot);
+	void Unequip(EOWGEquipSlot Slot);
 	FReply Craft(FName Recipe);
 	FReply Write(FName Recipe, bool bBook);
 	FReply Close();
 
 	TWeakObjectPtr<AOWGPlayerController> Player;
 	FSimpleDelegate OnClose;
-	/** Angeklicktes Feld. Ein Klick auf ein anderes verschiebt den Inhalt dorthin. */
+	/** Angeklicktes Feld */
 	int32 Selected = INDEX_NONE;
 };

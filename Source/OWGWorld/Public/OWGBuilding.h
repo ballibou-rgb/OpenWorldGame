@@ -30,6 +30,11 @@ public:
 	/** Nur Server, setzt der GameMode: Darf dieser Zuschauer diese Falle sehen? */
 	static TFunction<bool(const AOWGBuilding& Trap, const AActor* Viewer)> CanSeeTrap;
 
+	/** Leiter, an der jemand mit den Fuessen an diesem Ort haengen kann, sonst nullptr. Auf Server und Client gleich */
+	static const AOWGBuilding* FindLadder(const UWorld* World, const FVector& Feet);
+	/** Einzelne Quader, aus denen eine Treppe, Schraege oder Leiter besteht, im Koordinatensystem des Teils. Skalierung in Metern */
+	static TArray<FTransform> GetPieces(const FOWGBuildableRow& Row);
+
 	/** Ob diese Art Bauteil einrastet, traegt und andere an sich einrasten laesst */
 	static bool IsConstruction(const FOWGBuildableRow& Row);
 	/** Beute, Graeber und Boote stehen fuer sich und koennen nicht einstuerzen. */
@@ -65,6 +70,7 @@ private:
 	void OnRep_Type();
 	UFUNCTION()
 	void OnRep_State();
+	void MakePieces(const FOWGBuildableRow& Row);
 	/** Nur Client: Ueber einem Grab kreisen nach zwei Minuten Voegel. */
 	void ShowBirds();
 
@@ -100,6 +106,10 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> CropMesh;
+
+	/** Nur Treppen, Schraegen und Leitern */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Pieces;
 
 	/** Nur Aussehen, siehe OWGSurface::FindProp */
 	UPROPERTY()

@@ -20,3 +20,5 @@ Content/OWG/World/
 # Entsteht mit Scripts/import-nature.sh
 Content/OWG/Nature/
 Content/OWG/Props/
+# Entsteht mit Scripts/figur-holen.sh. Gehoert Epic und darf nicht in ein oeffentliches Repo.
+Content/Characters/

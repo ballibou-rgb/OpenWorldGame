@@ -9,6 +9,7 @@
 #include "Net/UnrealNetwork.h"
 #include "OWGBuilding.h"
 #include "OWGDataRows.h"
+#include "OWGDataSubsystem.h"
 #include "OWGGameMode.h"
 #include "OWGPlayerState.h"
 #include "OWGSession.h"
@@ -120,6 +121,39 @@ void AOWGPlayerController::ServerCreateCharacter_Implementation(const FString& N
 void AOWGPlayerController::ServerSelectCharacter_Implementation(FGuid CharacterId)
 {
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->SelectCharacter(this, CharacterId);
+}
+
+void AOWGPlayerController::ClientLoadHotbar_Implementation(const TArray<FName>& Items, const TArray<FName>& Offered)
+{
+	Hotbar.Load(Items, Offered);
+}
+
+void AOWGPlayerController::AssignHotbar(int32 Slot, FName Item)
+{
+	Hotbar.Set(Slot, Item);
+	ServerSaveHotbar(Hotbar.GetItems(), Hotbar.GetOffered());
+}
+
+void AOWGPlayerController::OfferHotbar(const UOWGInventoryComponent& Inventory)
+{
+	if (Hotbar.OfferNew(Inventory))
+	{
+		ServerSaveHotbar(Hotbar.GetItems(), Hotbar.GetOffered());
+	}
+}
+
+void AOWGPlayerController::ServerSaveHotbar_Implementation(const TArray<FName>& Items, const TArray<FName>& Offered)
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	auto IsUnknown = [&](FName Item) { return !Item.IsNone() && !Data.Find<FOWGItemRow>(Data.Items, Item); };
+	if (!ActiveCharacter.IsSet() || Items.Num() != FOWGHotbar::SlotCount || Offered.Num() > FOWGHotbar::MaxOffered
+		|| Items.ContainsByPredicate(IsUnknown) || Offered.ContainsByPredicate(IsUnknown))
+	{
+		return;
+	}
+	// In die Datenbank kommt es mit der naechsten Sicherung des Charakters.
+	ActiveCharacter->Hotbar = Items;
+	ActiveCharacter->HotbarOffered = Offered;
 }
 
 void AOWGPlayerController::ServerUseItem_Implementation(FName Item)

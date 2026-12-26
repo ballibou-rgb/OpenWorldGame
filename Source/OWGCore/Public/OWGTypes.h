@@ -441,6 +441,9 @@ struct FOWGCharacterRecord
 	TArray<uint8> Explored;
 	/** Alles, was der Charakter schon einmal in der Hand hatte, samt Gattungen. Bestimmt, was Handwerk und Baumenue zeigen. */
 	TArray<FName> KnownItems;
+	/** Schnellleiste, siehe FOWGHotbar */
+	TArray<FName> Hotbar;
+	TArray<FName> HotbarOffered;
 	/** Rezepte fremder Epochen, die der Charakter gelernt hat */
 	TArray<FName> LearnedRecipes;
 	TArray<FOWGQuestProgress> Quests;

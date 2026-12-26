@@ -186,5 +186,9 @@
 	{"Name": "AnimalOldShare", "Value": 10.0, "Info": "Alter: So viel Prozent der wilden Tiere sind beim Serverstart alt"},
 	{"Name": "ScarChance", "Value": 30.0, "Info": "Narben: Chance in Prozent je Treffer, wenn ein zahmes Tier fast stirbt"},
 	{"Name": "BreedBoost", "Value": 2.5, "Info": "Zucht: So viel öfter ein guter Rang, wenn ein Elternteil stark ist"},
-	{"Name": "BreedSurprise", "Value": 12.0, "Info": "Zucht: Chance in Prozent, dass Körperbau oder Fell nicht von den Eltern kommt"}
+	{"Name": "BreedSurprise", "Value": 12.0, "Info": "Zucht: Chance in Prozent, dass Körperbau oder Fell nicht von den Eltern kommt"},
+	{"Name": "ClimbMetersPerSecond", "Value": 2.0, "Info": "Tempo auf Leitern"},
+	{"Name": "HeldPitch", "Value": 0.0, "Info": "Waffe in der Hand der Figur: neigen, Grad"},
+	{"Name": "HeldYaw", "Value": 0.0, "Info": "Waffe in der Hand der Figur: drehen, Grad"},
+	{"Name": "HeldRoll", "Value": 0.0, "Info": "Waffe in der Hand der Figur: rollen, Grad"}
 ]

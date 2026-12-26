@@ -527,6 +527,17 @@ struct OWGDATA_API FOWGEpochRow : public FTableRowBase
 	UPROPERTY()
 	FName StartBiome;
 
+	/** Figur mit Skelett, Pfad wie im Editor. Fehlt sie, bleibt der Zylinder. Siehe Docs/FIGUR.md */
+	UPROPERTY()
+	FString MaleModel;
+
+	UPROPERTY()
+	FString FemaleModel;
+
+	/** Animations-Blueprint, passend zum Skelett beider Figuren, Pfad endet auf _C */
+	UPROPERTY()
+	FString Animation;
+
 	/** Hex-Farbe der Platzhalterfigur */
 	UPROPERTY()
 	FString Color;
@@ -732,6 +743,16 @@ enum class EOWGBuildFunction : uint8
 	Inscription // man kann darauf lesen
 };
 
+/** Form eines Bauteils. Alle passen in den Quader aus SizeX, SizeY, SizeZ. Treppen und Schraegen steigen nach +Y an. */
+UENUM()
+enum class EOWGBuildShape : uint8
+{
+	Box,
+	Stairs,
+	Slope,
+	Ladder
+};
+
 USTRUCT()
 struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 {
@@ -791,6 +812,17 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 	/** Dafuer braucht man einen Bauhammer */
 	UPROPERTY()
 	bool bNeedsHammer = false;
+
+	UPROPERTY()
+	EOWGBuildShape Shape = EOWGBuildShape::Box;
+
+	/** Wird heiss: darf nicht auf Brennbarem stehen */
+	UPROPERTY()
+	bool bHot = false;
+
+	/** Zu schwer oder eingegraben: steht nur auf dem Erdboden, nie auf einem Bauteil */
+	UPROPERTY()
+	bool bGroundOnly = false;
 
 	/** 0 = brennt nie, 1 = faengt sofort Feuer */
 	UPROPERTY()

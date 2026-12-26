@@ -9,6 +9,7 @@
 #include "OWGPlayerController.h"
 #include "OWGSlateHelpers.h"
 #include "SOWGHotbar.h"
+#include "SOWGItemSlot.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -35,7 +36,7 @@ void SOWGInventoryMenu::Construct(const FArguments& InArgs)
 		.Player(Player)
 		.Vertical(false)
 		.OnSlot(TFunction<void(int32)>([this](int32 Field) { AssignHotbar(Field); })));
-	AddRow(Left, MakeText(TEXT("Schnellleiste: Gegenstand anklicken, dann 1 bis 9 drücken oder ein Feld anklicken. Ohne Gegenstand macht der Klick das Feld frei."), 11), 0.f);
+	AddRow(Left, MakeText(TEXT("Schnellleiste: Gegenstand auf ein Feld ziehen, oder anklicken und 1 bis 9 drücken. Rechtsklick oder Herausziehen macht ein Feld frei."), 11), 0.f);
 	AddRow(Left, SNew(STextBlock).Text(this, &SOWGInventoryMenu::GetSummaryText).Font(GetTextFont(13)));
 	AddRow(Left, MakeWrappedText([this] { return GetSelectedText(); }, 13, SlotsPerRow * (SlotSize + 4.f)));
 	AddRow(Left, SNew(SHorizontalBox)
@@ -96,31 +97,24 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeSlots()
 				.AutoWidth()
 				.Padding(2.f)
 				[
-					SNew(SBox)
-					.WidthOverride(SlotSize)
-					.HeightOverride(SlotSize)
-					[
-						SNew(SButton).ButtonStyle(&OWGArt::GetSlotStyle())
-						.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetSlotColor, Slot)
-						.ToolTipText(this, &SOWGInventoryMenu::GetSlotTip, Slot)
-						.OnClicked(this, &SOWGInventoryMenu::ClickSlot, Slot)
+					SNew(SOWGItemSlot)
+					.Size(SlotSize)
+					.Icon(TFunction<const FSlateBrush*()>([this, Slot] { return GetSlotIcon(Slot); }))
+					.FrameColor(TFunction<FLinearColor()>([this, Slot] { return GetSlotColor(Slot); }))
+					.Tip(TFunction<FText()>([this, Slot] { return GetSlotTip(Slot); }))
+					.OnPressed(TFunction<void(bool)>([this, Slot](bool bRight) { PressSlot(Slot, bRight); }))
+					.OnDragged(TFunction<TSharedPtr<FOWGItemDrag>()>([this, Slot] { return DragSlot(Slot); }))
+					.OnDropped(TFunction<bool(const FOWGItemDrag&)>([this, Slot](const FOWGItemDrag& Dropped) { return DropOnSlot(Slot, Dropped); }))
+					.Overlay(TSharedPtr<SWidget>(SNew(SOverlay)
+						+ SOverlay::Slot().VAlign(VAlign_Bottom)
 						[
-							SNew(SOverlay)
-							+ SOverlay::Slot()
-							[
-								SNew(SImage).Image_Lambda([this, Slot] { return GetSlotIcon(Slot); })
-							]
-							+ SOverlay::Slot().VAlign(VAlign_Bottom)
-							[
-								SNew(STextBlock)
-								.Text(this, &SOWGInventoryMenu::GetSlotText, Slot)
-								.Font(GetTextFont(9))
-								.ShadowOffset(FVector2D(1.0, 1.0))
-								.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.9f))
-								.AutoWrapText(true)
-							]
-						]
-					]
+							SNew(STextBlock)
+							.Text(this, &SOWGInventoryMenu::GetSlotText, Slot)
+							.Font(GetTextFont(9))
+							.ShadowOffset(FVector2D(1.0, 1.0))
+							.ShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.9f))
+							.AutoWrapText(true)
+						]))
 				];
 		}
 		AddRow(Rows, Line, 0.f);
@@ -137,27 +131,27 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeEquipment()
 		AddRow(List,
 			SNew(SBox).WidthOverride(260.f)
 			[
-				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Fill).VAlign(VAlign_Center)
-				.OnClicked(this, &SOWGInventoryMenu::Unequip, Slot)
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
 				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
-					[
-						SNew(SBox).WidthOverride(44.f).HeightOverride(44.f)
-						[
-							SNew(SImage).Image_Lambda([this, Slot] { return GetEquipmentIcon(Slot); })
-						]
-					]
-					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-					[
-						SNew(STextBlock)
-						.Text(this, &SOWGInventoryMenu::GetEquipmentText, Slot)
-						.Font(GetTextFont(12))
-					]
+					SNew(SOWGItemSlot)
+					.Size(60.f)
+					.Icon(TFunction<const FSlateBrush*()>([this, Slot] { return GetEquipmentIcon(Slot); }))
+					.Tip(TFunction<FText()>([this, Slot] { return GetEquipmentText(Slot); }))
+					.OnPressed(TFunction<void(bool)>([this, Slot](bool) { Unequip(Slot); }))
+					.OnDragged(TFunction<TSharedPtr<FOWGItemDrag>()>([this, Slot] { return DragEquipment(Slot); }))
+					.OnDropped(TFunction<bool(const FOWGItemDrag&)>([this, Slot](const FOWGItemDrag& Dropped) { return DropOnEquipment(Slot, Dropped); }))
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				[
+					SNew(STextBlock)
+					.Text(this, &SOWGInventoryMenu::GetEquipmentText, Slot)
+					.Font(GetTextFont(12))
+					.ColorAndOpacity(OWGArt::Cream)
 				]
 			], 3.f);
 	}
-	AddRow(List, MakeText(TEXT("Klick legt ein Teil ab"), 10));
+	AddRow(List, MakeText(TEXT("Hierher ziehen legt an, ein Klick legt ab"), 10));
 	return List;
 }
 
@@ -260,7 +254,7 @@ const FSlateBrush* SOWGInventoryMenu::GetSlotIcon(int32 Slot) const
 	return Stack ? OWGArt::FindIcon(TEXT("Items"), Stack->Item, GetEpoch(Player)) : nullptr;
 }
 
-FSlateColor SOWGInventoryMenu::GetSlotColor(int32 Slot) const
+FLinearColor SOWGInventoryMenu::GetSlotColor(int32 Slot) const
 {
 	if (Slot == Selected && GetStack(Slot))
 	{
@@ -287,7 +281,7 @@ const FSlateBrush* SOWGInventoryMenu::GetEquipmentIcon(EOWGEquipSlot Slot) const
 	const int32 Index = int32(Slot);
 	const bool bWorn = Inventory && Inventory->GetEquipment().IsValidIndex(Index) && Inventory->GetEquipment()[Index].Count > 0;
 	const FSlateBrush* Icon = bWorn ? OWGArt::FindIcon(TEXT("Items"), Inventory->GetEquipment()[Index].Item, GetEpoch(Player)) : nullptr;
-	return Icon ? Icon : OWGArt::GetBrush(TEXT("Slot_Normal"));
+	return Icon;
 }
 
 FText SOWGInventoryMenu::GetSummaryText() const
@@ -311,7 +305,7 @@ FText SOWGInventoryMenu::GetSelectedText() const
 	const FOWGItemRow* Row = Stack ? Data.Find<FOWGItemRow>(Data.Items, Stack->Item) : nullptr;
 	if (!Row)
 	{
-		return FText::FromString(TEXT("Klick wählt aus, zweiter Klick auf ein anderes Feld verschiebt dorthin."));
+		return FText::FromString(TEXT("Ziehen verschiebt, Rechtsklick benutzt oder legt an, Klick wählt aus."));
 	}
 	FString Text = FString::Printf(TEXT("%s: %.1f kg"), *Row->DisplayName, Row->Weight * Stack->Count);
 	auto Add = [&](int32 Value, const TCHAR* Format)
@@ -380,29 +374,99 @@ FSlateColor SOWGInventoryMenu::GetRecipeColor(FName Recipe) const
 
 // ---------------------------------------------------------------- Aktionen
 
-FReply SOWGInventoryMenu::ClickSlot(int32 Slot)
+void SOWGInventoryMenu::PressSlot(int32 Slot, bool bRight)
 {
-	if (GetSelected() && Slot != Selected && Player.IsValid())
+	const FOWGItemStack* Stack = GetStack(Slot);
+	if (!Player.IsValid())
 	{
-		Player->ServerMoveSlot(Selected, Slot);
+		return;
+	}
+	if (bRight)
+	{
+		if (Stack)
+		{
+			Player->ServerUseItem(Stack->Item);
+		}
+		return;
+	}
+	Selected = Stack && Slot != Selected ? Slot : INDEX_NONE;
+	if (GetSelected())
+	{
+		Player->SelectedItem = GetSelected()->Item;
+	}
+}
+
+TSharedPtr<FOWGItemDrag> SOWGInventoryMenu::DragSlot(int32 Slot) const
+{
+	const FOWGItemStack* Stack = GetStack(Slot);
+	if (!Stack)
+	{
+		return nullptr;
+	}
+	const TSharedRef<FOWGItemDrag> Operation = MakeShared<FOWGItemDrag>();
+	Operation->Item = Stack->Item;
+	Operation->InventorySlot = Slot;
+	Operation->Icon = GetSlotIcon(Slot);
+	Operation->Start();
+	return Operation;
+}
+
+TSharedPtr<FOWGItemDrag> SOWGInventoryMenu::DragEquipment(EOWGEquipSlot Slot) const
+{
+	const UOWGInventoryComponent* Inventory = GetInventory();
+	const int32 Index = int32(Slot);
+	if (!Inventory || !Inventory->GetEquipment().IsValidIndex(Index) || Inventory->GetEquipment()[Index].Count <= 0)
+	{
+		return nullptr;
+	}
+	const TSharedRef<FOWGItemDrag> Operation = MakeShared<FOWGItemDrag>();
+	Operation->Item = Inventory->GetEquipment()[Index].Item;
+	Operation->EquipSlot = Slot;
+	Operation->Icon = GetEquipmentIcon(Slot);
+	Operation->Start();
+	return Operation;
+}
+
+bool SOWGInventoryMenu::DropOnSlot(int32 Slot, const FOWGItemDrag& Dropped)
+{
+	if (!Player.IsValid())
+	{
+		return false;
+	}
+	if (Dropped.InventorySlot != INDEX_NONE && Dropped.InventorySlot != Slot)
+	{
+		Player->ServerMoveSlot(Dropped.InventorySlot, Slot);
 		Selected = INDEX_NONE;
 	}
-	else
+	else if (Dropped.EquipSlot != EOWGEquipSlot::None)
 	{
-		Selected = Slot == Selected ? INDEX_NONE : Slot;
-		if (GetSelected() && Player.IsValid())
-		{
-			Player->SelectedItem = GetSelected()->Item;
-		}
+		Player->ServerUnequip(Dropped.EquipSlot);
 	}
-	return FReply::Handled();
+	else if (Dropped.HotbarSlot != INDEX_NONE)
+	{
+		Player->AssignHotbar(Dropped.HotbarSlot, FName());
+	}
+	return true;
+}
+
+bool SOWGInventoryMenu::DropOnEquipment(EOWGEquipSlot Slot, const FOWGItemDrag& Dropped)
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Dropped.Item);
+	const bool bFits = Player.IsValid() && Row && Row->Slot == Slot;
+	if (bFits && Dropped.EquipSlot != Slot)
+	{
+		Player->ServerUseItem(Dropped.Item);
+	}
+	// Auch was nicht passt, ist hier gut aufgehoben: Von der Schnellleiste soll es deshalb nicht verschwinden.
+	return true;
 }
 
 void SOWGInventoryMenu::AssignHotbar(int32 Field)
 {
-	if (Player.IsValid())
+	if (Player.IsValid() && GetSelected())
 	{
-		Player->Hotbar.Set(Field, GetSelected() ? GetSelected()->Item : FName());
+		Player->AssignHotbar(Field, GetSelected()->Item);
 		Selected = INDEX_NONE;
 	}
 }
@@ -412,7 +476,6 @@ FReply SOWGInventoryMenu::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 	const FKey Digits[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
 	for (int32 Field = 0; Field < FOWGHotbar::SlotCount; ++Field)
 	{
-		// Ohne gewaehlten Gegenstand nichts tun, damit ein Tastendruck kein Feld leert
 		if (Event.GetKey() == Digits[Field] && GetSelected())
 		{
 			AssignHotbar(Field);
@@ -452,13 +515,12 @@ FReply SOWGInventoryMenu::DropSelected()
 	return FReply::Handled();
 }
 
-FReply SOWGInventoryMenu::Unequip(EOWGEquipSlot Slot)
+void SOWGInventoryMenu::Unequip(EOWGEquipSlot Slot)
 {
-	if (Player.IsValid())
+	if (Player.IsValid() && GetEquipmentIcon(Slot))
 	{
 		Player->ServerUnequip(Slot);
 	}
-	return FReply::Handled();
 }
 
 FReply SOWGInventoryMenu::Craft(FName Recipe)
