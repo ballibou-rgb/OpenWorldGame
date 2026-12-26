@@ -15,6 +15,7 @@ class AOWGPlayerState;
 class AOWGResourceNode;
 class AOWGTerrainChunk;
 class FJsonObject;
+struct FOWGRecipeRow;
 enum class EOWGDamageType : uint8;
 enum class EOWGEquipSlot : uint8;
 struct FHitResult;
@@ -280,6 +281,12 @@ private:
 	void MountBoat(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Boat);
 	AOWGAnimal* SpawnTamedAnimal(const FOWGTamedAnimalRecord& Record);
 	void ShowStorage(AOWGPlayerController* Player, const AOWGCharacter* Character, const AOWGBuilding* Storage) const;
+	/** Rezepte mit Arbeitszeit: Zutaten ins Geraet, fertig wird es von selbst. */
+	void StartJob(AOWGPlayerController* Player, AOWGCharacter* Character, FName RecipeId, const FOWGRecipeRow& Recipe);
+	/** Holt Fertiges ab oder meldet den Stand. false = hier gibt es nichts zu tun, weiter mit Nachlegen */
+	bool CollectJob(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building, FName Item);
+	/** Was bei Zerstoerung herausfaellt: Inhalt und fertige Ware. Angefangenes ist verloren. */
+	TArray<FOWGItemStack> GetLootOf(const FOWGBuildingRecord& Record) const;
 	void RemoveBuilding(AOWGBuilding* Building);
 	/** Teile, die Halt an diesem finden oder ihm geben */
 	TArray<AOWGBuilding*> GetTouching(const AOWGBuilding* Building) const;

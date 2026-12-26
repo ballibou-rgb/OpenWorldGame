@@ -483,6 +483,10 @@ struct OWGDATA_API FOWGRecipeRow : public FTableRowBase
 
 	UPROPERTY()
 	int32 Stage = 1;
+
+	/** Arbeitszeit je Durchgang am Geraet. 0 = sofort fertig, dann landet es gleich im Inventar. */
+	UPROPERTY()
+	float Seconds = 0.f;
 };
 
 UENUM()

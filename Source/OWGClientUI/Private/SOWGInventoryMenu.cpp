@@ -135,23 +135,35 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeRecipes()
 {
 	const TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
-	for (const FName Id : Data.Recipes->GetRowNames())
+	// Nach Geraet geordnet, so wie man sie der Reihe nach braucht: erst von Hand, dann in der Reihenfolge der Bauteile
+	TArray<FName> Stations = { FName() };
+	Stations.Append(Data.Buildables->GetRowNames());
+	for (const FName StationId : Stations)
 	{
-		const FOWGRecipeRow* Row = Data.Find<FOWGRecipeRow>(Data.Recipes, Id);
-		if (!Player.IsValid() || !Player->KnowsRecipe(Id, *Row) || !Player->HasSeenAll(Row->Ingredients))
+		bool bTitled = false;
+		for (const FName Id : Data.Recipes->GetRowNames())
 		{
-			continue;
+			const FOWGRecipeRow* Row = Data.Find<FOWGRecipeRow>(Data.Recipes, Id);
+			if (Row->Station != StationId || !Player.IsValid() || !Player->KnowsRecipe(Id, *Row) || !Player->HasSeenAll(Row->Ingredients))
+			{
+				continue;
+			}
+			if (!bTitled)
+			{
+				bTitled = true;
+				AddRow(List, MakeText(StationId.IsNone() ? FString(TEXT("Von Hand")) : Data.Find<FOWGBuildableRow>(Data.Buildables, StationId)->DisplayName, 15));
+			}
+			const float Seconds = FMath::Max(1.f, Row->Seconds * OWGSettings::Get(TEXT("WorkTimeFactor")));
+			const FString Label = FString::Printf(TEXT("%d x %s%s\n%s"), Row->Count, *GetItemName(Row->Output),
+				Row->Seconds > 0.f ? *FString::Printf(TEXT("   %d Sekunden"), int32(Seconds)) : TEXT(""), *DescribeCost(Row->Ingredients));
+			AddRow(List,
+				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center)
+				.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetRecipeColor, Id)
+				.OnClicked(this, &SOWGInventoryMenu::Craft, Id)
+				[
+					MakeText(Label, 11)
+				], 2.f);
 		}
-		const FOWGBuildableRow* Station = Data.Find<FOWGBuildableRow>(Data.Buildables, Row->Station);
-		const FString Label = FString::Printf(TEXT("%d x %s%s%s\n%s"), Row->Count, *GetItemName(Row->Output),
-			Station ? TEXT("   an: ") : TEXT(""), Station ? *Station->DisplayName : TEXT(""), *DescribeCost(Row->Ingredients));
-		AddRow(List,
-			SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center)
-			.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetRecipeColor, Id)
-			.OnClicked(this, &SOWGInventoryMenu::Craft, Id)
-			[
-				MakeText(Label, 11)
-			], 2.f);
 	}
 	if (List->GetChildren()->Num() == 0)
 	{

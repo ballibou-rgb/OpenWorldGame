@@ -77,7 +77,7 @@ void AOWGGameMode::HurtBuilding(AOWGPlayerController* Attacker, AOWGBuilding* Bu
 
 	Attacker->ClientNotify(FString::Printf(TEXT("%s zerstört."), *Row->DisplayName));
 	NotifyParty(Defender, FString::Printf(TEXT("%s hat zerstört: %s%s"), *AttackerName, *Row->DisplayName,
-		Record.Contents.IsEmpty() ? TEXT("") : TEXT(" (Inhalt geplündert)")), /*bRemember*/ true);
+		GetLootOf(Record).IsEmpty() ? TEXT("") : TEXT(" (Inhalt geplündert)")), /*bRemember*/ true);
 	DestroyBuilding(Building);
 }
 
@@ -89,7 +89,7 @@ void AOWGGameMode::DestroyBuilding(AOWGBuilding* Building)
 	// Beute und Abriss gemeinsam speichern, sonst koennte ein Absturz den Inhalt verdoppeln.
 	Database.Transaction([&]
 	{
-		SpawnLoot(Record.Location + FVector(0.0, 0.0, 50.0), Record.Contents, TEXT("LootSack"), OWGSettings::Get(TEXT("LootLifetimeMinutes")));
+		SpawnLoot(Record.Location + FVector(0.0, 0.0, 50.0), GetLootOf(Record), TEXT("LootSack"), OWGSettings::Get(TEXT("LootLifetimeMinutes")));
 		return Database.DeleteBuilding(Record.Id);
 	});
 	SettleAfterRemoval(Neighbors);
@@ -178,7 +178,7 @@ void AOWGGameMode::SettleAfterRemoval(const TArray<AOWGBuilding*>& Neighbors)
 	for (AOWGBuilding* Building : Falling)
 	{
 		Ids.Add(Building->GetRecord().Id);
-		Loot.Append(Building->GetRecord().Contents);
+		Loot.Append(GetLootOf(Building->GetRecord()));
 		for (const TPair<FName, int32>& Cost : Building->GetRow()->Cost)
 		{
 			Rubble.FindOrAdd(Cost.Key) += Cost.Value * Refund;

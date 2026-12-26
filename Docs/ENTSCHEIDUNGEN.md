@@ -61,6 +61,28 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   zusagen, und jede Änderung hebt die Zusagen auf.
 - Münzen sind normale Gegenstände (Denar, Pfennig, Hacksilber), geprägt aus Silbererz. Was sie wert sind, machen die Spieler aus.
 
+## Rohstoffe verarbeiten (Wunsch des Nutzers, Code da)
+- Viele Rohstoffe taugen erst verarbeitet etwas. Jedes Gerät hat seine Aufgabe, Rezepte und Zeiten stehen in `Recipes.json` (`Station`, `Seconds`).
+
+| Gerät | Macht aus |
+|---|---|
+| Sägebock | Holz: Bretter, doppelt so viele wie von Hand |
+| Kohlenmeiler | Holz: Holzkohle, doppelt so viel wie am Lagerfeuer |
+| Brennofen | Ton: Ziegel. Kalkstein: Branntkalk für Mörtel |
+| Schmelzofen | Erz und Kohle: Barren aus Kupfer, Zinn, Eisen, Silber, Gold, Blei. Kupfer und Zinn: Bronze |
+| Schmiede | Barren: Nägel, Beschläge, Eisenringe, Münzen, Rohre, Waffen, Werkzeug, Rüstung |
+| Hochofen (Mittelalter) | Eisen und Kohle: Stahl |
+| Steinmetzplatz | Kalkstein, Granit, Sandstein: Steinquader für Straße, Burgmauer, Windmühle |
+| Gerbgestell, Webstuhl | Häute: Leder. Flachs, Wolle: Stoff |
+| Handmühle, Presse, Gärfass | Getreide: Mehl. Trauben, Oliven, Flachs: Most, Öl. Danach Wein, Bier, Met |
+
+- Zutaten hineingeben (Rezept im Inventar anklicken, auch mehrmals), das Gerät arbeitet allein weiter, auch wenn niemand da ist oder der Server
+  aus ist. Fertiges mit E abholen. Ein Gerät macht nur eine Sache auf einmal, mehrere Geräte teilen sich die Arbeit.
+- "Kohle (beliebig)" heißt Holzkohle oder Steinkohle, nur Stahl braucht echte Kohle.
+- Wird ein Gerät zerstört, fällt Fertiges heraus, Angefangenes ist verloren. Benutzen dürfen es Besitzer, Gruppe und Verbündete.
+- Zeiten und Mengen sind geschätzt. Alles auf einmal ändern: `WorkTimeFactor`, Warteschlange: `StationQueue`.
+- Offen: Rauch und Glut an arbeitenden Geräten, eigene Modelle, bessere Barren durch bessere Öfen.
+
 ## Tierprodukte (Wunsch des Nutzers, Code da)
 - Zahme Tiere geben regelmäßig etwas: Huhn Eier und Federn, Kuh, Ziege, Schaf, Kamel und Rentier Milch, Schaf Wolle, Biene Honig und
   Wachs, Hirsch und Elch Geweih, fast alle Mist. Takt je Art: `ProductMinutes` in `Animals.json`.

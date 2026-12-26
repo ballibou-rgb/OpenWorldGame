@@ -10,7 +10,8 @@ die Menüs sind auf dem Rechner bestätigt, das Spielen selbst noch nicht.
 Boden, Zoom, Splitter beim Fällen, Chat, Spielerliste, FPS-Anzeige und Infofenster.
 
 **Noch nicht gebaut:** Esc oder dieselbe Taste schließt jedes Fenster (`OWGMenuKeys`), Key-Abfrage beim ersten Start (die Adresse kam erst nach dem Build dazu).
-Gebaut, aber noch nicht ausprobiert: Moderation, Anmeldung mit Eintrittskarte. Nur der **Client** muss dafür neu gebaut werden.
+Gebaut, aber noch nicht ausprobiert: Moderation, Anmeldung mit Eintrittskarte. Verarbeitung in Geräten mit Arbeitszeit (`ENTSCHEIDUNGEN.md`, Abschnitt "Rohstoffe verarbeiten"), Spielstand Version 11.
+**Beide neu bauen.** Der neue Server hebt den Spielstand an, danach öffnet ihn der alte Server nicht mehr: vorher sichern.
 
 ## Phasen
 | Phase | Inhalt | Code | Im Spiel getestet |

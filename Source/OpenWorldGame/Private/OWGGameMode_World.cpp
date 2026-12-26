@@ -54,6 +54,42 @@ namespace
 		return Building.IsLit() && (Function == EOWGBuildFunction::OpenFire || Function == EOWGBuildFunction::VentedFire);
 	}
 
+	constexpr double StationRange = 600.0;
+
+	bool IsStationFor(const AOWGBuilding& Building, const FOWGRecipeRow& Recipe)
+	{
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		// Am Kamin laesst sich genauso kochen wie am Lagerfeuer.
+		return Data.Find<FOWGBuildableRow>(Data.Buildables, Recipe.Station)->Function == EOWGBuildFunction::OpenFire
+			? IsFire(Building) : Building.GetRecord().Type == Recipe.Station;
+	}
+
+	FString DescribeMissingStation(const FOWGRecipeRow& Recipe)
+	{
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		const FOWGBuildableRow* Station = Data.Find<FOWGBuildableRow>(Data.Buildables, Recipe.Station);
+		return FString::Printf(TEXT("Dafür brauchst du in der Nähe: %s%s"),
+			*Station->DisplayName, Station->Function == EOWGBuildFunction::OpenFire ? TEXT(" (brennend)") : TEXT(""));
+	}
+
+	/** Sekunden je Durchgang, mindestens 1 */
+	int64 GetJobSeconds(const FOWGRecipeRow& Recipe)
+	{
+		return FMath::Max<int64>(1, int64(Recipe.Seconds * OWGSettings::Get(TEXT("WorkTimeFactor"))));
+	}
+
+	/** Rezept der laufenden Arbeit oder nullptr */
+	const FOWGRecipeRow* FindJob(const FOWGBuildingRecord& Record)
+	{
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		return Record.JobCount > 0 ? Data.Find<FOWGRecipeRow>(Data.Recipes, Record.JobRecipe) : nullptr;
+	}
+
+	int32 CountFinished(const FOWGBuildingRecord& Record, const FOWGRecipeRow& Recipe)
+	{
+		return int32(FMath::Clamp<int64>((UnixNow() - Record.JobStartedAt) / GetJobSeconds(Recipe), 0, Record.JobCount));
+	}
+
 	/** Zufaelliger Platz auf einer Kachel, fuer denselben Random-Stand immer gleich */
 	FVector GetRandomLocation(FOWGWorldRandom& Random, int32 Tile)
 	{
@@ -734,6 +770,11 @@ void AOWGGameMode::InteractWithBuilding(AOWGPlayerController* Player, AOWGCharac
 		return;
 	}
 
+	if (CollectJob(Player, Character, Building, Item))
+	{
+		return;
+	}
+
 	// Feuer und Lampen nachfuellen
 	const int64 SecondsPerFuel = int64(OWGSettings::Get(TEXT("FuelMinutes")) * 60.f);
 	const int64 MaxBurnTime = int64(OWGSettings::Get(TEXT("FireMaxMinutes")) * 60.f);
@@ -1115,8 +1156,6 @@ void AOWGGameMode::Unequip(AOWGPlayerController* Player, EOWGEquipSlot Slot)
 
 void AOWGGameMode::Craft(AOWGPlayerController* Player, FName RecipeId)
 {
-	constexpr double StationRange = 600.0;
-
 	AOWGCharacter* Character = GetActingCharacter(Player);
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGRecipeRow* Recipe = Data.Find<FOWGRecipeRow>(Data.Recipes, RecipeId);
@@ -1130,21 +1169,16 @@ void AOWGGameMode::Craft(AOWGPlayerController* Player, FName RecipeId)
 		return;
 	}
 
-	if (!Recipe->Station.IsNone())
+	if (Recipe->Seconds > 0.f)
 	{
-		const FOWGBuildableRow* Station = Data.Find<FOWGBuildableRow>(Data.Buildables, Recipe->Station);
-		const bool bNeedsFire = Station->Function == EOWGBuildFunction::OpenFire;
-		const bool bFound = IsBuildingNear(Character->GetActorLocation(), StationRange, [&](const AOWGBuilding& Building)
-		{
-			// Am Kamin laesst sich genauso kochen wie am Lagerfeuer.
-			return bNeedsFire ? IsFire(Building) : Building.GetRecord().Type == Recipe->Station;
-		});
-		if (!bFound)
-		{
-			Player->ClientNotify(FString::Printf(TEXT("Dafür brauchst du in der Nähe: %s%s"),
-				*Station->DisplayName, bNeedsFire ? TEXT(" (brennend)") : TEXT("")));
-			return;
-		}
+		StartJob(Player, Character, RecipeId, *Recipe);
+		return;
+	}
+	if (!Recipe->Station.IsNone() && !IsBuildingNear(Character->GetActorLocation(), StationRange,
+		[&](const AOWGBuilding& Building) { return IsStationFor(Building, *Recipe); }))
+	{
+		Player->ClientNotify(DescribeMissingStation(*Recipe));
+		return;
 	}
 
 	if (!Character->GetInventory()->Exchange(Recipe->Ingredients, Recipe->Output, Recipe->Count))
@@ -1156,6 +1190,141 @@ void AOWGGameMode::Craft(AOWGPlayerController* Player, FName RecipeId)
 	AddProgress(Player, EOWGQuestType::Craft, Recipe->Output, Recipe->Count);
 	CountForeignGoods(Player, Recipe->Ingredients);
 	SavePlayer(Player);
+}
+
+void AOWGGameMode::StartJob(AOWGPlayerController* Player, AOWGCharacter* Character, FName RecipeId, const FOWGRecipeRow& Recipe)
+{
+	const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(OWGSettings::Get(TEXT("StationQueue"))));
+	// Das Geraet mit der wenigsten Arbeit. Es kann immer nur eine Sache auf einmal.
+	AOWGBuilding* Best = nullptr;
+	bool bAnyNear = false;
+	for (AOWGBuilding* Building : Buildings)
+	{
+		if (FVector::Dist(Building->GetActorLocation(), Character->GetActorLocation()) >= StationRange || Building->IsBurning()
+			|| !IsStationFor(*Building, Recipe) || !CanAccess(Player->ActiveCharacter->Summary.Id, Building))
+		{
+			continue;
+		}
+		bAnyNear = true;
+		const FOWGBuildingRecord& Record = Building->GetRecord();
+		const bool bFits = !FindJob(Record) || (Record.JobRecipe == RecipeId && Record.JobCount < MaxJobs);
+		if (bFits && (!Best || Record.JobCount < Best->GetRecord().JobCount))
+		{
+			Best = Building;
+		}
+	}
+	if (!Best)
+	{
+		Player->ClientNotify(bAnyNear ? FString(TEXT("Alle passenden Geräte sind voll oder mit etwas anderem beschäftigt.")) : DescribeMissingStation(Recipe));
+		return;
+	}
+	if (!Character->GetInventory()->RemoveItems(Recipe.Ingredients))
+	{
+		Player->ClientNotify(TEXT("Dir fehlen Zutaten."));
+		return;
+	}
+	UpdateMoveSpeed(Character);
+
+	FOWGBuildingRecord Record = Best->GetRecord();
+	const int64 Seconds = GetJobSeconds(Recipe);
+	if (!FindJob(Record))
+	{
+		Record.JobCount = 0;
+	}
+	if (Record.JobCount == 0 || CountFinished(Record, Recipe) == Record.JobCount)
+	{
+		// Das Geraet stand still: Was schon fertig ist, bleibt fertig, der neue Durchgang beginnt jetzt.
+		Record.JobStartedAt = UnixNow() - Record.JobCount * Seconds;
+	}
+	Record.JobRecipe = RecipeId;
+	++Record.JobCount;
+	const int64 Remaining = Record.JobStartedAt + Record.JobCount * Seconds - UnixNow();
+	Best->SetRecord(Record);
+	Player->ClientNotify(FString::Printf(TEXT("%s: %s, alles fertig in %d Sekunden. Abholen mit E."),
+		*Best->GetRow()->DisplayName, *FindItem(Recipe.Output)->DisplayName, int32(Remaining)));
+	CountForeignGoods(Player, Recipe.Ingredients);
+	// Zutaten und Arbeit gemeinsam speichern, sonst koennte ein Absturz sie verdoppeln.
+	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
+}
+
+bool AOWGGameMode::CollectJob(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGBuilding* Building, FName Item)
+{
+	FOWGBuildingRecord Record = Building->GetRecord();
+	const FOWGRecipeRow* Recipe = FindJob(Record);
+	const bool bStation = Building->GetRow()->Function == EOWGBuildFunction::Station;
+	if (!Recipe)
+	{
+		if (bStation)
+		{
+			Player->ClientNotify(FString::Printf(TEXT("%s: Wähle im Inventar ein Rezept."), *Building->GetRow()->DisplayName));
+		}
+		return bStation;
+	}
+	if (!CanAccess(Player->ActiveCharacter->Summary.Id, Building))
+	{
+		if (bStation)
+		{
+			Player->ClientNotify(TEXT("Das gehört jemand anderem."));
+		}
+		return bStation;
+	}
+
+	const FOWGItemRow* Output = FindItem(Recipe->Output);
+	const int32 Finished = CountFinished(Record, *Recipe);
+	if (Finished == 0)
+	{
+		const FOWGItemRow* InHand = FindItem(Item);
+		if (!bStation && InHand && IsFuel(Item, *InHand))
+		{
+			return false; // Am Feuer lieber nachlegen
+		}
+		const int64 Remaining = Record.JobStartedAt + GetJobSeconds(*Recipe) - UnixNow();
+		Player->ClientNotify(FString::Printf(TEXT("%s: nächstes in %d Sekunden, noch %d Durchgänge."), *Output->DisplayName, int32(Remaining), Record.JobCount));
+		return true;
+	}
+
+	int32 Taken = 0;
+	while (Taken < Finished && Character->GetInventory()->AddItem(Recipe->Output, Recipe->Count))
+	{
+		++Taken;
+	}
+	if (Taken == 0)
+	{
+		Player->ClientNotify(TEXT("Dein Inventar ist voll."));
+		return true;
+	}
+	UpdateMoveSpeed(Character);
+	Record.JobCount -= Taken;
+	Record.JobStartedAt += Taken * GetJobSeconds(*Recipe);
+	if (Record.JobCount == 0)
+	{
+		Record.JobRecipe = FName();
+	}
+	Building->SetRecord(Record);
+	const int32 Count = Taken * Recipe->Count;
+	Player->ClientNotify(Record.JobCount > 0
+		? FString::Printf(TEXT("+%d %s, noch %d Durchgänge"), Count, *Output->DisplayName, Record.JobCount)
+		: FString::Printf(TEXT("+%d %s"), Count, *Output->DisplayName));
+	AddProgress(Player, EOWGQuestType::Craft, Recipe->Output, Count);
+	SaveWith(Player, [&] { return Database.SaveBuilding(Record); });
+	return true;
+}
+
+TArray<FOWGItemStack> AOWGGameMode::GetLootOf(const FOWGBuildingRecord& Record) const
+{
+	TArray<FOWGItemStack> Loot = Record.Contents;
+	if (const FOWGRecipeRow* Recipe = FindJob(Record))
+	{
+		const FOWGItemRow* Row = FindItem(Recipe->Output);
+		for (int32 Count = CountFinished(Record, *Recipe) * Recipe->Count; Count > 0; Count -= Row->MaxStack)
+		{
+			FOWGItemStack& Stack = Loot.AddDefaulted_GetRef();
+			Stack.Item = Recipe->Output;
+			Stack.Count = FMath::Min(Count, Row->MaxStack);
+			Stack.SpoilIn = Row->SpoilMinutes * 60;
+		}
+	}
+	return Loot;
 }
 
 void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const FVector& Location, uint8 Rotation)
@@ -1252,6 +1421,11 @@ void AOWGGameMode::Demolish(AOWGPlayerController* Player)
 	if (!Nearest->GetRecord().Contents.IsEmpty())
 	{
 		Player->ClientNotify(TEXT("Räum das Lager erst aus."));
+		return;
+	}
+	if (FindJob(Nearest->GetRecord()))
+	{
+		Player->ClientNotify(TEXT("Darin wird noch gearbeitet. Hol erst alles ab."));
 		return;
 	}
 

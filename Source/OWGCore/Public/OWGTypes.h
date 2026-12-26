@@ -292,6 +292,17 @@ struct OWGCORE_API FOWGBuildingRecord
 	/** Nur Lager */
 	UPROPERTY()
 	TArray<FOWGItemStack> Contents;
+
+	/** Nur Geraete: laufendes Rezept oder None, dazu alle noch nicht abgeholten Durchgaenge, fertige eingeschlossen */
+	UPROPERTY()
+	FName JobRecipe;
+
+	UPROPERTY()
+	int32 JobCount = 0;
+
+	/** Beginn des ersten dieser Durchgaenge. Alles Weitere folgt daraus, deshalb arbeitet das Geraet auch bei ausgeschaltetem Server weiter. */
+	UPROPERTY()
+	int64 JobStartedAt = 0;
 };
 
 /** Eine Fertigkeit, die durch Benutzen waechst */
