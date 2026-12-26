@@ -87,6 +87,19 @@ Das Zusatzmodul macht Texturen nahtlos, berechnet Normal-Maps und stellt Symbole
 ln -sfn ~/OpenWorldGame/Tools/comfyui/owg_nodes $COMFY/custom_nodes/owg_nodes
 ```
 
+### A4b. Modelldateien prüfen und laden
+Ersetzt die einzelnen Downloads in A3, B1 und D1. Vergleicht jede Datei mit dem Original, zeigt, was sonst Platz belegt, und löscht nie etwas.
+
+```bash
+~/OpenWorldGame/Tools/comfyui/dateien.py
+```
+
+```bash
+~/OpenWorldGame/Tools/comfyui/dateien.py --laden
+```
+
+Erfolg: `Fertig: alles geladen und geprueft.`
+
 ### A5. ComfyUI aktualisieren und starten
 Die 3D-Modelle brauchen eine Fassung ab September 2026. **Nach jedem `git pull` im Projekt ComfyUI neu starten**, sonst läuft das alte Zusatzmodul.
 
