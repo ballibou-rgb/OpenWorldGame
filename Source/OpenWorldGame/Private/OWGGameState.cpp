@@ -13,6 +13,7 @@ void AOWGGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AOWGGameState, Groups);
 	DOREPLIFETIME(AOWGGameState, Relations);
 	DOREPLIFETIME(AOWGGameState, WorldCode);
+	DOREPLIFETIME(AOWGGameState, WorldSide);
 	DOREPLIFETIME(AOWGGameState, ServerMessage);
 	DOREPLIFETIME(AOWGGameState, ServerTicks);
 }
@@ -65,15 +66,16 @@ bool AOWGGameState::IsAtWar(const FGuid& First, const FGuid& Second) const
 	return Entry && Entry->IsWarActive(FDateTime::UtcNow().ToUnixTimestamp());
 }
 
-void AOWGGameState::SetWorldCode(const FString& Code)
+void AOWGGameState::SetWorld(const FString& Code, int32 Side)
 {
+	WorldSide = Side;
 	WorldCode = Code;
 	OnRep_WorldCode();
 }
 
 void AOWGGameState::OnRep_WorldCode()
 {
-	OWGBiomeMap::Generate(WorldCode);
+	OWGBiomeMap::Generate(WorldCode, WorldSide);
 	WeatherSeed = OWGWeather::MakeSeed(WorldCode);
 }
 

@@ -46,8 +46,8 @@ public:
 	/** true erst nach Ablauf der Vorlaufzeit */
 	bool IsAtWar(const FGuid& First, const FGuid& Second) const;
 
-	/** Nur Server: erzeugt die Karte und teilt den Clients den Code mit. */
-	void SetWorldCode(const FString& Code);
+	/** Nur Server: erzeugt die Karte und teilt den Clients Code und Groesse mit. */
+	void SetWorld(const FString& Code, int32 Side);
 	const FString& GetWorldCode() const { return WorldCode; }
 
 	// --- Setzt nur der Server
@@ -80,6 +80,10 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_WorldCode)
 	FString WorldCode;
+
+	/** Kacheln je Seite. Kommt zusammen mit dem Code an. */
+	UPROPERTY(Replicated)
+	int32 WorldSide = 0;
 
 	uint32 WeatherSeed = 0;
 };

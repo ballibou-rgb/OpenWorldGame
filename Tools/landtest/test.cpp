@@ -11,7 +11,7 @@ static void Expect(bool bOk, const std::string& What)
 	if (!bOk) { ++GErrors; std::printf("FEHLER: %s\n", What.c_str()); }
 }
 
-constexpr int32 Tiles = 12;
+static int32 Tiles = 12; // Kacheln je Seite
 constexpr double TileSize = 20000.0;
 
 static TArray<FName> Make(const FString& Code)
@@ -27,27 +27,29 @@ static TArray<FName> Make(const FString& Code)
 	return Map;
 }
 
-static FVector Center(int32 Tile) { return FVector((Tile % Tiles - 5.5) * TileSize, (Tile / Tiles - 5.5) * TileSize, 0.0); }
+static FVector Center(int32 Tile) { return FVector((Tile % Tiles - (Tiles - 1) * 0.5) * TileSize, (Tile / Tiles - (Tiles - 1) * 0.5) * TileSize, 0.0); }
 
 int main(int argc, char** argv)
 {
+	if (argc > 3) Tiles = std::atoi(argv[3]);
 	if (argc > 2) // Weltcode und Zieldatei: Hoehe und Biom je Punkt ausgeben
 	{
 		const std::string Text = argv[1];
 		const TArray<FName> Map = Make(FString(std::wstring(Text.begin(), Text.end()).c_str()));
 		std::FILE* File = std::fopen(argv[2], "w");
-		for (double Y = -119900; Y < 120000; Y += 300) for (double X = -119900; X < 120000; X += 300)
+		const double Half = Tiles * TileSize / 2, Pixel = Half / 400;
+		for (double Y = -Half + 1; Y < Half; Y += Pixel) for (double X = -Half + 1; X < Half; X += Pixel)
 		{
 			const FVector Bent = OWGLand::Bend(FVector(X, Y, 0));
-			const int TileX = FMath::Clamp(FMath::FloorToInt32(Bent.X / TileSize + 6), 0, 11), TileY = FMath::Clamp(FMath::FloorToInt32(Bent.Y / TileSize + 6), 0, 11);
+			const int TileX = FMath::Clamp(FMath::FloorToInt32(Bent.X / TileSize + Tiles * 0.5), 0, Tiles - 1), TileY = FMath::Clamp(FMath::FloorToInt32(Bent.Y / TileSize + Tiles * 0.5), 0, Tiles - 1);
 			// Wie OWGBiomeMap::GetBiomeAt: Hohes Land in einer Wasserkachel gehoert zum Biom nebenan.
 			auto IsOpen = [&](int32 Tile) { for (const FBiome& B : Biomes) if (Map[Tile] == FName(B.Name)) return B.bOpenWater; return true; };
-			int Best = TileY * 12 + TileX; double Nearest = 1e9;
+			int Best = TileY * Tiles + TileX; double Nearest = 1e9;
 			if (IsOpen(Best) && OWGLand::GetHeight(X, Y) >= 50)
 				for (int DY = -1; DY <= 1; ++DY) for (int DX = -1; DX <= 1; ++DX)
 				{
-					const int A = TileX + DX, C = TileY + DY; const double Distance = std::hypot(A - 5.5 - Bent.X / TileSize, C - 5.5 - Bent.Y / TileSize);
-					if (A >= 0 && C >= 0 && A < 12 && C < 12 && !IsOpen(C * 12 + A) && Distance < Nearest) { Nearest = Distance; Best = C * 12 + A; }
+					const int A = TileX + DX, C = TileY + DY; const double Distance = std::hypot(A + 0.5 - Tiles * 0.5 - Bent.X / TileSize, C + 0.5 - Tiles * 0.5 - Bent.Y / TileSize);
+					if (A >= 0 && C >= 0 && A < Tiles && C < Tiles && !IsOpen(C * Tiles + A) && Distance < Nearest) { Nearest = Distance; Best = C * Tiles + A; }
 				}
 			int Index = 0;
 			for (const FBiome& B : Biomes) { if (Map[Best] == FName(B.Name)) break; ++Index; }
@@ -56,8 +58,12 @@ int main(int argc, char** argv)
 		std::fclose(File);
 		return 0;
 	}
-	const int Worlds = argc > 1 ? std::atoi(argv[1]) : 40;
 	std::map<std::wstring, std::vector<double>> Stats; // Land%, max, steil%
+	for (Tiles = 12; Tiles <= 32; Tiles += 10) // kleinste, mittlere und groesste Welt
+	{
+	std::printf("--- %d x %d Kacheln, %.1f km\n", Tiles, Tiles, Tiles * 0.2);
+	Stats.clear();
+	const int Worlds = (argc > 1 ? std::atoi(argv[1]) : 40) * 12 / Tiles + 1;
 	for (int World = 0; World < Worlds; ++World)
 	{
 		FString Code = World == 0 ? FString(TEXT("MIDGARD")) : OWGWorldGenerator::MakeCode();
@@ -95,14 +101,14 @@ int main(int argc, char** argv)
 			Expect(Good > 100, Label + ": zu wenig Platz im Startbiom " + std::to_string(Good));
 		}
 		// Der Fluss muss durchgehend Wasser fuehren: vom Meer aus ueber Punkte mit H < 0 jede Flusskachel erreichen
-		constexpr int N = 601; std::vector<char> Seen(N * N); std::vector<int> Queue{ 0 }; Seen[0] = 1;
+		const int N = Tiles * 50 + 1; const double Half = Tiles * TileSize / 2; std::vector<char> Seen(size_t(N * N)); std::vector<int> Queue{ 0 }; Seen[0] = 1;
 		for (size_t I = 0; I < Queue.size(); ++I)
 		{
 			const int X = Queue[I] % N, Y = Queue[I] / N; const int DX[] = { 1, -1, 0, 0 }, DY[] = { 0, 0, 1, -1 };
 			for (int D = 0; D < 4; ++D)
 			{
 				const int A = X + DX[D], C = Y + DY[D];
-				if (A < 0 || C < 0 || A >= N || C >= N || Seen[size_t(C * N + A)] || OWGLand::GetHeight(A * 400.0 - 120000, C * 400.0 - 120000) >= 0) continue;
+				if (A < 0 || C < 0 || A >= N || C >= N || Seen[size_t(C * N + A)] || OWGLand::GetHeight(A * 400.0 - Half, C * 400.0 - Half) >= 0) continue;
 				Seen[size_t(C * N + A)] = 1; Queue.push_back(C * N + A);
 			}
 		}
@@ -111,15 +117,18 @@ int main(int argc, char** argv)
 		{
 			++Rivers; bool bHit = false; const FVector P = Center(Tile);
 			for (int Y = -20; Y <= 20; ++Y) for (int X = -20; X <= 20; ++X)
-				bHit |= Seen[size_t((int((P.Y + 120000) / 400) + Y) * N + int((P.X + 120000) / 400) + X)] != 0;
+				bHit |= Seen[size_t((int((P.Y + Half) / 400) + Y) * N + int((P.X + Half) / 400) + X)] != 0;
 			Reached += bHit;
 		}
 		Expect(Rivers == 0 || Reached == Rivers, Label + ": Fluss unterbrochen " + std::to_string(Reached) + "/" + std::to_string(Rivers));
 		Expect(Highest < 20000 && Highest > 3000, Label + ": Gipfel " + std::to_string(Highest / 100) + " m");
 		Expect(double(Steep) / Total < 0.06, Label + ": zu steil " + std::to_string(100.0 * Steep / Total) + " %");
-		if (World < 3) std::printf("%s: Gipfel %.0f m, zu steil zum Gehen %.1f %%, Flusskacheln %d\n", Label.c_str(), Highest / 100, 100.0 * Steep / Total, Rivers);
+		if (World < 2) std::printf("%s: Gipfel %.0f m, zu steil zum Gehen %.1f %%, Flusskacheln %d\n", Label.c_str(), Highest / 100, 100.0 * Steep / Total, Rivers);
 	}
 	for (auto& P : Stats) std::printf("%-16ls trocken %3.0f %%, bequem bebaubar %3.0f %% (schlechteste Kachel %3.0f %%)\n", P.first.c_str(), 100 * P.second[0] / P.second[1], 100 * P.second[2] / P.second[1], 100 * P.second[3]);
+
+	}
+	Tiles = 12;
 
 	// Naht: Ein unberuehrter Wuerfel muss genau die Bodenflaeche ergeben, auch am Steilhang.
 	Make(TEXT("MIDGARD"));

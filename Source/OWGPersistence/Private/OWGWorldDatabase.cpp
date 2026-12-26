@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 12;
+	constexpr int32 SchemaVersion = 13;
 	/** Steht bei jeder neuen Welt. Erhoehen, wenn sich die Landschaft so aendert, dass alte Welten nicht mehr passen. */
 	constexpr int32 TerrainVersion = 1;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
@@ -204,9 +204,22 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 12 && !UpgradeToVersion12())
+		{
+			return false;
+		}
+		// Version 13: Groesse der Welt in Kacheln je Seite
+		return Run(TEXT("ALTER TABLE world_info ADD COLUMN side INTEGER NOT NULL DEFAULT 12"))
+			&& Run(TEXT("PRAGMA user_version = 13"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion12()
+{
+	return Transaction([this]
+	{
 		// Version 12: Welten aus der Zeit vor der Landschaft haben 0, dort war der Boden flach.
-		return Run(TEXT("ALTER TABLE world_info ADD COLUMN terrain INTEGER NOT NULL DEFAULT 0"))
-			&& Run(TEXT("PRAGMA user_version = 12"));
+		return Run(TEXT("ALTER TABLE world_info ADD COLUMN terrain INTEGER NOT NULL DEFAULT 0"));
 	});
 }
 
@@ -696,19 +709,20 @@ bool FOWGWorldDatabase::LoadDigs(TArray<FOWGDig>& Out)
 	});
 }
 
-bool FOWGWorldDatabase::SaveWorldCode(const FString& Code)
+bool FOWGWorldDatabase::SaveWorld(const FString& Code, int32 Side)
 {
-	return Run(TEXT("INSERT OR REPLACE INTO world_info (id, code, terrain) VALUES (1, ?1, ?2)"), Code, TerrainVersion);
+	return Run(TEXT("INSERT OR REPLACE INTO world_info (id, code, terrain, side) VALUES (1, ?1, ?2, ?3)"), Code, TerrainVersion, Side);
 }
 
-bool FOWGWorldDatabase::LoadWorldCode(FString& Out, bool& bOutFlat)
+bool FOWGWorldDatabase::LoadWorld(FString& Out, int32& OutSide, bool& bOutFlat)
 {
-	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT code, terrain FROM world_info"));
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT code, terrain, side FROM world_info"));
 	bOutFlat = false;
 	return ReadRows(Statement, [&]
 	{
 		Statement.GetColumnValueByIndex(0, Out);
 		bOutFlat = ReadInt(Statement, 1) != TerrainVersion;
+		OutSide = ReadInt(Statement, 2);
 	});
 }
 

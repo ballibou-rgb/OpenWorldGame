@@ -10,6 +10,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/SecureHash.h"
 #include "OWGAnimal.h"
+#include "OWGBiomeMap.h"
 #include "OWGBuilding.h"
 #include "OWGBuildSettings.h"
 #include "OWGCharacter.h"
@@ -155,7 +156,8 @@ bool AOWGGameMode::PrepareWorldCode()
 
 	FString Code;
 	bool bFlat = false;
-	if (!Database.LoadWorldCode(Code, bFlat))
+	int32 Side = 0;
+	if (!Database.LoadWorld(Code, Side, bFlat))
 	{
 		ShutdownWithError(TEXT("Weltcode laesst sich nicht lesen"));
 		return false;
@@ -168,7 +170,9 @@ bool AOWGGameMode::PrepareWorldCode()
 	if (Code.IsEmpty())
 	{
 		Code = Wanted.IsEmpty() ? OWGWorldGenerator::MakeCode() : Wanted;
-		if (!Database.SaveWorldCode(Code))
+		// Nur hier zaehlt die Spielerzahl. Wer sie spaeter aendert, behaelt seine Welt, wie sie ist.
+		Side = OWGBiomeMap::ComputeSide(GetDefault<UOWGServerConfig>()->MaxPlayers);
+		if (!Database.SaveWorld(Code, Side))
 		{
 			ShutdownWithError(TEXT("Weltcode laesst sich nicht speichern"));
 			return false;
@@ -183,7 +187,8 @@ bool AOWGGameMode::PrepareWorldCode()
 			UE_LOG(LogOWG, Warning, TEXT("Weltcode %s wird ignoriert: Eine Welt bleibt immer dieselbe. Fuer eine neue einen anderen Weltnamen waehlen."), *Wanted);
 		}
 	}
-	GetWorldState()->SetWorldCode(Code);
+	GetWorldState()->SetWorld(Code, Side);
+	UE_LOG(LogOWG, Display, TEXT("Weltgroesse: %.1f x %.1f km, berechnet bei der Erzeugung aus der Spielerzahl"), Side * 0.2, Side * 0.2);
 	return true;
 }
 

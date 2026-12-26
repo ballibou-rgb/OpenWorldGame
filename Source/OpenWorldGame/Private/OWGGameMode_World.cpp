@@ -185,7 +185,7 @@ void AOWGGameMode::SpawnResourceNodes()
 	UOWGDataSubsystem::Get().ResourceNodes->ForeachRow<FOWGResourceNodeRow>(TEXT("SpawnResourceNodes"),
 		[&](const FName& Type, const FOWGResourceNodeRow& Row)
 	{
-		for (int32 Tile = 0; Tile < OWGBiomeMap::TileCount; ++Tile)
+		for (int32 Tile = 0; Tile < OWGBiomeMap::GetTileCount(); ++Tile)
 		{
 			if (!Row.Biomes.Contains(OWGBiomeMap::GetBiomeOfTile(Tile)))
 			{
@@ -327,7 +327,9 @@ void AOWGGameMode::SpawnAnimals()
 		for (const FName Biome : Row.Biomes)
 		{
 			const TArray<int32> Tiles = OWGBiomeMap::GetTilesOf(Biome);
-			for (int32 Index = 0; Index < Row.PerBiome && !Tiles.IsEmpty(); ++Index)
+			// Die Anzahl gilt fuer die kleinste Welt, groessere bekommen entsprechend mehr.
+			const int32 Count = Row.PerBiome * OWGBiomeMap::GetTileCount() / (OWGBiomeMap::MinSide * OWGBiomeMap::MinSide);
+			for (int32 Index = 0; Index < Count && !Tiles.IsEmpty(); ++Index)
 			{
 				FOWGWorldRandom Random(FString::Printf(TEXT("%s/%s.%s.%d"), *WorldCode, *Biome.ToString(), *Type.ToString(), Index));
 				const int32 Tile = Tiles[Random.Next(Tiles.Num())];

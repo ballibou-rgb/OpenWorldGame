@@ -10,20 +10,27 @@ struct FOWGBiomeRow;
  */
 namespace OWGBiomeMap
 {
-	constexpr int32 TilesX = 12;
-	constexpr int32 TilesY = 12;
-	constexpr int32 TileCount = TilesX * TilesY;
+	/** Kleinste Welt: Sonst haetten nicht alle Biome Platz. */
+	constexpr int32 MinSide = 12;
+	/** Groesste Welt: Weiter reichen die gespeicherten Grabungen nicht (6,4 km). */
+	constexpr int32 MaxSide = 32;
 	constexpr double TileSize = 20000.0; // 200 m
 
-	constexpr double HalfWidth = TilesX * TileSize * 0.5;
-	constexpr double HalfHeight = TilesY * TileSize * 0.5;
+
+	/** Kacheln je Seite fuer so viele Spieler, immer gerade. Gilt nur beim Erzeugen, danach steht die Groesse im Spielstand. */
+	OWGWORLD_API int32 ComputeSide(int32 Players);
+	/** Groesse der geladenen Welt */
+	OWGWORLD_API int32 GetSide();
+	OWGWORLD_API int32 GetTileCount();
+	/** Von der Mitte bis zum Rand in cm */
+	OWGWORLD_API double GetHalfSize();
 
 	/** Die Welt ist rund: Wer ueber den Rand geht, kommt gegenueber wieder herein. Liefert denselben Ort innerhalb der Karte. */
 	OWGWORLD_API FVector Wrap(const FVector& Location);
 
-	/** Aufdecken der Spielerkarte: 48 x 48 Felder zu 50 m */
+	/** Aufdecken der Spielerkarte: 48 x 48 Felder, egal wie gross die Welt ist */
 	constexpr int32 MapSide = 48;
-	constexpr double MapCellSize = TilesX * TileSize / MapSide;
+	OWGWORLD_API double GetMapCellSize();
 
 	/** Mitte eines Kartenfelds */
 	OWGWORLD_API FVector GetMapCellCenter(int32 Cell);
@@ -32,7 +39,7 @@ namespace OWGBiomeMap
 	OWGWORLD_API bool Explore(TArray<uint8>& Explored, const FVector& Location, double Radius);
 
 	/** Vor allen anderen Funktionen aufrufen, beim Client sobald der Code vom Server da ist. */
-	OWGWORLD_API void Generate(const FString& WorldCode);
+	OWGWORLD_API void Generate(const FString& WorldCode, int32 Side);
 	/** Steigt mit jeder neuen Karte, damit die Darstellung weiss, wann sie sich aendern muss. */
 	OWGWORLD_API int32 GetRevision();
 

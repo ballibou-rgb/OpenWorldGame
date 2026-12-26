@@ -95,9 +95,10 @@ public:
 	/** In der Reihenfolge, in der gegraben wurde. Nur so entsteht wieder dasselbe Gelaende. */
 	bool LoadDigs(TArray<FOWGDig>& Out);
 
-	bool SaveWorldCode(const FString& Code);
+	/** Side: Kacheln je Seite, siehe OWGBiomeMap::ComputeSide */
+	bool SaveWorld(const FString& Code, int32 Side);
 	/** Out bleibt leer, wenn die Welt noch nie erzeugt wurde. bOutFlat: aus einer aelteren Landschaft, Gebautes passt nicht mehr. */
-	bool LoadWorldCode(FString& Out, bool& bOutFlat);
+	bool LoadWorld(FString& Out, int32& OutSide, bool& bOutFlat);
 	bool SaveWorldTime(double Seconds);
 	bool LoadWorldTime(double& Out);
 
@@ -121,6 +122,7 @@ private:
 	bool UpgradeToVersion9();
 	bool UpgradeToVersion10();
 	bool UpgradeToVersion11();
+	bool UpgradeToVersion12();
 	/** Erwartet die Spalten id, name, epoch, female, stage. */
 	bool ReadSummaries(FSQLitePreparedStatement& Statement, TArray<FOWGCharacterSummary>& Out);
 	/** Inventar, gelernte Rezepte und Aufgaben */

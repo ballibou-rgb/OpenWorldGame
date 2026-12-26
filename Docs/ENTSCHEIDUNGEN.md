@@ -124,7 +124,7 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
 - **Alle Gewässer liegen auf einer Höhe**, der des Meeres. Fluss und See sind Süßwasser. Bis 16 m neben offenem Wasser steht das Grundwasser gleich
   hoch: Löcher und Keller unter dem Wasserspiegel laufen dort voll. Ein Kanal vom Ufer ins Land füllt sich weiter, ein Damm legt ihn trocken.
 - **Die Welt ist rund (vom Nutzer entschieden):** Wer über den Rand geht, kommt gegenüber wieder herein, nach Osten wie nach Norden. Der Übergang
-  liegt immer im offenen Meer, die andere Küste ist von dort schon zu sehen. Einmal herum sind es 2,4 km, dafür braucht man ein Boot. Der Boden selbst
+  liegt immer im offenen Meer, die andere Küste ist von dort schon zu sehen. Einmal herum sind es je nach Weltgröße 2,4 bis 6,4 km, dafür braucht man ein Boot. Der Boden selbst
   bleibt eben, eine echte Kugel würde Bauen, Graben und Statik unmöglich machen. Mitspieler und Tiere jenseits der Linie sieht man erst nach dem Übertritt.
 - Im Tiefen schwimmt man auf der Stelle an der Oberfläche, Boote brauchen 1,3 m Wasser, Beute treibt. E am Ufer trinkt und schöpft Wasser.
 - Gebäude dürfen am Hang teilweise im Boden stecken. Am Steilhang ab etwa 40 Grad wächst nichts.
@@ -167,7 +167,11 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   entsteht dieselbe Welt noch einmal. Eigene Wörter wie `MIDGARD` gehen auch.
 - Gleicher Code heißt gleiche Welt nur bei gleicher Spielversion. Neue Biome ändern die Karte, neue Rohstoffe oder Tiere kommen
   dazu, ohne vorhandene zu verschieben. **Änderungen an `OWGWorldGenerator` oder `Biomes.json` verändern bestehende Welten.**
-- 12 x 12 Kacheln zu 200 m, ringsum Meer, kalt an beiden Polen, heiß am Äquator in der Mitte, ein Fluss vom Gebirge zum Meer.
+- **Größe nach Spielerzahl (vom Nutzer entschieden):** Beim Erzeugen berechnet der Server aus den Spielerplätzen die Seitenlänge und schreibt sie in den
+  Spielstand. Wurzel aus (Plätze x `WorldTilesPerPlayer`) plus Meer, mindestens 2,4 km (bis 20 Plätze), höchstens 6,4 km (ab etwa 180).
+  50 Plätze ergeben 3,6 km, 100 Plätze 5,2 km. Wer die Plätze später ändert, behält seine Welt. Gleicher Code mit anderer Größe ist eine andere Welt.
+  In großen Welten kommt jedes Biom mehrmals vor, Flüsse und Tiere entsprechend mehr.
+- Kacheln zu 200 m, ringsum Meer, kalt an beiden Polen, heiß am Äquator in der Mitte, ein Fluss vom Gebirge zum Meer.
 - Jedes Biom hat eigene Bäume, Rohstoffe und Tiere, jedes Tier eigene Beute. Rezepte dürfen eine Gattung verlangen
   (`Group` in `Items.json`), z. B. `Wood` für jedes Holz oder `RawMeat` für jedes Fleisch.
 

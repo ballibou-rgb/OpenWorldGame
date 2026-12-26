@@ -48,7 +48,17 @@ private:
 		FName Texture;
 	};
 
-	void BuildTile(int32 Tile);
+	enum class EDetail : uint8
+	{
+		None,
+		Coarse,
+		Fine
+	};
+
+	void CreateTiles();
+	/** Der Server baut alles fein, der Client nur die Umgebung. Auf grober Landschaft kann niemand stehen. */
+	EDetail GetWantedDetail(int32 Tile) const;
+	void BuildTile(int32 Tile, bool bFine);
 	void BuildWater();
 	/** Kueste der gegenueberliegenden Seite */
 	void BuildBeyond();
@@ -69,6 +79,7 @@ private:
 	TArray<TObjectPtr<UProceduralMeshComponent>> Tiles;
 	/** Je Kachel: was zu welchem Abschnitt des Netzes gehoert */
 	TArray<TArray<FGround>> Sections;
+	TArray<EDetail> Details;
 
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> Water;

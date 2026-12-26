@@ -10,11 +10,41 @@ namespace
 {
 	TArray<FName> GTiles;
 	int32 GRevision = 0;
+	int32 GSideTiles = OWGBiomeMap::MinSide;
 	const TCHAR* const OutsideBiome = TEXT("Ocean");
 }
 
-void OWGBiomeMap::Generate(const FString& WorldCode)
+int32 OWGBiomeMap::ComputeSide(int32 Players)
 {
+	// Jeder Spieler bekommt gleich viel Land, dazu ringsum eine Kachel Meer.
+	const double Land = FMath::Max(1, Players) * double(OWGSettings::Get(TEXT("WorldTilesPerPlayer")));
+	const int32 Side = FMath::CeilToInt32(FMath::Sqrt(Land)) + 2;
+	return FMath::Clamp(Side + Side % 2, MinSide, MaxSide);
+}
+
+int32 OWGBiomeMap::GetSide()
+{
+	return GSideTiles;
+}
+
+int32 OWGBiomeMap::GetTileCount()
+{
+	return GSideTiles * GSideTiles;
+}
+
+double OWGBiomeMap::GetHalfSize()
+{
+	return GSideTiles * TileSize * 0.5;
+}
+
+double OWGBiomeMap::GetMapCellSize()
+{
+	return GSideTiles * TileSize / MapSide;
+}
+
+void OWGBiomeMap::Generate(const FString& WorldCode, int32 Side)
+{
+	GSideTiles = FMath::Clamp(Side + Side % 2, MinSide, MaxSide);
 	TArray<FOWGBiomeSpec> Biomes;
 	UOWGDataSubsystem::Get().Biomes->ForeachRow<FOWGBiomeRow>(TEXT("Generate"), [&](const FName& Name, const FOWGBiomeRow& Row)
 	{
@@ -23,7 +53,7 @@ void OWGBiomeMap::Generate(const FString& WorldCode)
 		Spec.Temperature = Row.Temperature;
 		Spec.Layout = Row.Layout;
 	});
-	GTiles = OWGWorldGenerator::GenerateTiles(WorldCode, Biomes, TilesX, TilesY);
+	GTiles = OWGWorldGenerator::GenerateTiles(WorldCode, Biomes, GSideTiles, GSideTiles);
 	TArray<OWGLand::FShape> Shapes;
 	for (const FName Tile : GTiles)
 	{
@@ -32,14 +62,14 @@ void OWGBiomeMap::Generate(const FString& WorldCode)
 		Shape.Base = Row->Height;
 		Shape.Relief = Row->Relief;
 	}
-	OWGLand::Generate(OWGWeather::MakeSeed(WorldCode), Shapes, TilesX, TilesY, TileSize);
+	OWGLand::Generate(OWGWeather::MakeSeed(WorldCode), Shapes, GSideTiles, GSideTiles, TileSize);
 	++GRevision;
 }
 
 FVector OWGBiomeMap::Wrap(const FVector& Location)
 {
 	auto Into = [](double Value, double Half) { return Value - FMath::FloorToDouble((Value + Half) / (Half * 2.0)) * Half * 2.0; };
-	return FVector(Into(Location.X, HalfWidth), Into(Location.Y, HalfHeight), Location.Z);
+	return FVector(Into(Location.X, GetHalfSize()), Into(Location.Y, GetHalfSize()), Location.Z);
 }
 
 int32 OWGBiomeMap::GetRevision()
@@ -49,7 +79,7 @@ int32 OWGBiomeMap::GetRevision()
 
 FVector OWGBiomeMap::GetTileCenter(int32 Tile)
 {
-	return FVector((Tile % TilesX - (TilesX - 1) * 0.5) * TileSize, (Tile / TilesX - (TilesY - 1) * 0.5) * TileSize, 0.0);
+	return FVector((Tile % GSideTiles - (GSideTiles - 1) * 0.5) * TileSize, (Tile / GSideTiles - (GSideTiles - 1) * 0.5) * TileSize, 0.0);
 }
 
 FName OWGBiomeMap::GetBiomeOfTile(int32 Tile)
@@ -74,9 +104,9 @@ FName OWGBiomeMap::GetBiomeAt(const FVector& Location)
 {
 	// Leicht verbogen, sonst waeren alle Grenzen schnurgerade
 	const FVector Bent = OWGLand::Bend(Location);
-	const double GridX = Bent.X / TileSize + TilesX * 0.5;
-	const double GridY = Bent.Y / TileSize + TilesY * 0.5;
-	auto GetTile = [](int32 X, int32 Y) { return X >= 0 && X < TilesX && Y >= 0 && Y < TilesY ? GetBiomeOfTile(Y * TilesX + X) : FName(OutsideBiome); };
+	const double GridX = Bent.X / TileSize + GSideTiles * 0.5;
+	const double GridY = Bent.Y / TileSize + GSideTiles * 0.5;
+	auto GetTile = [](int32 X, int32 Y) { return X >= 0 && X < GSideTiles && Y >= 0 && Y < GSideTiles ? GetBiomeOfTile(Y * GSideTiles + X) : FName(OutsideBiome); };
 	const FName Biome = GetTile(FMath::FloorToInt32(GridX), FMath::FloorToInt32(GridY));
 
 	// An der Kueste reicht das Land bis in die Wasserkachel hinein. Dort gilt das Biom des Landes nebenan.
@@ -113,7 +143,7 @@ const FOWGBiomeRow* OWGBiomeMap::FindBiome(FName Biome)
 FVector OWGBiomeMap::GetMapCellCenter(int32 Cell)
 {
 	constexpr double Middle = (MapSide - 1) * 0.5;
-	return FVector((Cell % MapSide - Middle) * MapCellSize, (Cell / MapSide - Middle) * MapCellSize, 0.0);
+	return FVector((Cell % MapSide - Middle) * GetMapCellSize(), (Cell / MapSide - Middle) * GetMapCellSize(), 0.0);
 }
 
 bool OWGBiomeMap::IsExplored(const TArray<uint8>& Explored, int32 Cell)
@@ -128,9 +158,11 @@ bool OWGBiomeMap::Explore(TArray<uint8>& Explored, const FVector& Location, doub
 		Explored.SetNumZeroed(MapSide * MapSide / 8);
 	}
 	bool bNew = false;
+	// In grossen Welten sind die Felder groesser. Das eigene soll trotzdem immer aufgehen.
+	const double Reach = FMath::Max(Radius, GetMapCellSize() * 0.75);
 	for (int32 Cell = 0; Cell < MapSide * MapSide; ++Cell)
 	{
-		if (!IsExplored(Explored, Cell) && FVector::Dist2D(GetMapCellCenter(Cell), Location) < Radius)
+		if (!IsExplored(Explored, Cell) && FVector::Dist2D(GetMapCellCenter(Cell), Location) < Reach)
 		{
 			Explored[Cell / 8] |= uint8(1 << (Cell % 8));
 			bNew = true;

@@ -173,8 +173,8 @@ void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFil
 	const double Depth = OWGLand::GetDepth(Center);
 	const bool bRock = Depth > OWGSettings::Get(TEXT("EarthDepthMeters")) * 100.0;
 	FString Problem;
-	if (FMath::Abs(Center.X) > OWGBiomeMap::TilesX * OWGBiomeMap::TileSize * 0.5 - MapEdge
-		|| FMath::Abs(Center.Y) > OWGBiomeMap::TilesY * OWGBiomeMap::TileSize * 0.5 - MapEdge)
+	if (FMath::Abs(Center.X) > OWGBiomeMap::GetHalfSize() - MapEdge
+		|| FMath::Abs(Center.Y) > OWGBiomeMap::GetHalfSize() - MapEdge)
 	{
 		Problem = TEXT("Hier läuft die Welt zusammen. Grab ein paar Schritte weiter.");
 	}

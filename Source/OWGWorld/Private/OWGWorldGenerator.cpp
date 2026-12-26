@@ -104,13 +104,17 @@ TArray<FName> OWGWorldGenerator::GenerateTiles(const FString& Code, const TArray
 	auto IsShore = [&](int32 X, int32 Y) { return X == 1 || X == Width - 2 || Y == 1 || Y == Height - 2; };
 
 	// 1. Jedes Biom bekommt einen Mittelpunkt: in der Hoehe nach Temperatur, seitlich zufaellig, mit Abstand zu den anderen.
+	//    In grossen Welten kommt jedes Biom mehrmals vor, die Gebiete bleiben aehnlich gross.
+	constexpr int32 LandPerRound = 160;
+	const int32 Rounds = FMath::Max(1, (Width - 2) * (Height - 2) / LandPerRound);
 	TArray<FCenter> Centers;
-	for (int32 Rank = 0; Rank < Regions.Num(); ++Rank)
+	for (int32 Step = 0; Step < Regions.Num() * Rounds; ++Step)
 	{
+		const int32 Rank = Step % Regions.Num();
 		const bool bCoast = Regions[Rank].Layout == EOWGBiomeLayout::Coast;
 		// Die Welt ist rund: Pole im Norden und Sueden, in der Mitte der Aequator. Abwechselnd auf beide Haelften verteilt.
 		const int32 FromPole = (Rank * ((Height - 3) / 2) + Regions.Num() / 2) / FMath::Max(1, Regions.Num() - 1);
-		const int32 ClimateY = Rank % 2 == 0 ? 1 + FromPole : Height - 2 - FromPole;
+		const int32 ClimateY = (Rank + Step / Regions.Num()) % 2 == 0 ? 1 + FromPole : Height - 2 - FromPole;
 		FCenter Best;
 		int32 BestScore = -1;
 		auto Consider = [&](int32 X, int32 Y)
@@ -134,7 +138,7 @@ TArray<FName> OWGWorldGenerator::GenerateTiles(const FString& Code, const TArray
 		for (int32 Attempt = 0; Attempt < 10; ++Attempt)
 		{
 			const int32 X = bCoast ? (Random.Next(2) == 0 ? 1 : Width - 2) : 1 + Random.Next(Width - 2);
-			Consider(X, ClimateY + Random.Next(3) - 1);
+			Consider(X, ClimateY + Random.Next(Height / 4) - Height / 8);
 		}
 		if (BestScore <= 0)
 		{
@@ -170,75 +174,77 @@ TArray<FName> OWGWorldGenerator::GenerateTiles(const FString& Code, const TArray
 	}
 
 	// 3. Der Fluss: guenstigster Weg von der Quelle zum weiter entfernten Ufer. Zufaellige Kosten lassen ihn schlaengeln.
-	const FCenter* Source = Centers.FindByPredicate([&](const FCenter& Center) { return Center.Biome == RiverSource; });
-	if (!Source || River.IsNone())
+	for (const FCenter& Source : Centers)
 	{
-		return Tiles;
-	}
-	const int32 MouthX = Source->X * 2 < Width ? Width - 1 : 0;
-	const int32 Unreached = MAX_int32;
-	TArray<int32> Cost;
-	TArray<int32> Reached;
-	TArray<int32> Previous;
-	TArray<bool> Done;
-	for (int32 Tile = 0; Tile < Tiles.Num(); ++Tile)
-	{
-		Cost.Add(1 + Random.Next(6));
-		Reached.Add(Unreached);
-		Previous.Add(INDEX_NONE);
-		Done.Add(false);
-	}
-	Reached[TileAt(Source->X, Source->Y)] = 0;
-	int32 Mouth = INDEX_NONE;
-	while (Mouth == INDEX_NONE)
-	{
-		int32 Current = INDEX_NONE;
+		if (Source.Biome != RiverSource || River.IsNone())
+		{
+			continue;
+		}
+		const int32 MouthX = Source.X * 2 < Width ? Width - 1 : 0;
+		const int32 Unreached = MAX_int32;
+		TArray<int32> Cost;
+		TArray<int32> Reached;
+		TArray<int32> Previous;
+		TArray<bool> Done;
 		for (int32 Tile = 0; Tile < Tiles.Num(); ++Tile)
 		{
-			if (!Done[Tile] && Reached[Tile] != Unreached && (Current == INDEX_NONE || Reached[Tile] < Reached[Current]))
+			Cost.Add(1 + Random.Next(6));
+			Reached.Add(Unreached);
+			Previous.Add(INDEX_NONE);
+			Done.Add(false);
+		}
+		Reached[TileAt(Source.X, Source.Y)] = 0;
+		int32 Mouth = INDEX_NONE;
+		while (Mouth == INDEX_NONE)
+		{
+			int32 Current = INDEX_NONE;
+			for (int32 Tile = 0; Tile < Tiles.Num(); ++Tile)
 			{
-				Current = Tile;
+				if (!Done[Tile] && Reached[Tile] != Unreached && (Current == INDEX_NONE || Reached[Tile] < Reached[Current]))
+				{
+					Current = Tile;
+				}
 			}
-		}
-		if (Current == INDEX_NONE)
-		{
-			break;
-		}
-		Done[Current] = true;
-		const int32 X = Current % Width;
-		const int32 Y = Current / Width;
-		if (X == MouthX)
-		{
-			Mouth = Current;
-			break;
-		}
+			if (Current == INDEX_NONE)
+			{
+				break;
+			}
+			Done[Current] = true;
+			const int32 X = Current % Width;
+			const int32 Y = Current / Width;
+			if (X == MouthX)
+			{
+				Mouth = Current;
+				break;
+			}
 
-		const int32 StepX[] = { 1, -1, 0, 0 };
-		const int32 StepY[] = { 0, 0, 1, -1 };
-		for (int32 Step = 0; Step < 4; ++Step)
-		{
-			const int32 NextX = X + StepX[Step];
-			const int32 NextY = Y + StepY[Step];
-			// Mittelpunkte bleiben frei, damit kein Biom im Fluss verschwindet.
-			const bool bBlocked = Centers.ContainsByPredicate(
-				[&](const FCenter& Center) { return Center.X == NextX && Center.Y == NextY; });
-			if ((!IsLand(NextX, NextY) && !(NextX == MouthX && NextY >= 1 && NextY <= Height - 2)) || bBlocked)
+			const int32 StepX[] = { 1, -1, 0, 0 };
+			const int32 StepY[] = { 0, 0, 1, -1 };
+			for (int32 Step = 0; Step < 4; ++Step)
 			{
-				continue;
-			}
-			const int32 Next = TileAt(NextX, NextY);
-			if (Reached[Current] + Cost[Next] < Reached[Next])
-			{
-				Reached[Next] = Reached[Current] + Cost[Next];
-				Previous[Next] = Current;
+				const int32 NextX = X + StepX[Step];
+				const int32 NextY = Y + StepY[Step];
+				// Mittelpunkte bleiben frei, damit kein Biom im Fluss verschwindet.
+				const bool bBlocked = Centers.ContainsByPredicate(
+					[&](const FCenter& Center) { return Center.X == NextX && Center.Y == NextY; });
+				if ((!IsLand(NextX, NextY) && !(NextX == MouthX && NextY >= 1 && NextY <= Height - 2)) || bBlocked)
+				{
+					continue;
+				}
+				const int32 Next = TileAt(NextX, NextY);
+				if (Reached[Current] + Cost[Next] < Reached[Next])
+				{
+					Reached[Next] = Reached[Current] + Cost[Next];
+					Previous[Next] = Current;
+				}
 			}
 		}
-	}
-	for (int32 Tile = Mouth; Tile != INDEX_NONE; Tile = Previous[Tile])
-	{
-		if (Previous[Tile] != INDEX_NONE && Tile != Mouth)
+		for (int32 Tile = Mouth; Tile != INDEX_NONE; Tile = Previous[Tile])
 		{
-			Tiles[Tile] = River;
+			if (Previous[Tile] != INDEX_NONE && Tile != Mouth)
+			{
+				Tiles[Tile] = River;
+			}
 		}
 	}
 

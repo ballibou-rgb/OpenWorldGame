@@ -57,17 +57,6 @@ AOWGTestArena::AOWGTestArena()
 
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
-	using namespace OWGBiomeMap;
-
-	for (int32 Index = 0; Index < TileCount; ++Index)
-	{
-		UProceduralMeshComponent* Tile = CreateDefaultSubobject<UProceduralMeshComponent>(*FString::Printf(TEXT("Tile%d"), Index));
-		Tile->SetupAttachment(RootComponent);
-		Tile->SetRelativeLocation(GetTileCenter(Index));
-		Tile->SetCollisionProfileName(TEXT("BlockAll"));
-		Tiles.Add(Tile);
-	}
-
 	Water = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Water"));
 	Water->SetupAttachment(RootComponent);
 	Water->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -133,9 +122,9 @@ void AOWGTestArena::BeginPlay()
 void AOWGTestArena::SetHole(const FIntVector& Chunk, bool bHole)
 {
 	constexpr int32 Side = FieldsPerTile;
-	const int32 X = Chunk.X + OWGBiomeMap::TilesX * Side / 2;
-	const int32 Y = Chunk.Y + OWGBiomeMap::TilesY * Side / 2;
-	if (X < 0 || Y < 0 || X >= OWGBiomeMap::TilesX * Side || Y >= OWGBiomeMap::TilesY * Side)
+	const int32 X = Chunk.X + OWGBiomeMap::GetSide() * Side / 2;
+	const int32 Y = Chunk.Y + OWGBiomeMap::GetSide() * Side / 2;
+	if (X < 0 || Y < 0 || X >= OWGBiomeMap::GetSide() * Side || Y >= OWGBiomeMap::GetSide() * Side)
 	{
 		return;
 	}
@@ -155,7 +144,7 @@ void AOWGTestArena::SetHole(const FIntVector& Chunk, bool bHole)
 		bOpen |= HoleChunks.Contains(OWGTerrain::GetId(FIntVector(Chunk.X, Chunk.Y, Z)));
 	}
 
-	const int32 Tile = Y / Side * OWGBiomeMap::TilesX + X / Side;
+	const int32 Tile = Y / Side * OWGBiomeMap::GetSide() + X / Side;
 	TArray<uint32>& Rows = Holes.FindOrAdd(Tile);
 	if (Rows.IsEmpty())
 	{
@@ -170,9 +159,66 @@ void AOWGTestArena::SetHole(const FIntVector& Chunk, bool bHole)
 	}
 }
 
+void AOWGTestArena::CreateTiles()
+{
+	const int32 Count = OWGBiomeMap::GetTileCount();
+	while (Tiles.Num() < Count)
+	{
+		// Fester Name und Netzadresse: Der Server nennt in den Bewegungen, auf welchem Bauteil eine Figur steht.
+		UProceduralMeshComponent* Tile = NewObject<UProceduralMeshComponent>(this, FName(*FString::Printf(TEXT("Tile%d"), Tiles.Num())));
+		Tile->SetNetAddressable();
+		Tile->SetupAttachment(RootComponent);
+		Tile->SetCollisionProfileName(TEXT("BlockAll"));
+		Tile->RegisterComponent();
+		Tiles.Add(Tile);
+	}
+	for (int32 Index = 0; Index < Tiles.Num(); ++Index)
+	{
+		Tiles[Index]->ClearAllMeshSections();
+		Tiles[Index]->SetRelativeLocation(OWGBiomeMap::GetTileCenter(FMath::Min(Index, Count - 1)));
+	}
+	Sections.Reset();
+	Sections.SetNum(Tiles.Num());
+	Details.Init(EDetail::None, Count);
+}
+
+AOWGTestArena::EDetail AOWGTestArena::GetWantedDetail(int32 Tile) const
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return EDetail::Fine;
+	}
+	// Zwei Grenzen, damit eine Kachel nicht staendig wechselt, wenn jemand genau am Rand steht
+	constexpr double FineDistance = 80000.0;
+	constexpr double CoarseDistance = 110000.0;
+	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	const APawn* Pawn = Viewer ? Viewer->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return EDetail::Coarse;
+	}
+	const double Distance = FVector::Dist2D(OWGBiomeMap::GetTileCenter(Tile), Pawn->GetActorLocation());
+	return Distance < (Details[Tile] == EDetail::Fine ? CoarseDistance : FineDistance) ? EDetail::Fine : EDetail::Coarse;
+}
+
 float AOWGTestArena::GetProgress() const
 {
-	return BuiltRevision == 0 || BuiltRevision != OWGBiomeMap::GetRevision() ? 0.f : 1.f - float(ChangedTiles.Num()) / float(Tiles.Num());
+	if (BuiltRevision == 0 || BuiltRevision != OWGBiomeMap::GetRevision())
+	{
+		return 0.f;
+	}
+	// Es zaehlt die Umgebung. Hat die Figur noch keinen Platz, die ganze Welt.
+	int32 Fine = 0;
+	int32 FineReady = 0;
+	int32 Ready = 0;
+	for (int32 Tile = 0; Tile < Details.Num(); ++Tile)
+	{
+		const bool bFine = GetWantedDetail(Tile) == EDetail::Fine;
+		Fine += bFine ? 1 : 0;
+		FineReady += bFine && Details[Tile] == EDetail::Fine ? 1 : 0;
+		Ready += Details[Tile] != EDetail::None ? 1 : 0;
+	}
+	return Fine > 0 ? float(FineReady) / float(Fine) : float(Ready) / float(FMath::Max(1, Details.Num()));
 }
 
 void AOWGTestArena::RebuildGround(int32 MaxTiles)
@@ -181,6 +227,7 @@ void AOWGTestArena::RebuildGround(int32 MaxTiles)
 	{
 		BuiltRevision = OWGBiomeMap::GetRevision();
 		BuiltWater = -1;
+		CreateTiles();
 		if (GetNetMode() != NM_DedicatedServer)
 		{
 			Holes.Reset();
@@ -191,35 +238,33 @@ void AOWGTestArena::RebuildGround(int32 MaxTiles)
 			}
 			BuildBeyond();
 		}
-		for (int32 Tile = 0; Tile < Tiles.Num(); ++Tile)
-		{
-			ChangedTiles.Add(Tile);
-		}
 	}
 	if (BuiltRevision == 0)
 	{
 		return; // Noch keine Karte
 	}
-	bRecolor |= !ChangedTiles.IsEmpty();
+
 	const APlayerController* Viewer = GetNetMode() == NM_DedicatedServer ? nullptr : GetWorld()->GetFirstPlayerController();
 	const APawn* Pawn = Viewer ? Viewer->GetPawn() : nullptr;
 	const FVector Here = Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector;
-	for (int32 Count = 0; Count < MaxTiles && !ChangedTiles.IsEmpty(); ++Count)
+	TArray<TPair<double, int32>> Waiting;
+	for (int32 Tile = 0; Tile < Details.Num(); ++Tile)
 	{
-		int32 Next = INDEX_NONE;
-		double NextDistance = TNumericLimits<double>::Max();
-		for (const int32 Tile : ChangedTiles)
+		if (Details[Tile] != GetWantedDetail(Tile) || ChangedTiles.Contains(Tile))
 		{
-			const double Distance = FVector::Dist2D(OWGBiomeMap::GetTileCenter(Tile), Here);
-			if (Distance < NextDistance)
-			{
-				Next = Tile;
-				NextDistance = Distance;
-			}
+			Waiting.Add(TPair<double, int32>(FVector::Dist2D(OWGBiomeMap::GetTileCenter(Tile), Here), Tile));
 		}
-		ChangedTiles.Remove(Next);
-		BuildTile(Next);
 	}
+	Waiting.Sort([](const TPair<double, int32>& First, const TPair<double, int32>& Second) { return First.Key < Second.Key; });
+	for (int32 Index = 0; Index < FMath::Min(MaxTiles, Waiting.Num()); ++Index)
+	{
+		const int32 Tile = Waiting[Index].Value;
+		ChangedTiles.Remove(Tile);
+		Details[Tile] = GetWantedDetail(Tile);
+		BuildTile(Tile, Details[Tile] == EDetail::Fine);
+		bRecolor = true;
+	}
+
 	if (BuiltWater != OWGLand::GetWaterRevision())
 	{
 		BuiltWater = OWGLand::GetWaterRevision();
@@ -238,8 +283,10 @@ FName AOWGTestArena::GetGroundAt(const FOWGBiomeRow& Biome, const FVector& Locat
 	return OWGLand::GetNormal(Location.X, Location.Y).Z < SteepNormal ? FName(TEXT("Rock_Granite")) : Biome.Ground;
 }
 
-void AOWGTestArena::BuildTile(int32 Tile)
+void AOWGTestArena::BuildTile(int32 Tile, bool bFine)
 {
+	// In der Ferne genuegt ein Fuenfundzwanzigstel der Dreiecke, ohne Kollision und ohne Loecher.
+	const int32 Stride = bFine ? 1 : 5;
 	constexpr int32 PointsPerSide = CellsPerTile + 1;
 	struct FSection
 	{
@@ -254,20 +301,19 @@ void AOWGTestArena::BuildTile(int32 Tile)
 	const FVector Corner = Center - FVector(OWGBiomeMap::TileSize * 0.5, OWGBiomeMap::TileSize * 0.5, 0.0);
 	const TArray<uint32>* Rows = Holes.Find(Tile);
 	const bool bServer = GetNetMode() == NM_DedicatedServer;
-	Sections.SetNum(Tiles.Num());
 
-	for (int32 Y = 0; Y < CellsPerTile; ++Y)
+	for (int32 Y = 0; Y < CellsPerTile; Y += Stride)
 	{
-		for (int32 X = 0; X < CellsPerTile; ++X)
+		for (int32 X = 0; X < CellsPerTile; X += Stride)
 		{
-			if (Rows && !Rows->IsEmpty() && ((*Rows)[Y / CellsPerField] & (1u << (X / CellsPerField))))
+			if (bFine && Rows && !Rows->IsEmpty() && ((*Rows)[Y / CellsPerField] & (1u << (X / CellsPerField))))
 			{
 				continue;
 			}
 			FGround Ground;
 			if (!bServer)
 			{
-				const FVector Middle = Corner + FVector((X + 0.5) * OWGLand::Spacing, (Y + 0.5) * OWGLand::Spacing, 0.0);
+				const FVector Middle = Corner + FVector((X + Stride * 0.5) * OWGLand::Spacing, (Y + Stride * 0.5) * OWGLand::Spacing, 0.0);
 				Ground.Biome = OWGBiomeMap::GetBiomeAt(Middle);
 				const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(Ground.Biome);
 				Ground.Texture = Biome ? GetGroundAt(*Biome, Middle) : FName();
@@ -294,8 +340,8 @@ void AOWGTestArena::BuildTile(int32 Tile)
 			};
 			// Dieselbe Diagonale wie in OWGLand::GetHeight
 			const int32 Near = GetVertex(X, Y);
-			const int32 Far = GetVertex(X + 1, Y + 1);
-			for (const int32 Vertex : { Near, Far, GetVertex(X + 1, Y), Near, GetVertex(X, Y + 1), Far })
+			const int32 Far = GetVertex(X + Stride, Y + Stride);
+			for (const int32 Vertex : { Near, Far, GetVertex(X + Stride, Y), Near, GetVertex(X, Y + Stride), Far })
 			{
 				Part.Triangles.Add(Vertex);
 			}
@@ -307,7 +353,7 @@ void AOWGTestArena::BuildTile(int32 Tile)
 	for (int32 Index = 0; Index < Parts.Num(); ++Index)
 	{
 		Tiles[Tile]->CreateMeshSection(Index, Parts[Index].Vertices, Parts[Index].Triangles, Parts[Index].Normals,
-			TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), /*bCreateCollision*/ true);
+			TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>(), /*bCreateCollision*/ bFine);
 		Sections[Tile].Add(Parts[Index].Ground);
 	}
 }
@@ -368,7 +414,7 @@ void AOWGTestArena::BuildWater()
 		return;
 	}
 	// Ausserhalb der Welt geht das Meer bis zum Horizont weiter.
-	constexpr double Horizon = 600000.0;
+	constexpr double Horizon = 1000000.0;
 	Quads.Add(-Horizon, -Horizon, Horizon, -Edge);
 	Quads.Add(-Horizon, Edge, Horizon, Horizon);
 	Quads.Add(-Horizon, -Edge, -Edge, Edge);
@@ -384,7 +430,7 @@ void AOWGTestArena::BuildBeyond()
 	constexpr double Step = 1600.0;
 	constexpr double Reach = 100000.0;
 	constexpr double SeenDepth = -600.0; // tiefer verdeckt es das Wasser
-	const int32 Side = FMath::RoundToInt32((OWGBiomeMap::HalfWidth + Reach) * 2.0 / Step);
+	const int32 Side = FMath::RoundToInt32((OWGBiomeMap::GetHalfSize() + Reach) * 2.0 / Step);
 	auto GetHeight = [](const FVector& Location)
 	{
 		const FVector There = OWGBiomeMap::Wrap(Location);
@@ -402,10 +448,10 @@ void AOWGTestArena::BuildBeyond()
 	{
 		for (int32 X = 0; X < Side; ++X)
 		{
-			const FVector Corner(X * Step - OWGBiomeMap::HalfWidth - Reach, Y * Step - OWGBiomeMap::HalfHeight - Reach, 0.0);
+			const FVector Corner(X * Step - OWGBiomeMap::GetHalfSize() - Reach, Y * Step - OWGBiomeMap::GetHalfSize() - Reach, 0.0);
 			const FVector Middle = Corner + FVector(Step * 0.5, Step * 0.5, 0.0);
 			const FVector Offsets[] = { FVector(0.0, 0.0, 0.0), FVector(Step, Step, 0.0), FVector(Step, 0.0, 0.0), FVector(0.0, Step, 0.0) };
-			const bool bInside = FMath::Abs(Middle.X) < OWGBiomeMap::HalfWidth && FMath::Abs(Middle.Y) < OWGBiomeMap::HalfHeight;
+			const bool bInside = FMath::Abs(Middle.X) < OWGBiomeMap::GetHalfSize() && FMath::Abs(Middle.Y) < OWGBiomeMap::GetHalfSize();
 			if (bInside || GetHeight(Middle) < SeenDepth)
 			{
 				continue;
@@ -490,7 +536,7 @@ void AOWGTestArena::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	constexpr int32 TilesPerFrame = 3;
+	constexpr int32 TilesPerFrame = 2;
 	RebuildGround(TilesPerFrame);
 	const int32 Season = int32(WorldState->GetSeason());
 	if (bRecolor || ShownSeason != Season)

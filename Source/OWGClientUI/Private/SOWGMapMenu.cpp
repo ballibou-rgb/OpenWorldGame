@@ -73,7 +73,7 @@ int32 SOWGMap::OnPaint(const FPaintArgs&, const FGeometry& AllottedGeometry, con
 
 	auto DrawMarker = [&](const FVector& Location, float Size, const FLinearColor& Color)
 	{
-		constexpr double WorldSize = OWGBiomeMap::MapSide * OWGBiomeMap::MapCellSize;
+		const double WorldSize = OWGBiomeMap::GetHalfSize() * 2.0;
 		const float X = float((Location.X / WorldSize + 0.5) * MapPixels);
 		const float Y = float((Location.Y / WorldSize + 0.5) * MapPixels);
 		DrawBox(X - Size * 0.5f - 2.f, Y - Size * 0.5f - 2.f, Size + 4.f, FLinearColor(0.f, 0.f, 0.f), LayerId + 2);

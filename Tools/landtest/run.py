@@ -2,7 +2,7 @@
 """Fuehrt Weltgenerator, Gelaende und Wasser ohne Engine wirklich aus. 
 
 run.py [ANZAHL_WELTEN]          pruefen
-run.py --karte WELTCODE BILD.png  Karte einer Welt zeichnen
+run.py --karte WELTCODE BILD.png [KACHELN]  Karte einer Welt zeichnen, KACHELN je Seite: 12 bis 32
 """
 import json
 import re
@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as name:
         + "};\n", "utf-8")
     subprocess.run([compiler, "-std=c++20", "-O2", "-Wall", "-Wno-unused-variable", "-Wno-range-loop-construct", *map(str, folder.glob("*.cpp")), "-o", str(folder / "test")], check=True)
     if sys.argv[1:2] == ["--karte"]:
-        subprocess.run([str(folder / "test"), sys.argv[2], str(folder / "punkte")], check=True)
+        subprocess.run([str(folder / "test"), sys.argv[2], str(folder / "punkte"), *sys.argv[4:5]], check=True)
         points = [tuple(map(int, line.split())) for line in (folder / "punkte").read_text().splitlines()]
         draw(points, [tuple(bytes.fromhex(row["Color"])) for row in rows], sys.argv[3])
         print(f"Karte: {sys.argv[3]}")
