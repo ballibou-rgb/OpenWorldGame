@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prueft Zentrale und Agent zusammen mit einem nachgemachten Spielserver, ohne Engine und ohne systemd. Dauert etwa eine Minute."""
+"""Prueft Verwaltung und Systemserver zusammen mit einem nachgemachten Spielserver, ohne Engine und ohne systemd. Dauert etwa eine Minute."""
 import http.client
 import json
 import os
@@ -84,13 +84,14 @@ def expect(what, value):
 
 
 def main():
-    import agent as agent_module
+    import systemserver as agent_module
     import zentrale
     import zentrale_kern
     import zentrale_web
     from regeln import Problem, make_pass, read_pass
     # Schneller als im Betrieb, damit der Test nicht ewig dauert
     agent_module.WARN_SECONDS, agent_module.LOCK_WARN_SECONDS, agent_module.OFFLINE_SECONDS, agent_module.REFUSED_SECONDS = 2, 1, 2, 1
+    zentrale_kern.RUN_SECONDS = 3
 
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
@@ -114,6 +115,13 @@ def main():
                 raise SystemExit(f"FEHLER: {path} lieferte {code} {answer}")
             return answer
 
+        def rejected(values):
+            try:
+                kern.create_server(1, "Drei", values)
+            except Problem:
+                return True
+            return False
+
         # --- Konten und Keys
         api("/v1/register", {"email": "eins@example.com", "password": "kurz"}, status=400)
         for user in ("eins", "zwei", "chef"):
@@ -136,12 +144,13 @@ def main():
         api("/v1/me", {}, "quatsch", 401)
 
         # --- Agent mit nachgemachtem Spielserver
-        host_token = kern.add_host("test", "127.0.0.1")
+        system_key = kern.add_host("test", "127.0.0.1")
         blocker = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         blocker.bind(("0.0.0.0", 0))
         first = blocker.getsockname()[1]
-        agent_config = {"ordner": str(folder / "a"), "befehl": [sys.executable, "-B", __file__, "--spiel"], "systemd": "prozess", "ports": [first, first + 20], "min_frei_mb": 0,
-                        "zentrale": base, "kennzeichen": host_token, "lausch_port": free_port()}
+        kern.change_host(1, "test", "127.0.0.1", first, min(first + 20, 65535), 10)
+        agent_config = {"ordner": str(folder / "a"), "befehl": [sys.executable, "-B", __file__, "--spiel"], "systemd": "prozess", "min_frei_mb": 0,
+                        "zentrale": base, "lausch_port": free_port()}
         agent = agent_module.Agent(agent_config)
         local = agent_module.ThreadingHTTPServer(("127.0.0.1", agent_config["lausch_port"]), agent_module.make_handler(agent))
         local.daemon_threads = True
@@ -151,17 +160,42 @@ def main():
         agent_module.repeat(0.3, agent.sync, stop)
 
         server_list = lambda: json.loads((folder / "servers.json").read_text())["servers"]
-        one = kern.create_server(1, "Eins", {"maxPlayers": 5})
-        wait("in der Zentrale angelegter Server erscheint in servers.json", lambda: [s for s in server_list() if s["name"] == "Eins"])
-        expect("belegter Port wird übersprungen", agent.state["servers"][one]["port"] > first)
+        # --- Systemserver: ohne Key und ohne Ja der Verwaltung passiert nichts
         (folder / "agent.json").write_text(json.dumps(agent_config))
-        ctl = lambda *args: subprocess.run([sys.executable, "-B", str(HERE / "owgctl"), *args], env={**os.environ, "OWG_AGENT": str(folder / "agent.json")}, capture_output=True, text=True, check=False)
-        result = ctl("erstellen", "Zwei", "maxPlayers=3")
-        expect("mit owgctl angelegt", result.returncode == 0)
+        ctl = lambda *args, **more: subprocess.run([sys.executable, "-B", str(HERE / "owgctl"), *args], env={**os.environ, "OWG_AGENT": str(folder / "agent.json")}, capture_output=True, text=True, check=False, **more)
+        one = kern.create_server(1, "Eins", {"maxPlayers": 5})
+        time.sleep(1)
+        expect("ohne Key startet kein Spielserver", not agent.state["servers"] and "wartet auf seinen Key" in ctl("liste").stdout)
+        try:
+            kern.choose_host()
+            raise SystemExit("FEHLER: ausgeschalteter Systemserver wurde gewählt")
+        except Problem:
+            print("ok   ein ausgeschalteter Systemserver bekommt keine Spielserver")
+        for wrong, reason in ((system_key[:-1] + ("0" if system_key[-1] != "0" else "1"), "richtig geschrieben"), (keys[0], "ungültig")):
+            expect(f"falscher Key: {reason}", reason in ctl("key", input=wrong).stderr and not agent.access)
+        with kern.transaction() as db:
+            db.execute("UPDATE host SET disabled = 1")
+        expect("gesperrt: die Verwaltung sagt nein", "NEIN" in ctl("key", input=system_key).stderr)
+        with kern.transaction() as db:
+            db.execute("UPDATE host SET disabled = 0")
+        expect("mit Key sagt sie ja", "JA" in ctl("key", input=system_key).stdout)
+        wait("in der Zentrale angelegter Server erscheint in servers.json", lambda: [s for s in server_list() if s["name"] == "Eins"])
+        api("/v1/agent/start", {"key": system_key, "run": "anderer"}, status=400)
+        print("ok   derselbe Key läuft nicht auf zwei Rechnern zugleich")
+        expect("belegter Port wird übersprungen", agent.state["servers"][one]["port"] > first)
+        expect("Spielserver legt nur die Verwaltung an", "nur in der Verwaltung" in ctl("erstellen", "Zwei").stderr)
+        full = kern.add_host("voll", "127.0.0.2", max_servers=1)
+        api("/v1/agent/start", {"key": full, "run": "x"})
+        with kern.transaction() as db:
+            db.execute("UPDATE host SET info = '{\"freeRamMb\": 999999}' WHERE name = 'voll'")
+        expect("die Verwaltung wählt den Systemserver mit dem meisten freien RAM", kern.choose_host() == 2)
+        filler = kern.create_server(2, "Füller", {})
+        expect("aber keinen, der voll ist", kern.choose_host() == 1)
+        two = kern.create_server(kern.choose_host(), "Zwei", {"maxPlayers": 3})
+        kern.change_server(filler, "Test", desired="deleted")
         wait("beide Server laufen mit verschiedenen Ports", lambda: len({s["port"] for s in server_list()}) == 2)
-        two = agent.find("Zwei")
         expect("Regeln kommen beim Server an", wait("Spielserver meldet sich", lambda: json.loads((folder / f"a/welten/{two}/stand").read_text()))["max"] == "3")
-        expect("ungültige Regel wird abgelehnt", ctl("erstellen", "Drei", "maxPlayers=9999").returncode != 0 and ctl("erstellen", "Drei", "ld_preload=x").returncode != 0)
+        expect("ungültige Regel wird abgelehnt", all(rejected(values) for values in ({"maxPlayers": 9999}, {"ld_preload": "x"})))
 
         counter = iter(range(10**6))
         world = lambda server: folder / "a/welten" / server
@@ -217,7 +251,7 @@ def main():
         wait("nach einer Erstattung fliegt der Spieler", lambda: not state(one)["players"] and "zurückgezogen" in state(one)["log"][-1])
 
         # --- Notpass
-        secret = agent_module.digest(host_token)
+        secret = agent_module.digest(agent.access)
         good = make_pass(secret, public["eins"], one, "none")
         expect("Notpass: echt, verfälscht, falscher Server", read_pass(secret, good, one) == (public["eins"], "none") and not read_pass(secret, good.replace("none", "operator"), one)
                and not read_pass(secret, good, two) and not read_pass(secret, make_pass(secret, public["eins"], one, "none", time.time() - 10**6), one))
@@ -238,16 +272,16 @@ def main():
         wait("freigegeben startet er wieder", lambda: len(server_list()) == 2)
         order(two, crash=True)
         wait("Absturz wird gemeldet", lambda: kern.row("SELECT state FROM server WHERE id = ?", two)[0] == "crashed")
-        ctl("neustart", "Zwei")
-        wait("Neustart von Hand hilft und kommt bei der Zentrale an", lambda: kern.row("SELECT state FROM server WHERE id = ?", two)[0] == "ready")
+        kern.change_server(two, "Test", restart=True)
+        wait("Neustart in der Verwaltung hilft", lambda: kern.row("SELECT state FROM server WHERE id = ?", two)[0] == "ready")
         backup = ctl("sichern", "Eins").stdout.strip()
         expect("Sicherung bei laufendem Server", (folder / "a/sicherungen" / one / backup).exists())
         expect("Zurückspielen nur bei gestopptem Server", ctl("zurueckspielen", "Eins", backup).returncode != 0)
         expect("Pfade außerhalb sind nicht möglich", ctl("zurueckspielen", "Eins", "../../../z/zentrale.db").returncode != 0)
-        ctl("stop", "Eins")
+        kern.change_server(one, "Test", desired="stopped")
         wait("gestoppt", lambda: agent.state["servers"][one]["state"] == "stopped")
         expect("zurückgespielt", ctl("zurueckspielen", "Eins", backup).returncode == 0)
-        ctl("loeschen", "Eins", "--ja")
+        kern.change_server(one, "Test", desired="deleted")
         wait("gelöscht, der Spielstand liegt im Papierkorb", lambda: one not in agent.state["servers"] and list((folder / "a/papierkorb").glob(f"{one}-*")))
         with kern.transaction() as db:
             db.execute("UPDATE server SET paid_until = 1 WHERE id = ?", (two,))
@@ -283,6 +317,30 @@ def main():
         api("/v1/shop/server/cancel", {"order": "M-1"}, "laden")
         wait("gekündigt geht er aus", lambda: agent.state["servers"][rented]["state"] == "stopped")
 
+        # --- Neuer Key, Neustart, Umzug
+        everything = "".join(path.read_text(errors="replace") for path in (*(folder / "a").rglob("*"), *(folder / "z").rglob("*")) if path.is_file())
+        expect("Key und Zugang sind nirgends gespeichert", not any(secret in everything for secret in (system_key, system_key.replace("-", "")[6:], agent.access)))
+        expect("aber die Datenbank kennt den Systemserver", kern.row("SELECT key_hash FROM host WHERE id = 1")[0] in everything)
+        kern.assign_owner(two, "", 0)
+        kern.change_server(two, "Test", locked=False)
+        wait("Spielserver läuft", lambda: agent.state["servers"][two]["state"] == "ready")
+        new_key = kern.renew_host_key(1)
+        wait("neuer Key: der Zugang endet sofort", lambda: not agent.access)
+        expect("der Spielserver läuft trotzdem weiter", agent.backend.state(two)[0] == "active")
+        expect("der alte Key gilt nicht mehr, der neue schon", ctl("key", input=system_key).returncode != 0 and ctl("key", input=new_key).returncode == 0)
+        restarted = agent_module.Agent(agent_config)
+        expect("nach einem Neustart will er den Key wieder", not restarted.access and not restarted.may_run())
+        expect("derselbe Rechner darf sofort wieder starten", restarted.sign_in(new_key) == "test")
+        wait("der vorige Lauf ist damit beendet", lambda: not agent.access)
+        ctl("key", input=new_key)
+        moved = agent_module.Agent({**agent_config, "ordner": str(folder / "umzug")})
+        stop.set()
+        time.sleep(3.5)
+        moved.sign_in(new_key)
+        moved.sync()
+        moved.tick()
+        expect("auf einem neuen Rechner entsteht nie unbemerkt eine leere Welt", "Spielstand fehlt" in moved.state["servers"][two]["error"] and not moved.backend.running)
+
         # --- Weboberflaeche
         secret = zentrale_web.new_totp()
         kern.add_staff("boss", "sehr-geheim-hier", secret)
@@ -300,6 +358,22 @@ def main():
         expect("Anmeldung an der Verwaltung", status == 303 and "Ereignisse" in web("/verwaltung", cookie=cookie)[1])
         expect("derselbe Code gilt nicht zweimal", web("/verwaltung", login)[0] == 200)
         csrf = re.search(r'name="csrf" value="(\w+)"', web("/verwaltung", cookie=cookie)[1])[1]
+        expect("Entwickler-Code gilt nicht, solange er aus ist", web("/verwaltung", {**login, "code": "123123"})[0] == 200)
+        kern.set_setting("devcode", "an")
+        expect("eingeschaltet gilt er immer wieder", all(web("/verwaltung", {**login, "code": "123123"})[0] == 303 for _ in range(2)))
+        expect("aber nie ohne richtiges Passwort", web("/verwaltung", {**login, "code": "123123", "password": "falsch-falsch"})[0] == 200)
+        expect("die Seite warnt", "123123 ist eingeschaltet" in web("/verwaltung", cookie=cookie)[1])
+        web("/verwaltung", {"action": "devcode_off", "csrf": csrf}, cookie)
+        expect("und schaltet ihn ab", web("/verwaltung", {**login, "code": "123123"})[0] == 200)
+        system = {"csrf": csrf, "name": "System B", "address": "10.0.0.5", "firstPort": "8000", "lastPort": "8010", "maxServers": "3"}
+        shown = web("/verwaltung", {**system, "action": "host_add"}, cookie)[1]
+        expect("Systemserver im Browser anlegen", re.search(r"SYSTEM(-[0-9A-Z]{5}){5}", shown) and "10.0.0.5" in shown)
+        host = str(kern.row("SELECT id FROM host WHERE name = 'System B'")[0])
+        web("/verwaltung", {**system, "action": "host_save", "id": host, "address": "10.0.0.6"}, cookie)
+        expect("und bearbeiten", kern.row("SELECT address FROM host WHERE id = ?", host)[0] == "10.0.0.6")
+        expect("ungültige Ports werden abgelehnt", "ungültig" in web("/verwaltung", {**system, "action": "host_save", "id": host, "lastPort": "7"}, cookie)[1])
+        web("/verwaltung", {"action": "server_add", "csrf": csrf, "host": "0", "name": "Automatisch", "maxPlayers": "4"}, cookie)
+        expect("Spielserver im Browser anlegen, die Verwaltung sucht den Systemserver aus", kern.row("SELECT 1 FROM server WHERE spec LIKE '%Automatisch%'"))
         expect("ohne Formularkennzeichen passiert nichts", "noch einmal" in web("/verwaltung", {"action": "keys_add", "count": "1"}, cookie)[1])
         expect("Keys erzeugen im Browser", "OWG-" in web("/verwaltung", {"action": "keys_add", "count": "2", "csrf": csrf}, cookie)[1])
         nasty = "<script>alert(1)</script>"

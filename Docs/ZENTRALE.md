@@ -1,4 +1,26 @@
-# Zentrale und automatische Server
+# Verwaltung, Systemserver, Spielserver
+
+| | Was es ist | Wo |
+|---|---|---|
+| **Verwaltung** (im Code: Zentrale) | entscheidet alles: Keys, Konten, Sperren, wer wo läuft, `servers.json` | `https://konto.uiengine.eu` |
+| **Systemserver** | ein Rechner mit unserem Dienst. Erstellt, startet, stoppt, sichert und löscht Spielserver, aber nur auf Weisung der Verwaltung | z. B. `datanet` |
+| **Spielserver** | eine Welt, von uns angelegt oder gemietet | auf einem Systemserver |
+
+**Systemserver starten** (vom Nutzer so festgelegt, 26.12.):
+1. In der Verwaltung anlegen: Name, IP oder Adresse, Ports, Höchstzahl der Spielserver. Heraus kommt ein Key, der nur einmal zu sehen ist.
+2. Auf dem Rechner `Control/systemserver-einrichten.sh ORDNER`. Er fragt nach dem Key und damit die Verwaltung um Erlaubnis.
+3. Bei Ja übernimmt er seine Spielserver, bei Nein rührt er nichts an. **Der Key wird nirgends gespeichert**, nach jedem Neustart des Dienstes oder
+   Rechners ist er wieder nötig: `Control/owgctl key`. Schon laufende Spielserver laufen in der Zwischenzeit weiter.
+4. Derselbe Key läuft nie auf zwei Rechnern zugleich. Beim Umzug auf einen anderen Rechner den Ordner mit `welten/` mitnehmen, sonst startet der
+   Systemserver die betroffenen Spielserver nicht, statt unbemerkt leere Welten anzulegen.
+
+**Spielserver anlegen** geht nur in der Verwaltung. Sie nimmt den laufenden Systemserver mit Platz und dem meisten freien RAM, von Hand lässt sich
+auch einer vorgeben. Den genauen Port meldet der Systemserver.
+
+**Entwickler-Code:** `zentrale.py devcode an` lässt 123123 immer als zweiten Faktor gelten, das Passwort bleibt nötig. Ausschalten in der
+Verwaltung oder mit `devcode aus`. **Vor dem Verkauf ausschalten**, der Code steht im öffentlichen Repo.
+
+Weiter unten heißt der Systemserver noch "Agent".
 
 **Stand 26.12.:** Zentrale und Agent sind geschrieben und bestehen `Control/test.py` mit einem nachgemachten Spielserver. Anbindung von Spielserver
 und Client ist geschrieben, aber noch nie mit der Engine gebaut. Die Zentrale läuft seit dem 26.12. auf dem
@@ -8,8 +30,8 @@ Es fehlen: Verschlüsselung der Spielverbindung, die Webseite mit Zahlung, mehre
 | Datei in `Control/` | Zweck |
 |---|---|
 | `zentrale.py`, `zentrale_kern.py`, `zentrale_web.py` | die Zentrale, reines Python ohne Zusatzpakete |
-| `agent.py`, `owgctl` | Agent und seine Bedienung |
-| `agent-einrichten.sh`, `zentrale-einrichten.sh` | Einrichtung |
+| `systemserver.py`, `owgctl` | Systemserver und seine Bedienung vor Ort |
+| `systemserver-einrichten.sh`, `zentrale-einrichten.sh` | Einrichtung |
 | `test.py` | prüft alles zusammen, etwa eine Minute, vor jeder Änderung ausführen |
 
 ## Entwicklermodus
@@ -18,7 +40,7 @@ Ohne Zentrale lässt sich alles testen. Es wird dann **kein Key geprüft, jeder 
 | | Entwicklermodus | Mit Zentrale |
 |---|---|---|
 | Client | Start mit `./spielstart.sh -OWGDev`, oder `AccountServiceUrl` in `OWGBuildSettings.h` leeren | normaler Start |
-| Server | `Scripts/run-server.sh` von Hand, oder Agent ohne Zentrale | Agent mit Zentrale |
+| Server | `Scripts/run-server.sh` von Hand, oder Systemserver mit `ohne` eingerichtet | Systemserver mit Key |
 
 Das Serverprogramm verweigert den Start, wenn weder das eine noch das andere festgelegt ist. Ein Client im Entwicklermodus kommt nie auf einen
 Server mit Key-Prüfung.
@@ -87,7 +109,7 @@ einem Heimanschluss.
 Die Zentrale merkt sich, wie es **sein soll** ("Server 12 soll laufen"), der Agent stellt das immer wieder her. War die Verbindung weg oder
 startet der Rechner neu, holt er alles nach. Kein Befehl geht verloren, und keiner wird doppelt ausgeführt.
 
-**Von Hand** geht dasselbe auf dem Rechner mit `owgctl`, z. B. `owgctl erstellen --name Midgard --plaetze 16` und `owgctl liste`.
+**Auf dem Rechner selbst** zeigt `owgctl liste` den Stand, dazu gibt es dort Sicherungen. Anlegen und steuern geht nur in der Verwaltung.
 
 ## Port
 - Bereich je Rechner einstellbar, Vorschlag 7777 bis 7876. Der Agent nimmt den ersten, der weder vergeben noch gerade belegt ist.
@@ -130,7 +152,7 @@ aufheben. Verwarnen, stummschalten und rauswerfen gilt auch beim Betreiber nur a
 - **Spielserver abgestürzt:** automatischer Neustart. Nach mehreren Abstürzen kurz hintereinander bleibt er aus und wird gemeldet.
 
 ## Sicherheit
-- Jeder Rechner hat ein eigenes Zugangskennzeichen, das die Zentrale einzeln sperren kann. Alles läuft über HTTPS.
+- Jeder Systemserver hat einen eigenen Key, den die Verwaltung einzeln sperren oder ersetzen kann. Sein Zugang gilt nur für einen Lauf. Alles läuft über HTTPS.
 - Der Agent kennt nur die Befehle oben, es gibt keinen Weg, beliebige Programme zu starten. Namen und Werte prüft er selbst noch einmal.
 - Er läuft als eigener Benutzer und darf nur Dienste namens `owg-server@...` steuern.
 - Verwaltung der Zentrale nur mit zweitem Faktor, jede Aktion steht im Protokoll.

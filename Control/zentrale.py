@@ -3,9 +3,10 @@
 
 zentrale.py start                          Dienst starten
 zentrale.py verwalter NAME                 Zugang zur Weboberflaeche anlegen oder Passwort neu setzen
-zentrale.py rechner NAME ADRESSE           Rechner anmelden, zeigt das Kennzeichen fuer seinen Agent
+zentrale.py system NAME ADRESSE            Systemserver anlegen, zeigt seinen Key
 zentrale.py keys ANZAHL [NOTIZ]            Keys erzeugen
 zentrale.py einlesen DATEI                 vorhandene servers.json in die Verwaltung uebernehmen
+zentrale.py devcode an|aus                 Entwicklungszeit: 123123 gilt bei der Anmeldung immer als zweiter Faktor
 zentrale.py betreiber E-MAIL [--weg]       Konto zum Betreiber machen: kommt immer herein, sperrt ueberall
 """
 import argparse
@@ -177,6 +178,9 @@ def make_handler(kern, config):
         # -------------------------------------------------------- Schnittstellen
 
         def agent(self, path, data):
+            if path == "start":
+                login_limit.check("system:" + self.address())
+                return self.reply(200, kern.start_host(str(data.get("key", "")), str(data.get("run", ""))))
             host = kern.host_by_token(self.bearer())
             if path == "sync":
                 self.reply(200, kern.sync(host, data))
@@ -316,7 +320,7 @@ def serve(kern, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=os.environ.get("OWG_ZENTRALE", "/etc/owg/zentrale.json"))
-    parser.add_argument("befehl", choices=["start", "verwalter", "rechner", "keys", "betreiber", "einlesen"])
+    parser.add_argument("befehl", choices=["start", "verwalter", "system", "keys", "betreiber", "einlesen", "devcode"])
     parser.add_argument("werte", nargs="*")
     parser.add_argument("--weg", action="store_true")
     args = parser.parse_args()
@@ -334,10 +338,15 @@ def main():
             secret = new_totp()
             kern.add_staff(args.werte[0], password, secret)
             print(f"Angelegt. Trag dieses Geheimnis in eine Authenticator-App ein:\n  {secret}\n  {totp_uri(args.werte[0], secret)}")
-        elif args.befehl == "rechner":
+        elif args.befehl == "system":
             print(f"Kennzeichen für den Agent, wird nur jetzt angezeigt:\n  {kern.add_host(args.werte[0], args.werte[1])}")
         elif args.befehl == "keys":
             print("\n".join(kern.create_keys(int(args.werte[0]), " ".join(args.werte[1:]))))
+        elif args.befehl == "devcode":
+            if args.werte[0] not in ("an", "aus"):
+                raise Problem("Bitte an oder aus angeben")
+            kern.set_setting("devcode", args.werte[0])
+            print("123123 gilt jetzt immer. Nur noch das Passwort schützt die Verwaltung." if args.werte[0] == "an" else "123123 gilt nicht mehr.")
         elif args.befehl == "einlesen":
             # "-" = Eingabe, weil der Dienstbenutzer fremde Ordner oft nicht lesen darf
             print(f"{kern.import_list(sys.stdin.read() if args.werte[0] == '-' else Path(args.werte[0]).read_text(encoding='utf-8'))} neue Einträge übernommen.")

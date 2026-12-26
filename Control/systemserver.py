@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Agent fuer OpenWorldGame: erstellt, startet, stoppt, sperrt und sichert die Spielserver eines Rechners und meldet alles an die Zentrale.
+"""Systemserver fuer OpenWorldGame: erstellt, startet, stoppt, sperrt, sichert und loescht die Spielserver dieses Rechners.
 
-Laeuft als systemd-Dienst, Einrichtung mit Control/agent-einrichten.sh, Bedienung mit Control/owgctl. Plan und Regeln: Docs/ZENTRALE.md
+Beim Start will er seinen Key und fragt damit die Verwaltung um Erlaubnis. Der Key wird nirgends gespeichert, nach jedem Neustart ist er wieder noetig.
+Alle Auftraege kommen danach von der Verwaltung. Einrichtung: Control/systemserver-einrichten.sh, Key eingeben: Control/owgctl key, Plan: Docs/ZENTRALE.md
 """
+import getpass
 import hmac
 import json
 import os
@@ -34,7 +36,7 @@ REFUSED_SECONDS = 30
 BACKUP_SECONDS = 24 * 3600
 KEEP_BACKUPS = 7
 MAX_EVENTS = 5000
-DEFAULTS = {"ports": [7777, 7876], "bind_ip": "", "zentrale": "", "kennzeichen": "", "lausch_port": 7790, "systemd": "user", "min_frei_mb": 3000}
+DEFAULTS = {"ports": [7777, 7876], "bind_ip": "", "zentrale": "", "lausch_port": 7790, "systemd": "user", "min_frei_mb": 3000}
 
 
 def write_private(path, text):
@@ -101,13 +103,15 @@ class Agent:
         self.folder.chmod(0o700)
         self.central = self.config["zentrale"].rstrip("/")
         if self.central and not re.match(r"https://|http://(127\.0\.0\.1|localhost)[:/]", self.central + "/"):
-            raise Problem("Die Zentrale muss mit https:// erreichbar sein")
+            raise Problem("Die Verwaltung muss mit https:// erreichbar sein")
         self.backend = Processes(self.config["befehl"]) if self.config["systemd"] == "prozess" else Systemd(self.config["systemd"])
         self.lock = threading.RLock()
         self.state_file = self.folder / "stand.json"
         self.state = json.loads(self.state_file.read_text(encoding="utf-8")) if self.state_file.exists() else {"servers": {}, "events": [], "bans": []}
         self.saved = None
         self.last_contact = 0.0
+        self.access = ""  # Zugang fuer diesen Lauf, nur im Speicher
+        self.instance = self.state.setdefault("instance", secrets.token_hex(16))  # kein Geheimnis: erkennt denselben Rechner wieder
         self.live = {}  # Kennung -> was nur waehrend des Laufs zaehlt
         control = self.folder / "steuerung.txt"
         if not control.exists():
@@ -173,8 +177,33 @@ class Agent:
 
     # ------------------------------------------------------------ Soll und Ist
 
+    def may_run(self):
+        """Ohne Ja der Verwaltung ruehrt er keinen Spielserver an. Was schon laeuft, laeuft weiter."""
+        return not self.central or bool(self.access)
+
+    def sign_in(self, key):
+        try:
+            answer = self.call_central("start", {"key": key, "run": self.instance})
+        except urllib.error.HTTPError as error:
+            raise Problem(f"Die Verwaltung sagt NEIN: {read_reason(error)}") from None
+        except (OSError, ValueError) as error:
+            raise Problem(f"Die Verwaltung ist nicht erreichbar: {error}") from None
+        with self.lock:
+            self.access = answer["token"]
+            self.apply_config(answer)
+        print(f"Die Verwaltung sagt JA: {answer['name']}", flush=True)
+        return answer["name"]
+
+    def apply_config(self, answer):
+        """Adresse und Ports stehen in der Verwaltung, nicht hier."""
+        self.config["ports"] = [int(port) for port in answer["ports"]]
+        # Haengt der Rechner in mehreren Netzen, muss der Spielserver von genau dieser Adresse antworten.
+        self.config["bind_ip"] = answer["address"] if is_own_address(answer["address"]) else ""
+
     def tick(self):
         with self.lock:
+            if not self.may_run():
+                return
             for server in list(self.state["servers"]):
                 try:
                     self.reconcile(server)
@@ -237,6 +266,8 @@ class Agent:
     def start(self, server):
         entry = self.state["servers"][server]
         spec = entry["spec"]
+        if entry.get("needs_world") and not self.world_file(server).exists():
+            raise Problem("Der Spielstand fehlt auf diesem Rechner. Bitte vom alten Rechner nach welten/ kopieren.")
         free = self.free_ram_mb()
         if free < self.config["min_frei_mb"]:
             raise Problem(f"Zu wenig RAM frei: {free} MB, nötig sind {self.config['min_frei_mb']} MB")
@@ -321,11 +352,13 @@ class Agent:
 
     def call_central(self, path, data):
         request = urllib.request.Request(f"{self.central}/v1/agent/{path}", json.dumps(data).encode(),
-                                         {"Content-Type": "application/json", "Authorization": f"Bearer {self.config['kennzeichen']}"})
+                                         {"Content-Type": "application/json", "Authorization": f"Bearer {self.access}"})
         with urllib.request.urlopen(request, timeout=10) as response:
             return json.loads(response.read(4 * 1024 * 1024))
 
     def sync(self):
+        if not self.access:
+            return
         with self.lock:
             sent = [event["id"] for event in self.state["events"][:200]]
             report = {
@@ -335,9 +368,17 @@ class Agent:
                 "events": self.state["events"][:200],
             }
             reported_deleted = [server for server, entry in self.state["servers"].items() if entry["state"] == "deleted"]
-        answer = self.call_central("sync", report)
+        access = self.access
+        try:
+            answer = self.call_central("sync", report)
+        except urllib.error.HTTPError as error:
+            if error.code == 401 and access == self.access:
+                self.access = ""
+                print("Die Verwaltung hat den Zugang beendet. Neu anmelden mit: owgctl key", flush=True)
+            raise
         with self.lock:
             self.last_contact = time.monotonic()
+            self.apply_config(answer)
             self.state["events"] = [event for event in self.state["events"] if event["id"] not in sent]
             self.state["bans"] = [str(ban) for ban in answer["bans"]]
             for server in reported_deleted:
@@ -349,7 +390,8 @@ class Agent:
                 if spec["id"] in reported_deleted:
                     continue
                 if not entry:
-                    self.add_server(spec)
+                    # Lief er schon einmal woanders, darf hier nicht unbemerkt eine leere Welt entstehen.
+                    self.add_server(spec)["needs_world"] = spec["id"] not in answer["fresh"]
                 elif spec["rev"] >= entry["spec"]["rev"]:
                     entry["spec"] = spec
             for kick in answer["kicks"]:
@@ -383,17 +425,15 @@ class Agent:
     def game_join(self, server, data):
         ticket = clean_text(data.get("ticket", ""), 500)
         if not self.central:
-            return {"ok": False, "reason": "Dieser Server ist mit keiner Zentrale verbunden"}
+            return {"ok": False, "reason": "Dieser Server ist mit keiner Verwaltung verbunden"}
+        if not self.access:
+            return {"ok": False, "reason": "Der Systemserver ist noch nicht freigeschaltet"}
         if ticket.startswith("P1."):
             return self.join_with_pass(server, ticket)
         try:
             return self.call_central("join", {"server": server, "ticket": ticket})
         except urllib.error.HTTPError as error:
-            try:
-                reason = str(json.loads(error.read(10000))["error"])
-            except (ValueError, KeyError, TypeError):
-                reason = "Die Anmeldung wurde abgelehnt"
-            return {"ok": False, "reason": reason}
+            return {"ok": False, "reason": read_reason(error)}
         except (OSError, ValueError):
             return {"ok": False, "reason": "Die Anmeldung ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal."}
 
@@ -401,12 +441,12 @@ class Agent:
         if self.last_contact and time.monotonic() - self.last_contact < OFFLINE_SECONDS:
             return {"ok": False, "reason": "Bitte verbinde dich noch einmal"}
         try:
-            found = read_pass(digest(self.config["kennzeichen"]), ticket, server)
+            found = read_pass(digest(self.access), ticket, server)
         except ValueError:
             found = None
         if not found or found[0] in self.state["bans"]:
             return {"ok": False, "reason": "Die Anmeldung ist gerade nicht erreichbar"}
-        self.event(server, "notpass", "Spieler ohne Zentrale hereingelassen")
+        self.event(server, "notpass", "Spieler ohne Verwaltung hereingelassen")
         return {"ok": True, "account": found[0], "session": secrets.token_hex(16), "role": found[1]}
 
     # ------------------------------------------------------------ Bedienung mit owgctl
@@ -419,6 +459,14 @@ class Agent:
 
     def control(self, data):
         command = data.get("command")
+        if command == "key":
+            if not self.central:
+                raise Problem("Dieser Systemserver läuft ohne Verwaltung und braucht keinen Key")
+            return {"name": self.sign_in(str(data.get("key", "")))}
+        if command == "zustand":
+            return {"central": self.central, "allowed": self.may_run()}
+        if self.central and command in ("erstellen", "start", "stop", "neustart", "sperren", "freigeben", "regeln", "loeschen"):
+            raise Problem(f"Das geht nur in der Verwaltung: {self.central}/verwaltung")
         with self.lock:
             if command == "liste":
                 return [{"id": server, "port": entry["port"], "state": entry["state"], "error": entry["error"], "players": len(self.get_live(server)["players"]),
@@ -461,6 +509,23 @@ class Agent:
                 raise Problem("Unbekannter Befehl")
             self.save()
             return {}
+
+
+def read_reason(error):
+    """Begruendung der Verwaltung aus einer Absage"""
+    try:
+        return str(json.loads(error.read(10000))["error"])
+    except (ValueError, KeyError, TypeError, OSError):
+        return "Die Anmeldung wurde abgelehnt"
+
+
+def is_own_address(address):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.bind((address, 0))
+            return True
+        except OSError:
+            return False
 
 
 def copy_database(source, target):
@@ -542,7 +607,7 @@ def repeat(seconds, action, stop):
 
 
 def main():
-    path = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("OWG_AGENT", Path.home() / ".config/owg/agent.json"))
+    path = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("OWG_AGENT", Path.home() / ".config/owg/systemserver.json"))
     try:
         agent = Agent(json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError, KeyError, Problem) as error:
@@ -554,7 +619,14 @@ def main():
     if agent.central:
         threads.append(repeat(SYNC_SECONDS, agent.sync, stop))
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
-    print(f"Agent bereit, {len(agent.state['servers'])} Server, Zentrale: {agent.central or 'keine'}", flush=True)
+    print(f"Systemserver bereit, {len(agent.state['servers'])} Spielserver, Verwaltung: {agent.central or 'keine, nur zum Testen'}", flush=True)
+    if agent.central and sys.stdin.isatty():
+        try:
+            agent.sign_in(getpass.getpass("Key dieses Systemservers (wird nicht angezeigt): "))
+        except (Problem, EOFError, KeyboardInterrupt) as problem:
+            sys.exit(f"Nicht gestartet. {problem}")
+    elif agent.central:
+        print("Wartet auf seinen Key: owgctl key", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

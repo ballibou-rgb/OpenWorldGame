@@ -39,12 +39,19 @@ CREATE INDEX ban_account ON ban (account);
 PRAGMA user_version = 1;
 """
 # Je Eintrag ein Schritt auf die naechste Version. Vorhandene Daten bleiben erhalten.
-UPGRADES = ["CREATE TABLE listed (id INTEGER PRIMARY KEY, entry TEXT NOT NULL, visible INTEGER NOT NULL DEFAULT 1)"]
+UPGRADES = ["CREATE TABLE listed (id INTEGER PRIMARY KEY, entry TEXT NOT NULL, visible INTEGER NOT NULL DEFAULT 1)",
+            # host ist ein Systemserver. key_hash gehoert zu seinem Key, hash nur zu dem Lauf, der gerade die Erlaubnis hat.
+            "ALTER TABLE host ADD COLUMN key_hash TEXT",
+            "ALTER TABLE host ADD COLUMN run_id TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE host ADD COLUMN config TEXT NOT NULL DEFAULT '{\"firstPort\": 7777, \"lastPort\": 7876, \"maxServers\": 10}'",
+            "UPDATE host SET hash = hex(randomblob(32))",
+            "CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL)"]
 
 TICKET_SECONDS = 120
 SESSION_SECONDS = 90   # ohne Lebenszeichen gilt eine Sitzung danach als beendet
 JOIN_SECONDS = 60      # so lange darf ein neuer Spieler in den Meldungen des Servers noch fehlen
 HOST_SECONDS = 90
+RUN_SECONDS = 30       # so lange nach dem letzten Lebenszeichen sperrt ein laufender Systemserver seinen Key fuer andere Rechner
 CODE_SECONDS = 30 * 60
 RENT_FREE_RAM_MB = 5000  # so viel muss ein Rechner frei haben, damit ein gemieteter Server dorthin kommt
 KEEP_EVENTS_SECONDS = 90 * 24 * 3600
@@ -131,6 +138,14 @@ class Kern:
     def log(self, kind, text, host=None, server=None, at=None):
         with self.transaction() as db:
             db.execute("INSERT INTO event (at, host, server, kind, text) VALUES (?, ?, ?, ?, ?)", (at or now(), host, server, kind, clean_text(text, 500)))
+
+    def setting(self, name):
+        row = self.row("SELECT value FROM setting WHERE name = ?", name)
+        return row["value"] if row else ""
+
+    def set_setting(self, name, value):
+        with self.transaction() as db:
+            db.execute("INSERT OR REPLACE INTO setting VALUES (?, ?)", (name, value))
 
     # ------------------------------------------------------------ Konten
 
@@ -338,11 +353,16 @@ class Kern:
         return self.shop_status(order)
 
     def choose_host(self):
-        """Der Rechner mit dem meisten freien RAM. Lieber ablehnen als einen vollen ueberladen."""
-        best = max(((json.loads(row["info"]).get("freeRamMb", 0), row["id"]) for row in
-                    self.rows("SELECT id, info FROM host WHERE disabled = 0 AND seen_at > ?", now() - HOST_SECONDS)), default=(0, 0))
-        if best[0] < RENT_FREE_RAM_MB:
-            raise Problem("Zurzeit ist kein Platz für einen weiteren Server")
+        """Der verbundene Systemserver mit dem meisten freien RAM. Lieber ablehnen als einen vollen ueberladen."""
+        best = (-1, 0)
+        for row in self.rows("SELECT host.*, (SELECT count(*) FROM server WHERE host = host.id AND state <> 'deleted') AS used, "
+                             "(SELECT count(*) FROM server WHERE host = host.id AND state IN ('new', 'starting')) AS waiting FROM host WHERE disabled = 0 AND seen_at > ?", now() - HOST_SECONDS):
+            # Was gerade erst startet, belegt seinen RAM noch nicht, wird ihn aber brauchen.
+            free = json.loads(row["info"]).get("freeRamMb", 0) - row["waiting"] * RENT_FREE_RAM_MB
+            if row["used"] < json.loads(row["config"])["maxServers"] and free >= RENT_FREE_RAM_MB:
+                best = max(best, (free, row["id"]))
+        if not best[1]:
+            raise Problem("Zurzeit hat kein verbundener Systemserver Platz für einen weiteren Spielserver")
         return best[1]
 
     def shop_status(self, order):
@@ -468,17 +488,78 @@ class Kern:
 
     # ------------------------------------------------------------ Rechner und Server
 
-    def add_host(self, name, address):
+    @staticmethod
+    def check_host(name, address, first_port, last_port, max_servers):
         name, address = clean_text(name, 60), clean_text(address, 100)
         if not name or not re.fullmatch(r"[A-Za-z0-9.-]+", address):
             raise Problem("Name oder Adresse ungültig")
-        token = secrets.token_urlsafe(32)
+        config = {"firstPort": int(first_port), "lastPort": int(last_port), "maxServers": int(max_servers)}
+        if not 1024 <= config["firstPort"] <= config["lastPort"] <= 65535 or not 1 <= config["maxServers"] <= 1000:
+            raise Problem("Ports oder Anzahl der Spielserver ungültig")
+        return name, address, json.dumps(config)
+
+    def make_host_key(self):
+        letters = "".join(secrets.choice(KEY_LETTERS) for _ in range(20))
+        letters += key_check(letters)
+        return "SYSTEM-" + "-".join(letters[i:i + 5] for i in range(0, 25, 5)), self.hash_key("system:" + letters)
+
+    def add_host(self, name, address, first_port=7777, last_port=7876, max_servers=10):
+        """Neuer Systemserver. Liefert seinen Key, der nur jetzt zu sehen ist. Gespeichert wird nur der Hash."""
+        values = self.check_host(name, address, first_port, last_port, max_servers)
+        key, hashed = self.make_host_key()
         try:
             with self.transaction() as db:
-                db.execute("INSERT INTO host (name, address, hash) VALUES (?, ?, ?)", (name, address, digest(token)))
+                db.execute("INSERT INTO host (name, address, config, hash, key_hash) VALUES (?, ?, ?, ?, ?)", (*values, secrets.token_hex(32), hashed))
+                self.log("system", f"Systemserver {values[0]} angelegt")
         except sqlite3.IntegrityError:
-            raise Problem("Einen Rechner mit diesem Namen gibt es schon") from None
-        return token
+            raise Problem("Einen Systemserver mit diesem Namen gibt es schon") from None
+        return key
+
+    def change_host(self, host_id, *values):
+        values = self.check_host(*values)
+        try:
+            with self.transaction() as db:
+                db.execute("UPDATE host SET name = ?, address = ?, config = ? WHERE id = ?", (*values, host_id))
+        except sqlite3.IntegrityError:
+            raise Problem("Einen Systemserver mit diesem Namen gibt es schon") from None
+        self.write_list()
+
+    def renew_host_key(self, host_id):
+        """Der alte Key und der laufende Zugang gelten sofort nicht mehr."""
+        key, hashed = self.make_host_key()
+        with self.transaction() as db:
+            if not db.execute("UPDATE host SET key_hash = ?, hash = ?, run_id = '', seen_at = 0 WHERE id = ?", (hashed, secrets.token_hex(32), host_id)).rowcount:
+                raise Problem("Diesen Systemserver gibt es nicht")
+            self.log("system", "Neuer Key für einen Systemserver", host_id)
+        return key
+
+    def start_host(self, key, run_id):
+        """"Hallo, ich bin ein Systemserver, darf ich starten?" Bei Ja gibt es einen Zugang, der nur fuer diesen Lauf gilt."""
+        letters = re.sub(r"[\s-]", "", key.upper()).removeprefix("SYSTEM")
+        try:
+            letters = normalize_key(letters)
+        except Problem:
+            raise Problem("Dieser Key ist nicht richtig geschrieben") from None
+        run_id = clean_text(run_id, 64)
+        token = secrets.token_urlsafe(32)
+        with self.transaction() as db:
+            host = db.execute("SELECT * FROM host WHERE key_hash = ?", (self.hash_key("system:" + letters),)).fetchone()
+            if not host:
+                raise Problem("Dieser Key ist ungültig")
+            reason = "Dieser Systemserver ist gesperrt" if host["disabled"] else ""
+            if not reason and host["run_id"] != run_id and host["seen_at"] > now() - RUN_SECONDS:
+                reason = f"Dieser Systemserver läuft schon auf einem anderen Rechner. Ist der gerade ausgefallen, warte {RUN_SECONDS} Sekunden."
+            if not reason:
+                db.execute("UPDATE host SET hash = ?, run_id = ?, seen_at = ? WHERE id = ?", (digest(token), run_id, now(), host["id"]))
+            self.log("system", f"{host['name']}: Start " + (f"abgelehnt. {reason}" if reason else "erlaubt"), host["id"])
+        if reason:
+            raise Problem(reason)
+        return {"token": token, "name": host["name"], **self.host_config(host)}
+
+    @staticmethod
+    def host_config(host):
+        config = json.loads(host["config"])
+        return {"address": host["address"], "ports": [config["firstPort"], config["lastPort"]]}
 
     def host_by_token(self, token):
         host = self.row("SELECT * FROM host WHERE hash = ? AND disabled = 0", digest(token or ""))
@@ -491,7 +572,7 @@ class Kern:
                            "public": public, "settings": settings})
         with self.transaction() as db:
             if not db.execute("SELECT 1 FROM host WHERE id = ? AND disabled = 0", (host,)).fetchone():
-                raise Problem("Diesen Rechner gibt es nicht")
+                raise Problem("Diesen Systemserver gibt es nicht")
             db.execute("INSERT INTO server (id, host, spec, owner, created_at) VALUES (?, ?, ?, ?, ?)", (spec["id"], host, json.dumps(spec), owner, now()))
             self.log("server", f"{spec['name']} angelegt", host, spec["id"])
         return spec["id"]
@@ -529,6 +610,8 @@ class Kern:
             raise Problem("Ungültige Meldung")
         kicks = []
         with self.transaction() as db:
+            # Welche Spielserver noch nie irgendwo liefen. Bei allen anderen muss der Systemserver den Spielstand haben.
+            fresh = [row["id"] for row in db.execute("SELECT id FROM server WHERE host = ? AND state = 'new'", (host["id"],))]
             info = report.get("host") if isinstance(report.get("host"), dict) else {}
             db.execute("UPDATE host SET seen_at = ?, info = ? WHERE id = ?", (now(), json.dumps(info)[:4000], host["id"]))
             for entry in report.get("servers", [])[:500]:
@@ -540,13 +623,13 @@ class Kern:
                 "SELECT DISTINCT public FROM ban JOIN account ON account.id = ban.account WHERE lifted_at = 0 AND operator = 0 AND (ends_at = 0 OR ends_at > ?)", (now(),))]
         self.write_list()
         self.announce_servers()
-        return {"servers": specs, "kicks": kicks, "bans": bans}
+        return {"servers": specs, "kicks": kicks, "bans": bans, "fresh": fresh, **self.host_config(host)}
 
     def take_server(self, db, host, entry):
         spec = check_spec(entry.get("spec"))
         row = db.execute("SELECT * FROM server WHERE id = ?", (spec["id"],)).fetchone()
         if row and row["host"] != host["id"]:
-            raise Problem(f"Server {spec['id']} gehört zu einem anderen Rechner")
+            raise Problem(f"Server {spec['id']} gehört zu einem anderen Systemserver")
         if not row:  # auf dem Rechner selbst mit owgctl angelegt
             db.execute("INSERT INTO server (id, host, spec, created_at) VALUES (?, ?, ?, ?)", (spec["id"], host["id"], json.dumps(spec), now()))
         elif spec["rev"] > json.loads(row["spec"])["rev"]:

@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Bedient den Agent auf diesem Rechner.
+"""Bedient den Systemserver auf diesem Rechner. Spielserver verwaltet die Verwaltung im Browser.
 
+owgctl key                                   Key eingeben, nach jedem Start noetig
 owgctl liste
+owgctl sichern NAME | sicherungen NAME | zurueckspielen NAME DATEI
+
+Nur ohne Verwaltung, zum Testen:
 owgctl erstellen "Midgard" [maxPlayers=16 pvp=War ...] [--privat] [--welt PFAD]   --welt uebernimmt einen vorhandenen Spielstand (Kopie)
 owgctl start|stop|neustart|sperren|freigeben NAME
 owgctl regeln NAME [maxPlayers=8 ...]        ohne Werte: anzeigen
-owgctl sichern NAME | sicherungen NAME | zurueckspielen NAME DATEI
 owgctl loeschen NAME --ja                    wandert in den Papierkorb
 """
 import argparse
+import getpass
 import json
 import os
 import sys
@@ -28,31 +32,37 @@ def call(config, **data):
     except urllib.error.HTTPError as error:
         sys.exit(json.loads(error.read())["error"])
     except OSError as error:
-        sys.exit(f"Der Agent antwortet nicht: {error}. Läuft er? systemctl --user status owg-agent")
+        sys.exit(f"Der Systemserver antwortet nicht: {error}. Läuft er? systemctl --user status owg-systemserver")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("befehl", choices=["liste", "erstellen", "start", "stop", "neustart", "sperren", "freigeben", "regeln", "sichern", "sicherungen", "zurueckspielen", "loeschen"])
+    parser.add_argument("befehl", choices=["key", "liste", "erstellen", "start", "stop", "neustart", "sperren", "freigeben", "regeln", "sichern", "sicherungen", "zurueckspielen", "loeschen"])
     parser.add_argument("werte", nargs="*")
     parser.add_argument("--privat", action="store_true", help="nicht in der Serverliste zeigen")
     parser.add_argument("--welt", help="vorhandenen Spielstand (.db) uebernehmen")
     parser.add_argument("--ja", action="store_true", help="Loeschen bestaetigen")
     args = parser.parse_intermixed_args()
-    path = Path(os.environ.get("OWG_AGENT", Path.home() / ".config/owg/agent.json"))
+    path = Path(os.environ.get("OWG_AGENT", Path.home() / ".config/owg/systemserver.json"))
     try:
         config = json.loads(path.read_text(encoding="utf-8"))
     except OSError:
-        sys.exit(f"{path} fehlt. Zuerst: Control/agent-einrichten.sh")
+        sys.exit(f"{path} fehlt. Zuerst: Control/systemserver-einrichten.sh")
 
+    if args.befehl == "key":
+        key = getpass.getpass("Key dieses Systemservers (wird nicht angezeigt): ") if sys.stdin.isatty() else sys.stdin.readline()
+        print(f"Die Verwaltung sagt JA. {call(config, command='key', key=key.strip())['name']} läuft.")
+        return
     if args.befehl == "liste":
+        if not call(config, command="zustand")["allowed"]:
+            print("Der Systemserver wartet auf seinen Key: owgctl key")
         servers = call(config, command="liste")
         for entry in servers:
             spec = entry["spec"]
             print(f"{spec['name']:<24} {entry['id']}  Port {entry['port'] or '-':<6} {STATES.get(entry['state'], entry['state'])}{' (gesperrt)' if spec['locked'] else ''}, "
                   f"{entry['players']}/{spec['settings']['maxPlayers']} Spieler, {entry['ticks']} pro Sekunde" + (f"\n    {entry['error']}" if entry["error"] else ""))
         if not servers:
-            print("Noch keine Server. Anlegen: owgctl erstellen \"Name\"")
+            print("Noch keine Spielserver.")
         return
     if not args.werte:
         parser.error("Name fehlt")
@@ -79,7 +89,7 @@ def main():
         sys.exit(f"Zum Bestätigen: owgctl loeschen \"{name}\" --ja")
     else:
         call(config, command=args.befehl, server=name)
-        print("Erledigt, der Agent setzt es in wenigen Sekunden um.")
+        print("Erledigt, der Systemserver setzt es in wenigen Sekunden um.")
 
 
 if __name__ == "__main__":
