@@ -1,0 +1,188 @@
+# Bilder und 3D-Modelle machen: ganz einfach
+
+Du brauchst nur **einen Befehl**: `./grafik`. Alles andere erledigt er selbst.
+
+**Er löscht nie ein Bild.** Du kannst nichts kaputt machen.
+
+---
+
+## Vor jedem Start
+Auf dem ComfyUI-Rechner (`dataNet-AI`) als Benutzer `ai`:
+
+```bash
+cd ~/OpenWorldGame
+```
+
+Vergessen, wie etwas geht? Das zeigt alle Befehle:
+
+```bash
+./grafik
+```
+
+---
+
+## Der normale Ablauf: 5 Schritte
+
+**1. Malen lassen** (dauert Stunden, der Rechner macht das allein)
+
+```bash
+./grafik neu icons
+```
+
+**2. Ansehen.** Der Befehl zeigt eine Adresse. Die im Browser öffnen, auch am Laptop.
+
+```bash
+./grafik zeigen
+```
+
+Fertig geschaut? **Strg+C** drücken. Gefällt dir etwas nicht: weiter unten bei „Ein Bild gefällt mir nicht“.
+
+**3. 3D-Modelle machen** (erst wenn die Bilder der Bauteile gut sind, denn daraus entstehen sie)
+
+```bash
+./grafik neu 3d
+```
+
+**4. Spieldateien daraus machen**
+
+```bash
+./grafik fertig
+```
+
+**5. An den Bau-Rechner schicken.** Beim **ersten Mal** mit Ziel, danach merkt er es sich:
+
+```bash
+./grafik schicken dmant@10.10.1.1:/media/raid1/OpenWorldGame
+```
+
+```bash
+./grafik schicken
+```
+
+Dann auf `datanet` das Spiel neu bauen, vorher `tmux new -As bauen`:
+
+```bash
+cd /media/raid1/OpenWorldGame && Scripts/alles-bauen.sh grafik
+```
+
+---
+
+## Etwas NEU machen
+Malt nur, was noch fehlt. **Abgebrochen? Einfach denselben Befehl noch einmal.** Er macht dort weiter.
+
+| Ich will ... | Befehl |
+|---|---|
+| alles auf einmal | `./grafik neu alles` |
+| alle Symbole | `./grafik neu icons` |
+| nur Gegenstände | `./grafik neu gegenstaende` |
+| nur Bauteile | `./grafik neu bauteile` |
+| nur Rom, Mittelalter, Wikinger | `./grafik neu epochen` |
+| nur 3D-Modelle | `./grafik neu 3d` |
+| Rahmen und Knöpfe | `./grafik neu menue` |
+| die Bilder im Hauptmenü | `./grafik neu hintergruende` |
+| Böden und Wände | `./grafik neu texturen` (meist unnötig, wir haben echte Fotos) |
+
+**Dauert es lange?** Vorher `tmux new -As bilder` eingeben. Dann darfst du das Fenster schließen. Zurück kommst du mit demselben Befehl.
+
+---
+
+## Ein Bild gefällt mir nicht
+Beispiel: das **Brot der Römer**. Du schreibst einfach den deutschen Namen, die Epoche dahinter.
+
+**1. Vier neue Versuche malen** (etwa anderthalb Minuten)
+
+```bash
+./grafik versuch Brot Rom
+```
+
+**2. Ansehen** und die Nummer merken
+
+```bash
+./grafik zeigen
+```
+
+Unter den Bildern steht `Bread_Roman_2`, `Bread_Roman_3` und so weiter. Die Zahl am Ende ist die Nummer. **Das Bild ohne Zahl ist das, was gerade gilt.**
+
+**3. Das beste nehmen**, hier Nummer 3
+
+```bash
+./grafik nimm Brot Rom 3
+```
+
+Doch lieber das alte? Es liegt jetzt unter Nummer 3. Also noch einmal derselbe Befehl.
+
+**4. Wenn alles passt**
+
+```bash
+./grafik fertig
+```
+
+---
+
+## Es soll etwas ANDERES auf dem Bild sein
+**Ansehen, was dem Rechner gesagt wurde:**
+
+```bash
+./grafik text Brot Rom
+```
+
+**Ändern.** Auf Englisch, in Anführungszeichen. Er malt gleich vier Versuche damit:
+
+```bash
+./grafik text Brot Rom "one round ancient roman bread loaf, very dark crust, dusted with flour"
+```
+
+Kein Englisch? Sag Claude auf Deutsch, was du willst, und kopiere die Antwort hinein.
+
+## Ich habe ein EIGENES Bild
+Zum Beispiel in GIMP bearbeitet. Es muss ein PNG sein, am besten 1024 x 1024:
+
+```bash
+./grafik eigen Brot Rom ~/meinbrot.png
+```
+
+---
+
+## 3D-Modelle
+
+| Ich will ... | Befehl |
+|---|---|
+| ein Modell neu machen | `./grafik 3d Truhe Wikinger` |
+| es schaut nach hinten | `./grafik drehen Truhe Wikinger 180` |
+
+Danach immer `./grafik fertig`. **Merke:** Hast du das **Bild** eines Bauteils geändert, muss auch das **Modell** neu gemacht werden. Der Befehl erinnert dich daran.
+
+## Eine Textur austauschen
+Nur wenn dir das Foto im Spiel nicht gefällt. Texturen haben englische Namen, `./grafik suche wall` zeigt sie.
+
+```bash
+./grafik versuch Wall_Planks
+./grafik nimm Wall_Planks 2
+./grafik textur Wall_Planks an
+```
+
+Zurück zum Foto: `./grafik textur Wall_Planks aus`
+
+---
+
+## Wo stehe ich gerade?
+
+| Frage | Befehl |
+|---|---|
+| Was ist fertig, was fehlt? | `./grafik stand` |
+| Wie heißt das Ding? | `./grafik suche brot` |
+
+## Es klappt nicht
+
+| Meldung | Das hilft |
+|---|---|
+| `ComfyUI laeuft nicht` | Als root `systemctl restart comfyui`, 1 Minute warten, noch einmal |
+| `kenne ich nicht` | Schreibfehler. Der Befehl schlägt ähnliche Namen vor |
+| `sieht in allen Epochen gleich aus` | Die Epoche weglassen, also nur `Käse` |
+| `Permission denied` beim Schicken | Falsches Passwort oder falscher Name vor dem `@` |
+| `out of memory` | Als root `systemctl restart comfyui` und noch einmal. Kommt es wieder, Claude die Meldung schicken |
+| etwas ganz anderes | Die ganze Ausgabe kopieren und Claude schicken |
+
+**Neue Befehle oder Verbesserungen holen:** `git pull`, danach als root `systemctl restart comfyui`.
+
+**Sichern:** Alle Originale liegen in `~/owg-bilder`. Diesen Ordner ab und zu woanders hin kopieren.

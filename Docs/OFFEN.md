@@ -33,7 +33,7 @@
 7. Wissen: Wie lernt man Rezepte fremder Epochen? Bisher lehrt ein Spieler sie sofort und kostenlos.
 8. Gruppen: Größe, Ränge, wer darf Krieg erklären?
 9. Fallen und Belagerung: Werte und Kosten je Stück
-10. Quests und Geschichte: Inhalt je Epoche
+10. Quests und Geschichte: Inhalt je Epoche. Grundlage und offene Fragen: `SPIELWELT.md`
 
 **Vor der Veröffentlichung**
 11. Name des Spiels, Preis, Verkauf der Keys, Impressum und Datenschutz

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Einfache Bedienung fuer alle Bilder und Modelle. "./grafik" allein zeigt die Hilfe. Anleitung: Docs/GRAFIK-EINFACH.md
+exec python3 -B "$(dirname "$(readlink -f "$0")")/Tools/comfyui/grafik.py" "$@"

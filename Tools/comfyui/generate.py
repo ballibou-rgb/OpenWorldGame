@@ -29,6 +29,15 @@ def base_name(name):
     return base if epoch in EPOCHS else name
 
 
+def add_own_texts(prompts, out):
+    """Eigene Beschreibungen aus ./grafik text gehen vor. Sie liegen bei den Bildern, damit "git pull" nie daran scheitert."""
+    path = out / "eigene-texte.json"
+    for name, text in (json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}).items():
+        for section in prompts.values():
+            if name in section["prompts"]:
+                section["prompts"][name] = text
+
+
 def check(prompts):
     """Jeder Gegenstand und jedes Bauteil braucht einen Prompt, dazu nach Wunsch einen je Epoche."""
     ok = True
@@ -203,6 +212,7 @@ def main():
     if args.check:
         sys.exit(not check(prompts))
 
+    add_own_texts(prompts, args.out)
     sections = args.sections or list(prompts)
     known = {name for section in sections if section in prompts for name in prompts[section]["prompts"]}
     wrong = [s for s in sections if s not in prompts] + [n for n in args.only if n not in known]

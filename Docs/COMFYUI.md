@@ -1,5 +1,7 @@
 # Grafiken mit ComfyUI erzeugen und ins Spiel bringen
 
+**Für den Alltag reicht `GRAFIK-EINFACH.md`** mit dem Befehl `./grafik`. Hier stehen Einrichtung und Einzelheiten.
+
 Der Weg ist immer gleich: **Bild erzeugen → ansehen und auswählen → übernehmen → an datanet schicken → Client neu bauen.**
 
 | Teil | Ergebnis im Spiel | Grafikspeicher | Menge |

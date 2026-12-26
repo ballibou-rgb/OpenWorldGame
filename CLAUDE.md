@@ -2,7 +2,8 @@
 
 Servergestütztes Open-World-Survival-Spiel in Unreal Engine 5.8.4 (C++), Stil *Valheim*, mit drei Epochen
 (Rom, Mittelalter, Wikinger). Stand und Phasen: `Docs/STATUS.md`. Entscheidungen zum Spiel: `Docs/ENTSCHEIDUNGEN.md`.
-Linux-Pakete und RAM-Grenze: `Docs/LINUX.md`. Alles neu bauen: `Docs/AKTUALISIEREN.md`. Grafiken: `Docs/COMFYUI.md`.
+Linux-Pakete und RAM-Grenze: `Docs/LINUX.md`. Alles neu bauen: `Docs/AKTUALISIEREN.md`. Grafiken: `Docs/GRAFIK-EINFACH.md`
+(Befehl `./grafik`, für den Nutzer) und `Docs/COMFYUI.md` (Einzelheiten). Welt und Grundlage der Geschichte: `Docs/SPIELWELT.md`.
 
 ## Zwei Chats, ein Repo
 | Chat | Rechner | Zuständig für |
@@ -23,6 +24,7 @@ Gemeinsam: `OWGCore`, `OWGData`, `OWGSurvival`, `OWGPlayerController`, `OWGGameS
 - **Vor schweren Befehlen** (Build, große Kopien) sagen, was sie belasten und was schiefgehen kann. Ein ungebremster Build hat
   `datanet` samt virtueller Maschinen lahmgelegt. Dort laufen Dienste anderer Systeme mit, 23 GB RAM, 4 Threads.
   Builds nur über `Scripts/engine.sh` und `Scripts/build.sh`, sie setzen eine RAM-Grenze. Die Sperre nie umgehen.
+- Anleitungen so schreiben, dass sie jeder ohne Vorwissen versteht: ein Befehl je Schritt, deutsche Namen, was man danach sieht.
 - Nichts als fertig bezeichnen, was nur geschrieben und nicht auf einem echten Rechner gelaufen ist.
 
 ## Architekturregeln
