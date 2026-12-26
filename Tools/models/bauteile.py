@@ -150,10 +150,17 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     known = args.out / "bauteile.json"
     entries = {e["name"]: e for e in json.loads(known.read_text("utf-8"))} if known.exists() else {}
+    failed = []
     for name in wanted:
-        entries[name] = build(name, rows[name], args.roh, args.out, turns.get(name, entries.get(name, {}).get("turn", 0)))
+        try:
+            entries[name] = build(name, rows[name], args.roh, args.out, turns.get(name, entries.get(name, {}).get("turn", 0)))
+        except Exception as error:  # Ein kaputtes Modell soll die anderen nicht aufhalten.
+            failed.append(name)
+            print(f"{name}: uebersprungen ({type(error).__name__}: {error})", flush=True)
     known.write_text(json.dumps([entries[n] for n in rows if n in entries], indent=1) + "\n", "utf-8")
-    print(f"Fertig: {len(wanted)} Modelle in {args.out}")
+    if failed:
+        print(f"Nicht brauchbar, bitte neu machen: {', '.join(failed)}   Zum Beispiel:  ./grafik 3d {failed[0]}")
+    print(f"Fertig: {len(wanted) - len(failed)} Modelle in {args.out}")
 
 
 if __name__ == "__main__":

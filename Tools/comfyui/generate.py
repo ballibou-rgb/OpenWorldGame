@@ -27,6 +27,10 @@ VARIETY = {"Young": "Jungtier", "Old": "Alt", "CoatA": "Fell A", "CoatB": "Fell 
 PART_DEFAULTS = {"brightness": 1.0, "tint": "FFFFFF", "tint_strength": 0.0, "glow": "", "pressed": False, "rivets": False}
 
 
+class NoPicture(RuntimeError):
+    """ComfyUI laeuft, aber dieses eine Bild ist nicht gelungen."""
+
+
 def base_name(name):
     """Chest_Roman ist die roemische Fassung von Chest"""
     base, _, epoch = name.rpartition("_")
@@ -158,7 +162,8 @@ def render(graph, args):
             continue
         images = entry["outputs"].get(node, {}).get("images")
         if not images:
-            sys.exit(f"[FEHLER] ComfyUI hat kein Bild erzeugt: {json.dumps(entry.get('status'))[:1500]}")
+            reasons = [m[1].get("exception_message", "") for m in entry.get("status", {}).get("messages", []) if m[0] == "execution_error"]
+            raise NoPicture(reasons[0].strip() if reasons else "ComfyUI hat kein Bild geliefert")
         query = urllib.parse.urlencode({key: images[0][key] for key in ("filename", "subfolder", "type")})
         results.append(call(f"{args.url}/api/view?{query}"))
     return results
@@ -267,7 +272,7 @@ def main():
     if args.limit:
         jobs = jobs[:args.limit]
 
-    started = time.monotonic()
+    started, failed, in_a_row = time.monotonic(), [], 0
     for index, (section, name, text, number) in enumerate(jobs, 1):
         # Fester Startwert je Name und Versuch, damit sich ein Bild spaeter wiederholen laesst
         file = f"{name}.png" if number == 1 else f"{name}_{number}.png"
@@ -276,7 +281,16 @@ def main():
             graph = part_workflow(prompts[section], text, args)
         else:
             graph = workflow(prompts[section], text, seed, args)
-        image, normal = render(graph, args)
+        try:
+            image, normal = render(graph, args)
+        except NoPicture as error:
+            failed.append(name)
+            in_a_row += 1
+            print(f"{index}/{len(jobs)} [FEHLER] {name}: {error}", flush=True)
+            if in_a_row >= 3:
+                sys.exit("[FEHLER] Dreimal hintereinander kein Bild, da stimmt etwas mit ComfyUI nicht. Als root: systemctl restart comfyui")
+            continue
+        in_a_row = 0
         target = args.out / section / file
         if normal:
             save(target.with_name(f"{target.stem}_N.png"), normal)
@@ -287,7 +301,9 @@ def main():
         write_overview(args.out, prompts)
         left = (time.monotonic() - started) / index * (len(jobs) - index)
         print(f"{index}/{len(jobs)} {target} | noch etwa {left / 60:.0f} min", flush=True)
-    print(f"Fertig: {len(jobs)} Bilder. Uebersicht: {args.out / 'uebersicht.html'}")
+    if failed:
+        print(f"Nicht gelungen, beim naechsten Start versucht er sie noch einmal: {', '.join(failed)}")
+    print(f"Fertig: {len(jobs) - len(failed)} Bilder. Uebersicht: {args.out / 'uebersicht.html'}")
 
 
 if __name__ == "__main__":

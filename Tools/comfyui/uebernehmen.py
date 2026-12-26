@@ -11,7 +11,7 @@ Schon uebernommene Bilder werden nur erneuert, wenn das Original neuer ist.
 import argparse, json, shutil, sys
 from pathlib import Path
 
-from generate import DATA, call, render, save, upload
+from generate import DATA, NoPicture, call, render, save, upload
 
 ROOT = DATA.parent.parent.parent
 UI = ROOT / "Content/OWG/UI"
@@ -26,7 +26,12 @@ def cut_icon(source, args):
              "3": {"class_type": "RemoveBackground", "inputs": {"bg_removal_model": ["2", 0], "image": ["1", 0]}},
              "4": {"class_type": "OWGCutout", "inputs": {"image": ["1", 0], "mask": ["3", 0], "size": ICON_SIZE, "tolerance": 0.12}},
              "7": {"class_type": "SaveImage", "inputs": {"images": ["4", 0], "filename_prefix": "owg/symbol"}}}
-    return render(graph, args)[0]
+    try:
+        return render(graph, args)[0]
+    except NoPicture:
+        # Der Freisteller erkennt kein Motiv, etwa bei einem Haufen Muenzen. Dann den einfarbigen Hintergrund vom Rand her wegnehmen.
+        del graph["4"]["inputs"]["mask"], graph["2"], graph["3"]
+        return render(graph, args)[0]
 
 
 def check_cutter(args):
@@ -57,7 +62,7 @@ def main():
     checked = False
     for section in args.sections:
         names = [n for n in prompts[section]["prompts"] if (not args.only or n in args.only) and (section != "Scenes" or n.startswith("Epoch_"))]
-        done, missing = 0, []
+        done, missing, failed = 0, [], []
         for name in names:
             source = args.out / section / f"{name}.png"
             target = {"Items": UI / "Items", "Buildables": UI / "Buildables", "Textures": OWN_TEXTURES}.get(section, UI) / f"{name}.png"
@@ -71,7 +76,12 @@ def main():
                 if not checked:
                     check_cutter(args)
                     checked = True
-                save(target, cut_icon(source, args))
+                try:
+                    save(target, cut_icon(source, args))
+                except NoPicture as error:
+                    failed.append(name)
+                    print(f"{section}/{name}: uebersprungen ({error})", flush=True)
+                    continue
                 print(f"{section}/{name}", flush=True)
             else:
                 shutil.copyfile(source, target)
@@ -79,6 +89,8 @@ def main():
                     shutil.copyfile(source.with_name(f"{name}_N.png"), target.with_name(f"{name}_N.png"))
             done += 1
         print(f"{section}: {done} uebernommen, {len(missing)} noch nicht erzeugt" + (f" ({', '.join(missing[:8])}{' ...' if len(missing) > 8 else ''})" if missing else ""))
+        if failed:
+            print(f"Ohne Symbol geblieben, bitte neu malen: {', '.join(failed)}   Zum Beispiel:  ./grafik versuch {failed[0]}")
 
 
 if __name__ == "__main__":
