@@ -5,7 +5,7 @@ Laeuft mit dem Python von ComfyUI, einmalig dazu: ~/ComfyUI/venv/bin/pip install
 bauteile.py                      alle Modelle aus ~/owg-bilder/Modelle
 bauteile.py --only Chest         nur dieses
 bauteile.py --turn Chest=90      um 90 Grad drehen. Wird gemerkt.
-Jedes Modell wird gerade gestellt, auf die Groesse aus Buildables.json gebracht und bekommt drei Stufen fuer nah, mittel und fern.
+Jedes Modell wird gerade gestellt, auf die Groesse aus den Spieldaten gebracht und bekommt drei Stufen fuer nah, mittel und fern.
 """
 import argparse
 import io
@@ -25,6 +25,22 @@ SHARES = (1.0, 0.25, 0.06)
 MOST_STRETCH = 1.25  # so stark darf ein Modell verzerrt werden, um in seinen Platz zu passen
 TEXTURE_SIZE = 1024
 EPOCHS = ("Roman", "Medieval", "Norse")
+# Laenge in Metern, wo die uebliche Rechnung nicht passt. Sonst ist ein Tier anderthalbmal so lang wie seine Hoehe in Animals.json.
+LENGTHS = {"Animal_Bee": 0.6, "Animal_Whale": 9.0, "Animal_Orca": 5.5, "Animal_Shark": 3.2, "Animal_Dolphin": 2.4, "Animal_Ostrich": 2.2, "Animal_WaspNest": 0.4, "Animal_Crocodile": 3.0}
+
+
+def load_rows():
+    """Groesse jedes Modells. Bauteile muessen in ihren Platz passen, alles andere behaelt seine Form: length oder height in Metern."""
+    read = lambda name: json.loads((DATA.parent / f"{name}.json").read_text("utf-8"))
+    rows = {row["Name"]: row for row in read("Buildables")}
+    rows.update({f"{name}_{epoch}": row for name, row in list(rows.items()) for epoch in EPOCHS})
+    for row in read("Animals"):
+        name = f"Animal_{row['Name']}"
+        rows[name] = {"height": row["Size"]} if row["bHuman"] else {"length": LENGTHS.get(name, row["Size"] * 1.5)}
+    rows.update({f"Master{row['Name']}": {"height": 1.8} for row in read("Masters")})
+    rows.update({row["Name"]: {"height": row["LookHeight"] or row["Height"]} for row in read("ResourceNodes")})
+    rows["CartModel"] = {"length": 3.0}
+    return rows
 
 
 def read_glb(path):
@@ -69,11 +85,21 @@ def straighten(points):
 
 def build(name, row, folder, out, turn):
     part, color, surface, normal = read_glb(folder / f"{name}.glb")
-    target = np.array([row["SizeX"], row["SizeZ"], row["SizeY"]], np.float32)  # Hoehe ist hier die zweite Achse
-    angle = straighten(part["points"])
-    size = np.ptp(turned(part["points"], angle), 0)
-    if (size[0] > size[2]) != (target[0] > target[2]) and max(target[0], target[2]) > 1.15 * min(target[0], target[2]):
-        angle += 90
+    if "SizeX" in row:
+        target = np.array([row["SizeX"], row["SizeZ"], row["SizeY"]], np.float32)  # Hoehe ist hier die zweite Achse
+        angle = straighten(part["points"])
+        size = np.ptp(turned(part["points"], angle), 0)
+        if (size[0] > size[2]) != (target[0] > target[2]) and max(target[0], target[2]) > 1.15 * min(target[0], target[2]):
+            angle += 90
+    else:
+        # Tiere und Karren liegen laengs zur Laufrichtung, Menschen und Pflanzen bleiben stehen, wie sie sind.
+        angle = 0
+        if "length" in row:
+            angle = straighten(part["points"])
+            size = np.ptp(turned(part["points"], angle), 0)
+            angle += 90 if size[2] > size[0] else 0
+        size = np.ptp(turned(part["points"], angle + turn), 0)
+        target = size * (row["length"] / size.max() if "length" in row else row["height"] / size[1])
     angle += turn
     points = turned(part["points"], angle)
     size = np.ptp(points, 0)
@@ -104,8 +130,7 @@ def build(name, row, folder, out, turn):
 
 
 def main():
-    rows = {row["Name"]: row for row in json.loads(DATA.read_text("utf-8"))}
-    rows.update({f"{name}_{epoch}": row for name, row in list(rows.items()) for epoch in EPOCHS})
+    rows = load_rows()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", nargs="+", default=[], choices=list(rows), metavar="NAME")
     parser.add_argument("--turn", nargs="+", default=[], metavar="NAME=GRAD")

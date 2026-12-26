@@ -10,6 +10,8 @@
 | Rezepte | `Content/OWG/Data/Recipes.json` | beide neu bauen* |
 | Bauteile, Türen, Fallen, Belagerung, Boote | `Content/OWG/Data/Buildables.json` | beide neu bauen* |
 | Aufgaben und Aufstieg | `Content/OWG/Data/Quests.json` | beide neu bauen* |
+| Texte der Geschichte, Inschriften | `Content/OWG/Data/Texts.json` | beide neu bauen* |
+| Meister, Zustände der Figur | `Content/OWG/Data/Masters.json`, `Effects.json` | beide neu bauen* |
 | Biome: Temperatur, Farbe, Lage | `Content/OWG/Data/Biomes.json` | beide neu bauen*, **ändert bestehende Welten** |
 | Epochen und Startausrüstung | `Content/OWG/Data/Epochs.json` | beide neu bauen* |
 | Adresse der Serverliste, Charaktere je Schlüssel | `Source/OWGCore/Public/OWGBuildSettings.h` | beide neu bauen |

@@ -52,6 +52,7 @@ void AOWGBuilding::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AOWGBuilding, Type);
 	DOREPLIFETIME(AOWGBuilding, Style);
 	DOREPLIFETIME(AOWGBuilding, Crop);
+	DOREPLIFETIME(AOWGBuilding, bHalfGrown);
 	DOREPLIFETIME(AOWGBuilding, bLit);
 	DOREPLIFETIME(AOWGBuilding, bRipe);
 	DOREPLIFETIME(AOWGBuilding, bOpen);
@@ -146,11 +147,15 @@ void AOWGBuilding::UpdateTimedState()
 	const int64 Now = FDateTime::UtcNow().ToUnixTimestamp();
 	const bool bNewLit = Record.FuelUntil > Now;
 	const bool bNewRipe = !Record.Crop.IsNone() && Record.RipeAt <= Now;
-	if (bNewLit != bLit || bNewRipe != bRipe || Record.Crop != Crop || Record.bOpen != bOpen || Record.bArmed != bArmed || Record.bBurning != bBurning)
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGItemRow* Seed = Data.Find<FOWGItemRow>(Data.Items, Record.Crop);
+	const bool bNewHalf = Seed && double(Record.RipeAt - Now) < Seed->GrowMinutes * 30.0 * OWGSettings::Get(TEXT("GrowTimeFactor"));
+	if (bNewLit != bLit || bNewHalf != bHalfGrown || bNewRipe != bRipe || Record.Crop != Crop || Record.bOpen != bOpen || Record.bArmed != bArmed || Record.bBurning != bBurning)
 	{
 		bLit = bNewLit;
 		bRipe = bNewRipe;
 		Crop = Record.Crop;
+		bHalfGrown = bNewHalf;
 		bOpen = Record.bOpen;
 		bArmed = Record.bArmed;
 		bBurning = Record.bBurning;
@@ -210,7 +215,7 @@ void AOWGBuilding::ShowBirds()
 	Circling->SetUpdatedComponent(Pivot);
 	Circling->RotationRate = FRotator(0.0, 35.0, 0.0);
 	Circling->RegisterComponent();
-	UStaticMesh* Model = OWGSurface::FindProp(TEXT("Raven"), FName());
+	UStaticMesh* Model = OWGSurface::FindProp(TEXT("Animal_Raven"), FName());
 	for (int32 Index = 0; Index < Birds; ++Index)
 	{
 		const FRotator Place(0.0, Index * 360.0 / Birds, 0.0);
@@ -250,9 +255,33 @@ void AOWGBuilding::OnRep_State()
 	CropMesh->SetRelativeLocation(FVector(0.f, 0.f, bRipe ? 60.f : 25.f));
 	// Zuerst das eigene Modell der Pflanze, sonst Gras
 	UStaticMesh* Own = Crop.IsNone() ? nullptr : OWGSurface::FindProp(FName(*(Crop.ToString() + TEXT("Node"))), FName());
-	if (UStaticMesh* Plants = Crop.IsNone() || Own ? Own : OWGSurface::FindModel(TEXT("Grass_A")))
+	for (UStaticMeshComponent* Plant : CropRows)
 	{
-		const double Height = bRipe ? 110.0 : 40.0;
+		Plant->DestroyComponent();
+	}
+	CropRows.Reset();
+	const FOWGBuildableRow* Ground = GetRow();
+	if (Own && Ground)
+	{
+		// Neun Pflanzen in drei Reihen: Setzling, halb hoch, reif
+		const double Size = bRipe ? 1.0 : bHalfGrown ? 0.65 : 0.3;
+		CropMesh->SetVisibility(false);
+		for (int32 Index = 0; Index < 9; ++Index)
+		{
+			UStaticMeshComponent* Plant = NewObject<UStaticMeshComponent>(this);
+			Plant->SetupAttachment(RootComponent);
+			Plant->SetStaticMesh(Own);
+			Plant->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Plant->SetRelativeLocation(FVector((Index % 3 - 1) * Ground->SizeX * 30.0, (Index / 3 - 1) * Ground->SizeY * 30.0, 5.0));
+			Plant->SetRelativeRotation(FRotator(0.0, Index * 67.0, 0.0));
+			Plant->SetRelativeScale3D(FVector(Size, Size, Size));
+			Plant->RegisterComponent();
+			CropRows.Add(Plant);
+		}
+	}
+	else if (UStaticMesh* Plants = Crop.IsNone() ? nullptr : OWGSurface::FindModel(TEXT("Grass_A")))
+	{
+		const double Height = bRipe ? 110.0 : bHalfGrown ? 75.0 : 40.0;
 		const double Scale = Height / FMath::Max(1.0, Plants->GetBoundingBox().GetSize().Z);
 		CropMesh->SetStaticMesh(Plants);
 		CropMesh->SetRelativeScale3D(FVector(1.6, 1.6, Scale));

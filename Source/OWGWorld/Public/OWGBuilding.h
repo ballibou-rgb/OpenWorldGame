@@ -108,6 +108,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UPointLightComponent> Light;
 
+	UPROPERTY(ReplicatedUsing = OnRep_State)
+	bool bHalfGrown = false;
+
+	/** Nur Client: eigene Modelle der Pflanze auf einem Acker */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> CropRows;
+
 	FTimerHandle BirdTimer;
 	FOWGBuildingRecord Record;
 };

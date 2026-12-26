@@ -37,7 +37,31 @@ Vergessen, wie etwas geht? Das zeigt alle Befehle:
 
 Fertig geschaut? **Strg+C** drücken. Gefällt dir etwas nicht: weiter unten bei „Ein Bild gefällt mir nicht“.
 
-**3. 3D-Modelle machen** (erst wenn die Bilder der Bauteile gut sind, denn daraus entstehen sie)
+**2b. Tiere, Menschen und Pflanzen malen.** Das sind keine Symbole, sondern Vorlagen für 3D-Modelle. Zusammen 160 Bilder, rund 1 Stunde:
+
+```bash
+./grafik neu tiere
+```
+
+```bash
+./grafik neu menschen
+```
+
+```bash
+./grafik neu natur
+```
+
+Wieder **ansehen**. Wichtig: Das Tier muss **ganz** zu sehen sein, mit allen Beinen. Fehlt etwas: `./grafik versuch Wolf`, dann `./grafik nimm Wolf 3`.
+
+**3. 3D-Modelle machen** (erst wenn die Bilder gut sind, denn daraus entstehen sie)
+
+Zuerst **eines zur Probe**, das zeigt auch, wie lange deine Karte braucht:
+
+```bash
+./grafik 3d Wolf
+```
+
+Gut geworden? Dann alle. Das sind 237 Modelle und dauert **mehr als einen Tag**. Du darfst jederzeit abbrechen und später weitermachen:
 
 ```bash
 ./grafik neu 3d
@@ -79,6 +103,8 @@ Malt nur, was noch fehlt. **Abgebrochen? Einfach denselben Befehl noch einmal.**
 | nur Rom, Mittelalter, Wikinger | `./grafik neu epochen` |
 | nur eine Art | `./grafik neu waffen`, ebenso `kleidung`, `werkzeug`, `essen`, `pflanzen`, `medizin`, `tierisches`, `steine`, `material`, `werkstaetten` |
 | nur 3D-Modelle | `./grafik neu 3d` |
+| Bilder der Tiere, Menschen, Pflanzen | `./grafik neu tiere`, `./grafik neu menschen`, `./grafik neu natur` |
+| nur die 3D-Modelle davon | `./grafik neu 3d tiere`, ebenso `menschen`, `natur`, `bauteile` |
 | Rahmen und Knöpfe | `./grafik neu menue` |
 | die Bilder im Hauptmenü | `./grafik neu hintergruende` |
 | Böden und Wände | `./grafik neu texturen` (meist unnötig, wir haben echte Fotos) |
@@ -150,6 +176,8 @@ Zum Beispiel in GIMP bearbeitet. Es muss ein PNG sein, am besten 1024 x 1024:
 |---|---|
 | ein Modell neu machen | `./grafik 3d Truhe Wikinger` |
 | es schaut nach hinten | `./grafik drehen Truhe Wikinger 180` |
+| ein Tier läuft rückwärts | `./grafik drehen Wolf 180` |
+| eine Pflanze (heißt wie die Ware, mit „Modell“ dahinter) | `./grafik 3d Weizen Modell` |
 
 Danach immer `./grafik fertig`. **Merke:** Hast du das **Bild** eines Bauteils geändert, muss auch das **Modell** neu gemacht werden. Der Befehl erinnert dich daran.
 

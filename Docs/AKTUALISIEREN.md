@@ -58,7 +58,7 @@ Darin:
 cd /media/raid1/OpenWorldGame && BIND_IP=10.10.1.1 Scripts/run-server.sh
 ```
 
-**Allein testen?** Dann braucht man alle 12 Berufe selbst: `MAX_PROFESSIONS=12 BIND_IP=10.10.1.1 Scripts/run-server.sh`. Sonst gilt höchstens 2 je Charakter.
+**Allein testen?** Dann braucht man alle 12 Berufe selbst und kann sie in `J` ohne Meister wählen: `MAX_PROFESSIONS=12 BIND_IP=10.10.1.1 Scripts/run-server.sh`. Sonst gilt höchstens 2 je Charakter.
 
 Erfolg: `Welt bereit`. Das ist der Entwicklermodus ohne Key-Prüfung. Alte Welten passen nicht mehr zum neuen Gelände, der Server legt eine neue an.
 
@@ -78,7 +78,11 @@ Erfolg: Hauptmenü ohne Frage nach einem Key. Dann verbinden mit `10.10.1.1:7777
 3. Esc oder dieselbe Taste schließt jedes Fenster
 4. Ofen, Meiler und Webstuhl brauchen Zeit und liefern dann Ware
 5. Karte ist eine drehbare Kugel
-6. Bildrate mit **F10**. Zu niedrig? In `Settings.json` `GroundCoverDensity`, `GroundCoverMeters` und `TreeSightMeters` senken
+6. Neue Figur: Ein Text zum Aufwachen erscheint, `J` zeigt Aufgaben mit Geschichte
+7. Wasser schöpfen geht nur mit Eimer, Schlauch oder Krug
+8. Ein Meister: Seine Plätze stehen im Protokoll des Servers (`Meister Smith: x=... m, y=... m`). Rauchfahne, E zum Ansprechen
+9. Ein alter Stein lässt sich mit E lesen, in der Nähe steht manchmal ein Zurückgelassener
+10. Bildrate mit **F10**. Zu niedrig? In `Settings.json` `GroundCoverDensity`, `GroundCoverMeters` und `TreeSightMeters` senken
 
 ## 4. Webserver: Verwaltung aktualisieren
 Als root in dem Ordner, in den du das Repo geholt hast. Konten, Keys und Einstellungen bleiben erhalten.

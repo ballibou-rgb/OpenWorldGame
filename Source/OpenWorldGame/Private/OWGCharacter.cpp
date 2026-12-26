@@ -200,7 +200,7 @@ void AOWGCharacter::OnRep_Cart()
 	{
 		return;
 	}
-	if (UStaticMesh* Model = OWGSurface::FindProp(TEXT("Cart"), Epoch))
+	if (UStaticMesh* Model = OWGSurface::FindProp(TEXT("CartModel"), FName()))
 	{
 		CartMesh->SetStaticMesh(Model);
 		CartMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
@@ -318,7 +318,19 @@ void AOWGCharacter::OnRep_Appearance()
 	{
 		MountMesh->SetRelativeScale3D(MountSize);
 		MountMesh->SetRelativeLocation(FVector(0.0, 0.0, MountSize.Z * 50.0 - 90.0));
-		OWGSurface::SetColor(*MountMesh, MountColor);
+		UStaticMesh* Model = bBoat ? nullptr : OWGSurface::FindProp(FName(*(TEXT("Animal_") + Mount.ToString())), FName());
+		if (Model)
+		{
+			// Modelle stehen auf ihrem Nullpunkt und haben schon die richtige Groesse.
+			MountMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+			MountMesh->SetRelativeLocation(FVector(0.0, 0.0, -90.0));
+		}
+		MountMesh->EmptyOverrideMaterials();
+		MountMesh->SetStaticMesh(Model ? Model : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		if (!Model)
+		{
+			OWGSurface::SetColor(*MountMesh, MountColor);
+		}
 	}
 }
 

@@ -7,9 +7,9 @@ Der Weg ist immer gleich: **Bild erzeugen → ansehen und auswählen → überne
 | Teil | Ergebnis im Spiel | Grafikspeicher | Menge |
 |---|---|---|---|
 | **A** | ComfyUI einrichten, einmalig | | |
-| **B** | Symbole in Inventar, Handwerk, Truhe, Handel und Baumenü | 8 GB | 472 Gegenstände, 81 Bauteile |
+| **B** | Symbole in Inventar, Handwerk, Truhe, Handel und Baumenü | 8 GB | 517 Gegenstände, 93 Bauteile |
 | **C** | Texturen, Menürahmen, Hintergründe | 8 GB | nach Bedarf |
-| **D** | 3D-Modelle für Werkbank, Ofen, Truhe, Bett ... | **12 GB** | siehe `modelle.py --list` |
+| **D** | 3D-Modelle für Bauteile, Tiere, Menschen, Pflanzen | **12 GB** | siehe `modelle.py --list` |
 | **E** | an datanet schicken und bauen | | |
 
 **Kommt nicht aus ComfyUI:** Bäume, Felsen und Gras (Scans, `Tools/models/LIESMICH.md`), Böden, Wände und Dächer (Fotos von ambientCG). Beides ist
@@ -254,7 +254,7 @@ Sie ersetzen die Hintergründe aus drei beweglichen Ebenen. Wieder zurück: `Epo
 ---
 
 # Teil D: 3D-Modelle
-TRELLIS.2 macht aus dem Symbol eines Bauteils ein Modell mit Farbe, Metall, Rauheit und Normal-Map. ComfyUI stellt es
+TRELLIS.2 macht aus einem Bild ein Modell mit Farbe, Metall, Rauheit und Normal-Map. ComfyUI stellt es
 [ohne Zusatzpakete bereit](https://blog.comfy.org/p/trellis2-and-pixal3d-are-now-native). Ein [Anwender](https://civitai.com/models/3050458) maß auf einer
 RTX 3060 mit 12 GB etwa 10,6 GB Grafikspeicher und 5 bis 6 Minuten je Modell. Eine RTX 2060 dürfte länger brauchen. 32 GB RAM sind gut, 16 GB knapp.
 
@@ -296,8 +296,22 @@ Tools/comfyui/modelle.py
 Wände, Böden, Dächer, Türen und Boote bekommen mit Absicht keine: Sie müssen auf den Zentimeter aneinander passen, auf Booten steht man. Sie haben Fototexturen.
 Zweiter Versuch: `modelle.py --only Chest --variants 2`, das beste in `Chest.glb` umbenennen.
 
+### D3b. Tiere, Menschen, Pflanzen
+Sie haben eigene Bereiche in `prompts.json`: `Animals` (94), `People` (12 Meister und 3 Zurückgelassene), `Nature` (Pflanzen, Inschriften, Karren). Erst malen, dann Modelle:
+
+```bash
+Tools/comfyui/generate.py Animals People Nature
+```
+
+```bash
+Tools/comfyui/modelle.py --section Animals
+```
+
+Die Größe kommt aus den Spieldaten, Ausnahmen stehen in `LENGTHS` in `Tools/models/bauteile.py`. **Die Modelle haben kein Skelett.** Sie stehen richtig in der Welt, bewegen
+aber keine Beine. Schaut ein Tier nach hinten: `./grafik drehen Wolf 180`.
+
 ### D4. Fürs Spiel aufbereiten
-Stellt die Modelle gerade, bringt sie auf die Größe aus `Buildables.json` und macht je drei Stufen für nah, mittel und fern.
+Stellt die Modelle gerade, bringt sie auf die Größe aus den Spieldaten und macht je drei Stufen für nah, mittel und fern.
 
 ```bash
 $COMFY/venv/bin/python Tools/models/bauteile.py

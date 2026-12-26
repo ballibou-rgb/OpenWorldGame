@@ -16,6 +16,8 @@ Weltkugel als Karte.
 Echte Bäume, Felsen, Büsche und Gras (`Tools/models/LIESMICH.md`), hier gezeichnet und angesehen, in Unreal noch nie importiert.
 Fototexturen auf allen Bauteilen (`Surface`, Material `M_Wall`), Symbole und 3D-Modelle aus ComfyUI (`COMFYUI.md`), eigene Texturen statt Fotos.
 **Spielsystem des Nutzers** (Härte, Werkzeug, Hitze, 12 Berufe, Erfahrung, 111 Tiere, Alchemie), Spielstand Version 15: `Spielsystem/STAND.md`.
+**Geschichte des Nutzers** (`Geschichte/`) und Feinschliff: 12 Meister, Zurückgelassene, Inschriften, 65 Aufgaben, 20 Zustände, Zucht, Ratten, Schlösser, neue Ära, Spielstand Version 16.
+Was genau und was fehlt: `Spielsystem/STAND.md`. Eigene Modelle für Tiere, Menschen und Pflanzen: Kette fertig, noch kein Modell in Unreal gesehen.
 **Anleitung für alle Rechner: `AKTUALISIEREN.md`.**
 Landschaft mit Bergen und Wasser (`OWGLand`, geprüft mit `Tools/landtest/run.py`), Größe nach Spielerzahl, Spielstand Version 14.
 Welten für mehr als 20 Spieler sind noch nie auf einem Rechner gelaufen, RAM und Rechenzeit dort messen.
@@ -81,5 +83,5 @@ Welten für mehr als 20 Spieler sind noch nie auf einem Rechner gelaufen, RAM un
   Vor einem öffentlichen Server fehlt das noch, siehe `ZENTRALE.md`.
 - Figuren, Bäume und Felsen sind Grundformen als Platzhalter.
 - Zahlen (Schaden, Hunger, Kosten, Wachstum) sind geschätzt und noch nie ausbalanciert worden.
-- Noch nicht begonnen: Wagen, Mitfahrer auf Schiffen, Geschichte, echte Landschaft mit World Partition, Ton
+- Noch nicht begonnen: Mitfahrer auf Schiffen, echte Landschaft mit World Partition, Ton
 - Der WebServer (3,8 GB RAM) reicht nur zum Betrieb des Prototyps, nicht zum Bauen.

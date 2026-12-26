@@ -4,6 +4,7 @@ Servergestütztes Open-World-Survival-Spiel in Unreal Engine 5.8.4 (C++), Stil *
 (Rom, Mittelalter, Wikinger). Stand und Phasen: `Docs/STATUS.md`. Entscheidungen zum Spiel: `Docs/ENTSCHEIDUNGEN.md`.
 Linux-Pakete und RAM-Grenze: `Docs/LINUX.md`. Alles neu bauen: `Docs/AKTUALISIEREN.md`. Grafiken: `Docs/GRAFIK-EINFACH.md`
 (Befehl `./grafik`, für den Nutzer) und `Docs/COMFYUI.md` (Einzelheiten). Welt und Grundlage der Geschichte: `Docs/SPIELWELT.md`.
+**Verbindliche Geschichte und Texte: `Docs/Geschichte/`** (zuerst `1-masterplan.md`), im Spiel in `Texts.json`, `Masters.json`, `Quests.json`, `Effects.json`.
 **Verbindliche Vorgabe für Rohstoffe, Ränge, Berufe, Werkzeug, Ketten und Tiere: `Docs/Spielsystem/`**, Umsetzung und Abweichungen in `STAND.md` dort.
 
 ## Zwei Chats, ein Repo

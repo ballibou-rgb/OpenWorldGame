@@ -140,7 +140,7 @@ void AOWGAnimal::OnRep_Type()
 	{
 		OWGSurface::SetColor(*Body, Row->Color);
 		// Das Modell ist so gross wie ein ausgewachsenes Tier und steht auf seinem Nullpunkt.
-		if (UStaticMesh* Model = OWGSurface::FindProp(Type, FName()))
+		if (UStaticMesh* Model = OWGSurface::FindProp(FName(*(TEXT("Animal_") + Type.ToString())), FName()))
 		{
 			const double Share = Size / FMath::Max(0.01f, Row->Size);
 			Look->SetStaticMesh(Model);

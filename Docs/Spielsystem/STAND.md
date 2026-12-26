@@ -1,6 +1,6 @@
-# Umsetzung der drei Spielsystem-Dokumente
+# Umsetzung von Spielsystem und Geschichte
 
-Vorgabe des Nutzers vom 26.12.: `1-rohstoffe-raenge-berufe.md`, `2-werkzeuge-hitze-ketten.md`, `3-tiere.md`. Bei Widersprüchen zu älteren Texten gelten sie.
+Vorgabe des Nutzers vom 26.12.: `1-rohstoffe-raenge-berufe.md`, `2-werkzeuge-hitze-ketten.md`, `3-tiere.md`, `4-feinschliff.md`, dazu die vier Texte in `../Geschichte/`. Bei Widersprüchen zu älteren Texten gelten sie.
 **Alles unter "Umgesetzt" ist geschrieben und ohne Engine geprüft, aber noch nie in Unreal gebaut oder gespielt.**
 
 ## Umgesetzt
@@ -11,11 +11,11 @@ Vorgabe des Nutzers vom 26.12.: `1-rohstoffe-raenge-berufe.md`, `2-werkzeuge-hit
 | **Stumpf und kaputt** | Unter 20 % nur noch 60 % Leistung. Holz und Knochen zerbrechen ganz. Reparieren kostet ein Stück Material, Metall braucht einen Amboss. Einschmelzen gibt einen Barren zurück |
 | **Hitze-Stufen 1 bis 4** | Rezepte verlangen Brennstoff ab einer Stufe, jeder bessere geht auch, der schwächste passende wird zuerst verbraucht. Asche und Schlacke fallen nebenbei an |
 | **Verarbeitungsketten** | Kupfer, Bronze, Eisen (über Eisenluppe), Stahl, Silber, Gold, Blei, Ziegel, Löschkalk, Mörtel, Beton, Glas, Teer, Klinker, Teig und Brot, Malz und Bier, Wein, Met, Maische, Alkohol, Äther, Brandpfeil, Brandbombe, Leder, Hartleder, Boss-Rüstungen |
-| **Berufe** | alle 12, höchstens 2 je Charakter, erster ab Stufe 2, zweiter ab Stufe 3, endgültig, Stufe 1 bis 100, bis 30 % mehr Haltbarkeit. Wahl im Menü (J) |
+| **Berufe** | alle 12, höchstens 2 je Charakter, erster ab Stufe 2, zweiter ab Stufe 3, endgültig, Stufe 1 bis 100, bis 30 % mehr Haltbarkeit. Erlernt beim Meister |
 | **Doppeltes Rang-Tor** | Erfahrung und Prüfung. 600, 5000 und 20000 Punkte |
 | **Zerlegen** | Messer-Stufe je Tier. Zu schlechtes Messer zerstört Felle, Häute und Schuppen |
-| **Rohstoffe** | 472 Gegenstände (vorher 238), 259 Rezepte, 81 Bauteile, 106 Fundstellen |
-| **Tiere** | 111 Arten. Nachttiere, Winterschlaf, fliegende Vögel, Gift, Fischfang mit Köder |
+| **Rohstoffe** | 517 Gegenstände, 312 Rezepte, 93 Bauteile, 114 Fundstellen |
+| **Tiere** | 111 Arten und 3 Zurückgelassene. Nachttiere, Winterschlaf, fliegende Vögel, Gift, Fischfang mit Köder |
 | **Heilkunst** | Verband, Salben, Tränke, Gegengift, sechs Wirkungen (Wärme, Kühlung, Rauchschutz, Feuerschutz, Berserker, Ausdauer) |
 | **Zufallsfunde** | verschüttete Truhen und Wrackteile. Drei Rezept-Fragmente ergeben ein Rezept einer anderen Epoche |
 | **Grundfertigkeiten** | neu: Sammeln, Jagen, Fischen, Reiten, Tragen, Rüstung, Kälte, Hitze |
@@ -30,11 +30,32 @@ Vorgabe des Nutzers vom 26.12.: `1-rohstoffe-raenge-berufe.md`, `2-werkzeuge-hit
 | Nägel aus Eisen | auch aus Kupfer | Eisen gibt es erst ab Stufe 2 |
 | Jäger fangen Fische im Wasser | kleine Fische laufen nicht als Figuren herum, sondern kommen über Angel, Netz und Harpune | schont Server und Grafik |
 
-## Fehlt noch
-**Tiere:** Raubtiere jagen Wild, Raben über Gräbern, Ratten an Vorräten, Brieftaube, Falke als Späher, Zucht und Futter, Wanderungen, Brunft, Rudel, Hunger im Winter, Wagen und Pflug ziehen.
-**Handwerk:** Bauteile reparieren, Schlösser, Mühle und Aquädukt mit Wirkung, Fässer als Behälter, Buch und Rezeptrolle zum Weitergeben, Wasser nur mit Eimer.
-**Fertigkeiten:** Klettern, Bauen, Seefahrt, Handeln.
-**Gegenstände ohne Zweck:** Boss-Trophäen, Edelsteine, Perlen, Elfenbein, Reißzähne, Hauer, Fensterglas, Linsen, Papier, Tinte, Seife, Fässer, Schiefer, Salpeter,
-Chitin, Fischbein, Ambra, Bibergeil, Schildkrötenpanzer, Froschschleim, Glühwürmchen, Igelstacheln. Sammeln kann man alles schon, dafür fehlen Rezepte oder Regeln.
-**Aussehen:** eigene Modelle für alle Tiere und Pflanzen.
+## Feinschliff und Geschichte (umgesetzt)
+| Bereich | Wie |
+|---|---|
+| **12 Meister** | je einer pro Welt, Platz folgt aus dem Weltcode. Rauchfahne, Feuerschein, Werkstatt. Mit E ansprechen, dort den Beruf erlernen. Gerüchte stehen in J. Der Server schreibt die Plätze ins Protokoll |
+| **Aufgaben** | alle 65 mit Titel und Text, zusammen 100 Ziele. E1 bis E5 gelten für alle Völker und sind freiwillig |
+| **Texte** | Aufwachen, Aufstiege, Tod, Bosse, Prunkbau, 30 Runensteine, 30 Tafeln, 30 Gedenksteine, 35 Schriften der Vorgänger, 45 Zeilen der Zurückgelassenen (50 Texte davon ergänzt), Beschreibungen für 129 Gegenstände |
+| **Die Zurückgelassenen** | Nil, Hoplit, Babylon. Hausen neben den Schriften der Vorgänger, murmeln, rufen, haben am Ende manchmal einen lichten Moment |
+| **Neue Ära** | Der erste Prunkbau (jetzt mit 2 Trophäen) meldet sich bei allen, im Ödland wachsen Moos, Gras, Schafgarbe und Birken, Krone und Harnisch der Herrscher werden möglich |
+| **Zustände** | 20 Stück mit Meldung und Anzeige neben den Leisten |
+| **Tiere** | Raubtiere jagen Wild, Rudel, Furcht vor Feuer, Brunft, Winterhunger, Wanderung, Raben über Gräbern, Ratten, Futter und Trog, Nachwuchs, Brieftaube, Falke, Karren und Pflug |
+| **Handwerk** | Reparieren mit Bauhammer, drei Schlösser mit Schlüssel und Dietrich, Windmühle (zehnmal schneller, 25 % mehr), Aquädukt bewässert im Umkreis von 40 m, Fass rattensicher, Rezeptrolle und Buch, Wasser nur mit Gefäß |
+| **Fertigkeiten** | Klettern, Bauen, Seefahrt, Handeln |
+| **22 Gegenstände ohne Zweck** | alle haben Rezepte oder Regeln |
+| **Modelle** | Tiere, Meister, Zurückgelassene, 51 Pflanzen, Steine und der Karren haben Bildvorlagen und eine Kette bis ins Spiel. Ohne Modell bleiben die alten Platzhalter |
 
+## Anders als im Feinschliff
+| Im Dokument | Umgesetzt | Grund |
+|---|---|---|
+| Türen und Truhen ohne Schloss sind offen | ja, außer auf Servern ohne PvP | Dort könnte man sich gegen Diebe nicht wehren |
+| R14 baut die „Galea“ | neues kleines Schiff für Rang 2, der Helm Galea gehört jetzt zu R15 | Beides hieß gleich |
+| R20 und M20 sind Prüfung für Rang 4 | zwei Ur-Bestien sind die Prüfung, der Prunkbau ist die Aufgabe in Rang 4 | Den Prunkbau darf erst Rang 4 bauen |
+| Beruf nur beim Meister | mit `MAX_PROFESSIONS` über 2 auch überall in J | zum Testen allein |
+| Taube und Falke | Nachricht und Bericht kommen als Text, beide fliegen nicht sichtbar | erst mit Animationen sinnvoll |
+
+## Fehlt noch
+**Braucht Animation oder Ton:** laufende Beine, Flügelschlag, Amboss, Röhren, Heulen, Hornruf. Die Modelle aus ComfyUI haben kein Skelett und gleiten.
+**Kleinigkeiten:** Seekarte und Schreibtafel zum Weitergeben, geschätzter Warenwert im Handel, Pflanzen verwelken, Jungtiere frieren ohne Stall, Wasser im Trog,
+Mühle nach Wind, Aquädukt füllt Brunnen und Thermen, verbrannte Teile müssen neu gebaut werden, verschwommene Sicht bei Hitze und Rausch.
+**Später:** Weg in eine neue Welt (Charakter wechselt den Server).

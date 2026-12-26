@@ -296,6 +296,8 @@ void SOWGPauseMenu::Construct(const FArguments& InArgs)
 	AddRow(Box, MakeText(TEXT("Dieselbe Taste oder Esc schließt jedes Fenster wieder."), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("Enter  Chat mit allen     V  Chat mit Gruppe und Verbündeten     F10  FPS und Ping"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("E  benutzen, füttern     F  essen, anlegen     X  abreißen     G  Begleiter"), 14), 2.f);
+	AddRow(Box, MakeText(TEXT("E mit Bauhammer in der Hand  Bauteil reparieren     E mit Schloss oder Dietrich  Tür und Truhe"), 14), 2.f);
+	AddRow(Box, MakeText(TEXT("Im Chat  @Name Nachricht  schickt eine Brieftaube"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("Links  schlagen, spannen, graben     Mitte  schwerer Schlag"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("Rechts  blocken, aufschütten     Rechts + Leertaste  ausweichen"), 14), 2.f);
 	AddRow(Box, MakeText(TEXT("1 bis 0, Q  Gegenstand wählen     Umschalt  rennen     Strg  schleichen     C  absteigen     Mausrad  Kamera heran und weg"), 14), 2.f);

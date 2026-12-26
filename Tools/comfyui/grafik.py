@@ -3,7 +3,7 @@
 import difflib, functools, http.server, json, os, re, shutil, socket, subprocess, sys, urllib.request
 from pathlib import Path
 
-from generate import DATA, EPOCHS, add_own_texts, base_name, load_fast, variants
+from generate import DATA, EPOCHS, FIGURES, add_own_texts, base_name, load_fast, variants
 
 HERE = Path(__file__).resolve().parent
 ROOT = DATA.parent.parent.parent
@@ -13,6 +13,8 @@ TARGET_FILE = OUT / "ziel.txt"
 SPOKEN = {"Roman": ("rom", "roemisch", "roman"), "Medieval": ("mittelalter", "medieval"), "Norse": ("wikinger", "norse")}
 GERMAN = {"Roman": "Rom", "Medieval": "Mittelalter", "Norse": "Wikinger"}
 WEB_PORT = 8190
+# Woraus 3D-Modelle entstehen: Wort des Nutzers -> Bereich
+MODELS = {"bauteile": "Buildables", "tiere": "Animals", "menschen": "People", "pflanzenmodelle": "Nature", "natur": "Nature"}
 # Was man nach "neu" noch schreiben darf -> Art in Items.json oder Reiter in Buildables.json
 GROUPS = {"waffen": ("Weapon",), "kleidung": ("Clothing",), "werkzeug": ("Tool",), "essen": ("Food",), "pflanzen": ("Crop", "Fiber", "Wood"), "medizin": ("Alchemy",),
           "tierisches": ("AnimalProduct",), "steine": ("Stone", "Ore"), "material": ("Material", "Liquid"), "werkstaetten": ("Handwerk",)}
@@ -28,7 +30,11 @@ SO GEHT'S  (immer im Ordner OpenWorldGame)
     ./grafik neu epochen        nur die Fassungen fuer Rom, Mittelalter und Wikinger
     ./grafik neu waffen         nur eine Art, auch: kleidung werkzeug essen pflanzen medizin
                                 tierisches steine material werkstaetten
-    ./grafik neu 3d             nur die 3D-Modelle, braucht vorher die Bilder der Bauteile
+    ./grafik neu tiere          Vorlagen aller Tiere malen (daraus werden 3D-Modelle)
+    ./grafik neu menschen       die 12 Meister und die Zurueckgelassenen
+    ./grafik neu natur          Pflanzen, Inschriften, Karren
+    ./grafik neu 3d             alle 3D-Modelle, braucht vorher die Bilder
+    ./grafik neu 3d tiere       nur die Modelle der Tiere, auch: menschen natur bauteile
     ./grafik neu texturen       Boeden und Waende (meist unnoetig, wir haben Fotos)
     ./grafik neu menue          Rahmen und Knoepfe der Menues
     ./grafik neu hintergruende  die drei Bilder im Hauptmenue
@@ -39,6 +45,7 @@ SO GEHT'S  (immer im Ordner OpenWorldGame)
     ./grafik suche brot         wie heisst das Ding?
 
   EINES BEARBEITEN - Beispiel Brot der Roemer
+    ./grafik versuch Wolf               geht genauso fuer Tiere, Menschen, Pflanzen
     ./grafik versuch Brot Rom           malt 4 neue Versuche
     ./grafik nimm Brot Rom 3            Versuch 3 ist ab jetzt der richtige
     ./grafik text Brot Rom              zeigt die Beschreibung
@@ -103,12 +110,18 @@ def load_names():
     for section in ("Items", "Buildables"):
         shown = {row["Name"]: row["DisplayName"] for row in json.loads((DATA / f"{section}.json").read_text("utf-8"))}
         names[section] = {name: shown[name] if name in shown else f"{shown[base_name(name)]} {GERMAN[name.rsplit('_', 1)[1]]}" for name in prompts[section]["prompts"]}
+    shown = {f"Animal_{row['Name']}": row["DisplayName"] for row in json.loads((DATA / "Animals.json").read_text("utf-8"))}
+    shown.update({f"Master{row['Name']}": row["DisplayName"] for row in json.loads((DATA / "Masters.json").read_text("utf-8"))})
+    # Weizen gibt es als Ware und als Pflanze, deshalb der Zusatz.
+    shown.update({row["Name"]: row["DisplayName"] + " Modell" for row in json.loads((DATA / "ResourceNodes.json").read_text("utf-8"))}, CartModel="Karren Modell")
+    for section in FIGURES:
+        names[section] = {name: shown[name] for name in prompts[section]["prompts"]}
     names["Textures"] = {name: name for name in prompts["Textures"]["prompts"]}
     names["Scenes"] = {name: f"Hintergrund {GERMAN[name[6:]]}" for name in prompts["Scenes"]["prompts"] if name.startswith("Epoch_")}
     return names, prompts
 
 
-def find(words, names, sections=("Items", "Buildables", "Textures", "Scenes")):
+def find(words, names, sections=("Items", "Buildables", *FIGURES, "Textures", "Scenes")):
     """Versteht "Brot Rom", "brot-rom" und "Bread_Roman". Liefert Bereich und Name."""
     if not words:
         stop("Welches Ding? Zum Beispiel:  ./grafik versuch Brot Rom")
@@ -120,7 +133,8 @@ def find(words, names, sections=("Items", "Buildables", "Textures", "Scenes")):
     known = {}
     for section in sections:
         for name, shown in names[section].items():
-            known[plain(name)] = known[plain(shown)] = (section, name)
+            for key in (plain(name), plain(shown)):
+                known.setdefault(key, (section, name))
     hit = known.get(text)
     if hit and epoch:
         section, name = hit
@@ -170,7 +184,7 @@ def take(section, name, number):
 
 
 def tell_next(section, name, shown):
-    if section == "Buildables" and (OUT / "Modelle" / f"{name}.glb").exists():
+    if section in ("Buildables", *FIGURES) and (OUT / "Modelle" / f"{name}.glb").exists():
         print(f"Das 3D-Modell ist noch vom alten Bild. Neu machen:  ./grafik 3d {shown}")
     if section == "Textures":
         print(f"Ins Spiel damit:  ./grafik textur {name} an")
@@ -190,7 +204,20 @@ def try_again(section, name, shown):
 
 def make(words, names):
     what = plain(words[0]) if words else ""
-    steps = {"alles": ["icons", "3d"], "icons": ["icons"], "symbole": ["icons"], "bilder": ["icons"], "gegenstaende": ["items"], "bauteile": ["buildables"], "epochen": ["epochs"],
+    if what in ("tiere", "menschen", "natur", "pflanzenmodelle"):
+        need_comfy()
+        tool("generate.py", MODELS[what])
+        print(f"\nFERTIG GEMALT.  Ansehen: ./grafik zeigen     Danach die Modelle: ./grafik neu 3d {what}")
+        return
+    if what in ("3d", "modelle") and len(words) > 1:
+        part = plain(words[1])
+        if part not in MODELS:
+            stop(f"Welche Modelle? Zum Beispiel:  ./grafik neu 3d tiere     Es gibt: {', '.join(MODELS)}")
+        need_comfy()
+        tool("modelle.py", "--section", MODELS[part])
+        print("\nFERTIG.  Danach ins Spiel: ./grafik fertig")
+        return
+    steps = {"alles": ["icons", "figures", "3d"], "figuren": ["figures"], "icons": ["icons"], "symbole": ["icons"], "bilder": ["icons"], "gegenstaende": ["items"], "bauteile": ["buildables"], "epochen": ["epochs"],
              "3d": ["3d"], "modelle": ["3d"], "texturen": ["textures"], "menue": ["menu"], "menu": ["menu"], "hintergruende": ["scenes"]}.get(what)
     if what in GROUPS:
         need_comfy()
@@ -220,13 +247,15 @@ def make(words, names):
         elif step == "menu":
             tool("generate.py", "UI_Materials")
             tool("generate.py", "UI_Parts")
+        elif step == "figures":
+            tool("generate.py", *FIGURES)
         elif step == "3d":
             tool("modelle.py")
     print("\nFERTIG GEMALT.  Ansehen: ./grafik zeigen     Danach ins Spiel: ./grafik fertig")
 
 
-def model_again(name, shown):
-    if not (OUT / "Buildables" / f"{name}.png").exists():
+def model_again(section, name, shown):
+    if not (OUT / section / f"{name}.png").exists():
         stop(f"Es gibt noch kein Bild davon. Zuerst:  ./grafik versuch {shown}")
     need_comfy()
     folder = OUT / "Modelle"
@@ -246,7 +275,7 @@ def variants_glb(folder, name):
 def finish_models(names, only=(), turn=None):
     out = ROOT / "Tools/models/bauteile"
     raw = OUT / "Modelle"
-    due = list(only) or [n for n in names["Buildables"] if (raw / f"{n}.glb").exists()
+    due = list(only) or [n for section in ("Buildables", *FIGURES) for n in names[section] if (raw / f"{n}.glb").exists()
                          and not ((out / f"{n}_LOD0.glb").exists() and (out / f"{n}_LOD0.glb").stat().st_mtime >= (raw / f"{n}.glb").stat().st_mtime)]
     if not due:
         print("3D-Modelle: nichts Neues")
@@ -276,7 +305,10 @@ def state(names):
         every = [name for name in names[section] if test(name)]
         painted = sum((OUT / section / f"{n}.png").exists() for n in every)
         print(f"{title:24}{painted:>7} von {len(every):<4}{sum((icons / section / f'{n}.png').exists() for n in every):>7} von {len(every)}")
-    print(f"{'3D-Modelle':24}{len([p for p in (OUT / 'Modelle').glob('*.glb') if p.stem in names['Buildables']]):>7}{'':9}{len(list((ROOT / 'Tools/models/bauteile').glob('*_LOD0.glb'))):>7}")
+    for title, section in (("Tiere", "Animals"), ("Menschen", "People"), ("Pflanzen und Steine", "Nature")):
+        print(f"{title:24}{sum((OUT / section / f'{n}.png').exists() for n in names[section]):>7} von {len(names[section]):<4}     (Vorlage fuer 3D)")
+    figures = {name for section in ("Buildables", *FIGURES) for name in names[section]}
+    print(f"{'3D-Modelle':24}{len([p for p in (OUT / 'Modelle').glob('*.glb') if p.stem in figures]):>7}{'':9}{len(list((ROOT / 'Tools/models/bauteile').glob('*_LOD0.glb'))):>7}")
     own = sorted(p.stem for p in (ROOT / "Tools/textures/eigene").glob("*.png") if not p.stem.endswith("_N"))
     print(f"Eigene Texturen statt Fotos: {', '.join(own) or 'keine'}\nBilder liegen in {OUT}\n")
 
@@ -394,17 +426,17 @@ def main():
     elif command == "eigen":
         if len(words) < 2:
             stop("So geht's:  ./grafik eigen Brot Rom /home/ai/meinbild.png")
-        section, name = find(words[:-1], names, ("Items", "Buildables", "Scenes"))
+        section, name = find(words[:-1], names, ("Items", "Buildables", *FIGURES, "Scenes"))
         own_picture(section, name, names[section][name], words[-1])
     elif command == "3d":
-        _, name = find(words, names, ("Buildables",))
-        model_again(name, names["Buildables"][name])
+        section, name = find(words, names, ("Buildables", *FIGURES))
+        model_again(section, name, names[section][name])
     elif command == "drehen":
         if len(words) < 2 or not words[-1].lstrip("-").isdigit():
             stop("Um wie viel Grad? Zum Beispiel:  ./grafik drehen Truhe Wikinger 180")
-        _, name = find(words[:-1], names, ("Buildables",))
+        section, name = find(words[:-1], names, ("Buildables", *FIGURES))
         if not (OUT / "Modelle" / f"{name}.glb").exists():
-            stop(f"Davon gibt es noch kein 3D-Modell. Zuerst:  ./grafik 3d {names['Buildables'][name]}")
+            stop(f"Davon gibt es noch kein 3D-Modell. Zuerst:  ./grafik 3d {names[section][name]}")
         finish_models(names, [name], int(words[-1]))
     else:
         stop(f'"{command}" kenne ich nicht. Alle Befehle zeigt:  ./grafik')

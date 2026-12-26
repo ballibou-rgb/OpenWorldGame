@@ -7,7 +7,7 @@ Dieses Dokument sammelt alles, was eine Geschichte wissen muss. Stand 26.12.2026
 - 💡 **Vorschlag** von Claude. Darfst du jederzeit verwerfen.
 - ❓ **Offen.** Das musst du dir ausdenken.
 
-**Ehrlich vorweg:** Eine Geschichte gibt es noch gar nicht. Die Regeln und Inhalte unten sind geschrieben, aber erst zum kleinen Teil im echten Spiel ausprobiert.
+**Die Geschichte steht inzwischen fest: Ordner `Geschichte/`, zuerst `1-masterplan.md`. Bei Widersprüchen gilt sie.** Die Regeln und Inhalte unten sind geschrieben, aber erst zum kleinen Teil im echten Spiel ausprobiert.
 
 ---
 
@@ -240,64 +240,23 @@ Das größte Bauwerk des Spiels gibt es erst auf der höchsten Stufe. Es ist ein
 
 ---
 
-# 9. Womit man heute erzählen kann, und womit nicht
+# 9. Womit erzählt wird
 
-| Mittel | Stand |
+| Mittel | Wo es steht |
 |---|---|
-| **Aufgaben** mit kurzem Text: sammeln, bauen, ernten, zähmen, herstellen, jagen, austauschen | da, 58 Stück, bisher nur nüchterne Sätze wie „Baue Holzwände“ |
-| Beschreibungen der Völker und Ränge | da |
-| Nachrichten an alle Spieler | da |
-| Runensteine | da, aber ohne Inschrift |
-| Bosse, Jahreszeiten, Wetter | da |
-| **Personen, mit denen man spricht** | fehlt |
-| Bücher, Inschriften, Tagebücher | fehlt |
-| Ruinen und besondere Orte in der Landschaft | fehlt |
-| Texte zu Gegenständen | fehlt |
-| Filmszenen, Sprecher, Musik, Geräusche | fehlt |
+| Aufgaben mit Titel und Text | `Content/OWG/Data/Quests.json` |
+| Aufwachen, Aufstieg, Tod, Bosse, Prunkbau, Inschriften, Schriften der Vorgänger, Rufe der Zurückgelassenen | `Texts.json`. Eine Zeile mehr bei Runes, Tablet, Chronicle, Lore oder Remnant genügt, das Spiel findet sie von selbst |
+| Die 12 Meister | `Masters.json` |
+| Zustände der Figur | `Effects.json` |
+| Texte zu Gegenständen | `Description` in `Items.json` |
 
-💡 **Einfach nachzurüsten und zu unserer Welt passend:** Inschriften auf Runensteinen, römischen Tafeln und Grabsteinen, Ruinen, die in jeder Welt an passenden Stellen
-entstehen, Fundstücke mit einem Stück Geschichte, erzählende Texte bei jedem Aufstieg und bei jedem Boss.
-Teuer sind sprechende Figuren mit Bewegung und Ton.
-
-**Neu dazu:** verschüttete Truhen, Wrackteile und **alte Rezept-Fragmente**. Jemand hat sie hinterlassen. ❓ Wer?
-
-## Unbenutzte Dinge, die auf eine Geschichte warten
-Diese Dinge kann man sammeln, sie haben aber noch **keinen Zweck**:
-- **Boss-Trophäen**
-- **Edelsteine, Perlen, Elfenbein, Ambra**
-
-Kräuter, Gifte und Schwefel gehören seit dem Spielsystem zur Heilkunst und zum Äther.
-
-💡 Rituale oder Magie hätten also schon ihre Zutaten. ❓ **Gibt es in dieser Welt Magie?** Bisher ist alles bodenständig, nur die vier Wesen nicht.
+Es fehlen Filmszenen, Sprecher, Musik und Geräusche.
 
 ---
 
-# 10. Die großen Fragen an dich
-Wenn du nur diese zehn beantwortest, steht das Gerüst:
-
-1. **Warum leben drei Zeitalter auf einer Welt?** Zufall, Strafe, Prüfung, Experiment?
-2. **Was ist diese Welt?** Die Erde, eine andere, ein Jenseits?
-3. **Woher kommen die Menschen**, und wollen sie zurück?
-4. **Warum wacht man nach dem Tod wieder auf?** Und warum die Tiere nicht?
-5. **Was sind die vier Wesen?** Wächter, Gefangene, Götter, Tiere? Und warum kehren sie zurück?
-6. **Was ist im Ödland geschehen?**
-7. **Was liegt unter dem Fels**, durch den niemand graben kann?
-8. **Wozu der Prunkbau**, und was geschieht, wenn er steht?
-9. **Gibt es Magie oder Götter?**
-10. **Gibt es einen Gegenspieler**, oder ist es der Mensch selbst?
-
-## 💡 Drei mögliche Grundideen, um ins Denken zu kommen
-
-**A. Die Gestrandeten.** Eine unbekannte Kraft holt Menschen aus ihrer Zeit, immer im Augenblick ihres Todes. Deshalb stirbt hier niemand endgültig. Die vier Wesen halten die
-Tore. Der Prunkbau ist der einzige Weg zurück, und er gelingt nur, wenn alle drei Völker zusammen bauen. *Frage am Ende: Willst du überhaupt noch heim?*
-
-**B. Der Traum der Schlange.** Eine Schlange umschlingt die runde Welt und träumt sie. Alle Zeitalter sind Teile ihres Traums. Die Bosse sind ihre Albträume, das Ödland ist
-die Stelle, an der sie den Traum vergessen hat. Es wächst. Wer baut, erinnert sie. *Bauen ist hier wörtlich das Retten der Welt.*
-
-**C. Die vierte Epoche.** Vor allen anderen gab es hier schon ein Volk. Es hat den Prunkbau zu bauen versucht, im Krieg gegeneinander, und ist daran zerbrochen. Übrig sind das
-Ödland und Ruinen. Man findet nach und nach heraus, dass man dieselben Fehler macht. *Kein Zauber nötig, sehr erwachsen, passt zu Krieg und Handel.*
-
-Man kann sie auch mischen.
+# 10. Die großen Fragen
+Alle beantwortet in `Geschichte/1-masterplan.md`: Menschen kommen im Augenblick ihres Todes hierher, zuhause wartet nur das eigene Grab. Keine Magie, keine Götter.
+Das Ödland haben ältere Völker mit Äther verbrannt, die letzten von ihnen irren als Zurückgelassene umher. Der Prunkbau bricht den Kreis.
 
 ---
 

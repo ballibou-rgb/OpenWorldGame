@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Macht aus den Bildern im Baumenue 3D-Modelle, mit TRELLIS.2 in ComfyUI. Braucht nur Python. Anleitung: Docs/COMFYUI.md, Teil D
+"""Macht aus den Bildern von Bauteilen, Tieren, Menschen und Pflanzen 3D-Modelle, mit TRELLIS.2 in ComfyUI. Braucht nur Python. Anleitung: Docs/COMFYUI.md, Teil D
 
-modelle.py --list                     welche Bauteile ein Modell bekommen und was schon fertig ist
+modelle.py --list                     was ein Modell bekommt und was schon fertig ist
 modelle.py --only Workbench Chest     nur diese
 modelle.py                            alle, die noch fehlen
 modelle.py --only Chest --variants 2  zwei weitere Versuche, sie heissen Chest_2.glb und Chest_3.glb
-Eingang: ~/owg-bilder/Buildables/<Name>.png   Ergebnis: ~/owg-bilder/Modelle/<Name>.glb, danach Tools/models/bauteile.py
+Eingang: ~/owg-bilder/Buildables, Animals, People oder Nature/<Name>.png   Ergebnis: ~/owg-bilder/Modelle/<Name>.glb, danach Tools/models/bauteile.py
 """
 import argparse, json, sys, time, urllib.parse, zlib
 from pathlib import Path
 
-from generate import DATA, base_name, call, save, upload
+from generate import DATA, FIGURES, base_name, call, save, upload
 
 # Waende, Boeden und Tueren bleiben Kaesten mit Fototextur, sonst passen sie nicht nahtlos aneinander. Boote ebenso, dort steht man auf dem Kasten.
-FUNCTIONS = ("OpenFire", "Light", "Station", "Storage", "CoolStorage", "Siege", "Ballista", "Bed")
-EXTRA = ("Grave", "StoneHearth", "Runestone", "BearTrap", "Windmill")
+FUNCTIONS = ("OpenFire", "Light", "Station", "Storage", "CoolStorage", "Siege", "Ballista", "Bed", "Inscription")
+EXTRA = ("Grave", "StoneHearth", "BearTrap", "Windmill", "PigeonLoft", "WritingDesk", "WarBanner", "RatTrap", "SpineTrap", "WindowWall", "GrandCathedral")
 FILES = {"UNETLoader": ("unet_name", "diffusion_models"), "VAELoader": ("vae_name", "vae"), "CLIPVisionLoader": ("clip_name", "clip_vision"),
          "LoadBackgroundRemovalModel": ("bg_removal_name", "background_removal"), "LoadMoGeModel": ("model_name", "geometry_estimation")}
 
@@ -119,13 +119,16 @@ def check_files(graph, args):
 
 def main():
     rows = json.loads((DATA / "Buildables.json").read_text("utf-8"))
-    prompts = json.loads((Path(__file__).resolve().parent / "prompts.json").read_text("utf-8"))["sections"]["Buildables"]["prompts"]
+    prompts = json.loads((Path(__file__).resolve().parent / "prompts.json").read_text("utf-8"))["sections"]
+    folder_of = {name: section for section in ("Buildables", *FIGURES) for name in prompts[section]["prompts"]}
     shapes = {r["Name"] for r in rows if r["Function"] in FUNCTIONS or r["Name"] in EXTRA}
-    wanted = [name for name in prompts if (name if name in shapes else base_name(name)) in shapes]
+    wanted = [name for name in prompts["Buildables"]["prompts"] if (name if name in shapes else base_name(name)) in shapes]
     # Gibt es ein Teil in allen drei Epochen, braucht es die allgemeine Fassung nicht als Modell.
-    wanted = [name for name in wanted if f"{name}_Roman" not in prompts]
+    wanted = [name for name in wanted if f"{name}_Roman" not in folder_of]
+    wanted += [name for name in folder_of if folder_of[name] in FIGURES]
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--only", nargs="+", default=wanted, choices=list(prompts), metavar="NAME")
+    parser.add_argument("--only", nargs="+", default=wanted, choices=list(folder_of), metavar="NAME")
+    parser.add_argument("--section", choices=["Buildables", *FIGURES], help="nur dieser Bereich")
     parser.add_argument("--list", action="store_true", help="nur anzeigen, was fehlt")
     parser.add_argument("--variants", type=int, default=0, metavar="N", help="N weitere Versuche, nur mit --only")
     parser.add_argument("--detail", type=int, default=1024, choices=[1024, 1536], help="1536 ist genauer, braucht aber mehr Grafikspeicher")
@@ -136,16 +139,19 @@ def main():
     args = parser.parse_args()
     if args.variants and args.only is wanted:
         parser.error("--variants geht nur zusammen mit --only")
-    pictures, models = args.out / "Buildables", args.out / "Modelle"
+    if args.section:
+        args.only = [name for name in args.only if folder_of[name] == args.section]
+    models = args.out / "Modelle"
+    picture = lambda name: args.out / folder_of[name] / f"{name}.png"
     if args.list:
         for name in args.only:
-            print(f"{name:24} {'fertig' if (models / f'{name}.glb').exists() else 'Bild da, Modell fehlt' if (pictures / f'{name}.png').exists() else 'Bild fehlt'}")
+            print(f"{name:24} {'fertig' if (models / f'{name}.glb').exists() else 'Bild da, Modell fehlt' if picture(name).exists() else 'Bild fehlt'}")
         return
 
     jobs = []
     for name in args.only:
-        if not (pictures / f"{name}.png").exists():
-            print(f"{name}: kein Bild. Zuerst: Tools/comfyui/generate.py Buildables --only {name}")
+        if not picture(name).exists():
+            print(f"{name}: kein Bild. Zuerst: Tools/comfyui/generate.py {folder_of[name]} --only {name}")
             continue
         number = 1
         while (models / (f"{name}.glb" if number == 1 else f"{name}_{number}.glb")).exists():
@@ -158,7 +164,7 @@ def main():
         seed = zlib.crc32(f"Modelle/{name}/{number}".encode())
         target = models / (f"{name}.glb" if number == 1 else f"{name}_{number}.glb")
         try:
-            save(target, render(workflow(upload(pictures / f"{name}.png", args), seed, args), args))
+            save(target, render(workflow(upload(picture(name), args), seed, args), args))
         except RuntimeError as error:
             failed.append(name)
             print(f"{index}/{len(jobs)} [FEHLER] {name}: {error}", flush=True)

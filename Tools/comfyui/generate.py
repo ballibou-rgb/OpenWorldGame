@@ -20,6 +20,8 @@ DATA = HERE.parent.parent / "Content/OWG/Data"
 # SDXL-Lightning: kommt mit 4 statt 30 Schritten aus und braucht ohne CFG nur den halben Aufwand je Schritt.
 FAST_LORA = "sdxl_lightning_4step_lora.safetensors"
 EPOCHS = ("Roman", "Medieval", "Norse")
+# Diese Bilder sind nur Vorlagen fuer 3D-Modelle, als Symbole braucht sie niemand.
+FIGURES = ("Animals", "People", "Nature")
 PART_DEFAULTS = {"brightness": 1.0, "tint": "FFFFFF", "tint_strength": 0.0, "glow": "", "pressed": False, "rivets": False}
 
 
@@ -48,6 +50,14 @@ def check(prompts):
             if diff:
                 ok = False
                 print(f"{section}: {text}: {', '.join(sorted(diff))}")
+    animals = {f"Animal_{row['Name']}" for row in json.loads((DATA / "Animals.json").read_text(encoding="utf-8")) if row["Category"] != "Catch"}
+    masters = {f"Master{row['Name']}" for row in json.loads((DATA / "Masters.json").read_text(encoding="utf-8"))}
+    nodes = {row["Name"] for row in json.loads((DATA / "ResourceNodes.json").read_text(encoding="utf-8"))} | {"CartModel"}
+    figures = set(prompts["Animals"]["prompts"]) | set(prompts["People"]["prompts"])
+    for text, diff in (("Prompt fehlt", (animals | masters) - figures), ("nicht in den Spieldaten", (figures - animals - masters) | (set(prompts["Nature"]["prompts"]) - nodes))):
+        if diff:
+            ok = False
+            print(f"Tiere, Menschen, Pflanzen: {text}: {', '.join(sorted(diff))}")
     print("Prompts vollstaendig" if ok else "Prompts unvollstaendig")
     return ok
 
