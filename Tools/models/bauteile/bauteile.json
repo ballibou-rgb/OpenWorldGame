@@ -64,5 +64,258 @@
     "metal": true
    }
   ]
+ },
+ {
+  "name": "ReedNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_ReedNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "FlaxNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_FlaxNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "WheatNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_WheatNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "BarleyNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_BarleyNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "RyeNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_RyeNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "OatNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_OatNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "MilletNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_MilletNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "RiceNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_RiceNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "GrapeNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_GrapeNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "BerryNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_BerryNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "CabbageNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_CabbageNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "TurnipNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_TurnipNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "OnionNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_OnionNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "PeaNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_PeaNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "HopsNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_HopsNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "MushroomNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_MushroomNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "FlyAgaricNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_FlyAgaricNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "NightshadeNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_NightshadeNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "MandrakeNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_MandrakeNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "SageNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_SageNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "YarrowNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_YarrowNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "MugwortNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_MugwortNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
+ },
+ {
+  "name": "AloeNode",
+  "turn": 0,
+  "materials": [
+   {
+    "name": "Teil_AloeNode",
+    "leaf": false,
+    "metal": true
+   }
+  ]
  }
 ]
