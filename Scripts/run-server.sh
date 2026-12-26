@@ -9,8 +9,10 @@ BINARY="$SERVER_DIR/OpenWorldGame/Binaries/Linux/OpenWorldGameServer"
 [ -f "$SERVER" ] || { echo "Server fehlt: $SERVER. Zuerst: Scripts/build.sh server" >&2; exit 1; }
 
 PORT="${PORT:-7777}"
+# Ohne Agent und Zentrale gibt es keine Key-Pruefung: Entwicklermodus, nur zum Testen.
+DEV=(); [ "${OWG_LOGIN:-}" = ticket ] || DEV=(-OWGDev)
 # Spielstaende liegen ausserhalb von Dist, damit ein neuer Build sie nicht loescht.
-ARGS=(-log -port="$PORT" -LOG="Server-$PORT.log"
+ARGS=("${DEV[@]}" -log -port="$PORT" -LOG="Server-$PORT.log"
   -OWGWorld="${WORLD:-World-$PORT}" -OWGSaveDir="${DATA_DIR:-$ROOT/ServerData}")
 # Hat der Rechner mehrere Netze, antwortet er sonst womoeglich von einer anderen Adresse, und der Client verwirft die Antwort.
 [ -z "${BIND_IP:-}" ]         || ARGS+=(-multihome="$BIND_IP")

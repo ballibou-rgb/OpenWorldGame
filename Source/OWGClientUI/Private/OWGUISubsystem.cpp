@@ -12,6 +12,7 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "OWGAccount.h"
 #include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -28,6 +29,7 @@
 #include "SOWGHud.h"
 #include "SOWGInfoMenu.h"
 #include "SOWGInventoryMenu.h"
+#include "SOWGKeyMenu.h"
 #include "SOWGMapMenu.h"
 #include "SOWGMenus.h"
 #include "SOWGPlayersMenu.h"
@@ -131,10 +133,30 @@ void UOWGUISubsystem::ApplyWindowMode()
 	FSystemResolution::RequestResolutionChange(Size.X, Size.Y, Settings->GetFullscreenMode());
 }
 
+void UOWGUISubsystem::ShowKey()
+{
+	SetWidget(
+		SNew(SOWGKeyMenu)
+		.Player(Player)
+		.OnReady(FSimpleDelegate::CreateUObject(this, &UOWGUISubsystem::AcceptKey)),
+		true);
+}
+
+void UOWGUISubsystem::AcceptKey()
+{
+	bKeyAccepted = true;
+	ShowConnect();
+}
+
 void UOWGUISubsystem::ShowConnect()
 {
 	ShowBackdrop(true);
 	ShowEpoch(FName());
+	if (!bKeyAccepted && FOWGAccount::IsNeeded())
+	{
+		ShowKey();
+		return;
+	}
 	SetWidget(
 		SNew(SOWGConnectMenu)
 		.Player(Player)

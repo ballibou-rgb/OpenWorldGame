@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Richtet die Zentrale auf einem eigenen Linux-Server ein (Debian oder Ubuntu, als root). Vorher muss die Adresse auf ihn zeigen.
+#   sudo Control/zentrale-einrichten.sh konto.example.com
+# Caddy holt das HTTPS-Zertifikat selbst. Noch einmal ausgefuehrt, aktualisiert es nur das Programm.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+[ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausfuehren." >&2; exit 1; }
+DOMAIN="${1:-}"
+[[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]+$ ]] || { sed -n '2,4p' "$0"; exit 2; }
+
+command -v caddy >/dev/null || { apt-get update; apt-get install -y caddy python3; }
+id owg-zentrale >/dev/null 2>&1 || useradd --system --home-dir /var/lib/owg-zentrale --shell /usr/sbin/nologin owg-zentrale
+install -d -m 755 /opt/owg-zentrale
+install -m 644 "$ROOT"/Control/{regeln,zentrale_kern,zentrale_web}.py /opt/owg-zentrale/
+install -m 755 "$ROOT/Control/zentrale.py" /opt/owg-zentrale/
+install -d -m 700 -o owg-zentrale -g owg-zentrale /var/lib/owg-zentrale
+install -d -m 750 -g owg-zentrale /etc/owg
+if [ ! -f /etc/owg/zentrale.json ]; then
+  (umask 077; python3 - > /etc/owg/zentrale.json <<'PY'
+import json, secrets
+print(json.dumps({"ordner": "/var/lib/owg-zentrale", "geheimnis": secrets.token_hex(32), "shop_kennzeichen": secrets.token_urlsafe(32), "port": 7780,
+                  "mail": None, "mail_beispiel": {"server": "smtp.example.com", "port": 465, "benutzer": "...", "passwort": "...", "absender": "OpenWorldGame <spiel@example.com>"}}, indent=1))
+PY
+  )
+  chown root:owg-zentrale /etc/owg/zentrale.json; chmod 640 /etc/owg/zentrale.json
+fi
+cat > /etc/systemd/system/owg-zentrale.service <<'EOF'
+[Unit]
+Description=OpenWorldGame Zentrale
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=owg-zentrale
+ExecStart=/usr/bin/python3 -B /opt/owg-zentrale/zentrale.py start
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/owg-zentrale
+
+[Install]
+WantedBy=multi-user.target
+EOF
+cat > /etc/cron.daily/owg-zentrale <<'EOF'
+#!/bin/sh
+# Taegliche Sicherung, 14 Tage. Zusaetzlich regelmaessig auf einen anderen Rechner kopieren, samt /etc/owg/zentrale.json.
+cd /var/lib/owg-zentrale || exit 0
+python3 -c "import sqlite3,time; a=sqlite3.connect('zentrale.db'); b=sqlite3.connect('sicherung-'+time.strftime('%Y%m%d')+'.db'); a.backup(b)"
+chmod 600 sicherung-*.db
+ls -1 sicherung-*.db | head -n -14 | xargs -r rm --
+EOF
+chmod 755 /etc/cron.daily/owg-zentrale
+mkdir -p /etc/caddy/conf.d
+printf '%s {\n\treverse_proxy 127.0.0.1:7780\n}\n' "$DOMAIN" > /etc/caddy/conf.d/owg-zentrale.caddy
+grep -qs 'import conf.d/\*' /etc/caddy/Caddyfile || printf '\nimport conf.d/*\n' >> /etc/caddy/Caddyfile
+systemctl daemon-reload
+systemctl enable --now owg-zentrale caddy
+systemctl restart owg-zentrale
+systemctl reload caddy
+sleep 2
+systemctl is-active --quiet owg-zentrale || { journalctl -u owg-zentrale -n 20 --no-pager >&2; exit 1; }
+cat <<EOF
+Zentrale laeuft. Als Naechstes:
+  sudo -u owg-zentrale python3 -B /opt/owg-zentrale/zentrale.py verwalter DEIN-NAME
+  dann https://$DOMAIN/verwaltung im Browser oeffnen
+EOF

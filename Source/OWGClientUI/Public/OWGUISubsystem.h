@@ -27,6 +27,9 @@ public:
 
 private:
 	void ShowConnect();
+	/** Key abfragen oder pruefen, danach geht es zum Verbindungsmenue */
+	void ShowKey();
+	void AcceptKey();
 	void ShowCharacters(const TArray<FOWGCharacterSummary>& Characters, const TArray<FName>& Epochs, const FString& Message);
 	void ShowHud();
 	void ShowEvents(const TArray<FString>& Lines);
@@ -87,6 +90,8 @@ private:
 	TSharedPtr<SOWGStaffMenu> StaffMenu;
 	FTimerHandle WindowTimer;
 	bool bWindowChecked = false;
+	/** Einmal je Programmstart genuegt */
+	bool bKeyAccepted = false;
 	/** Bleibt ueber den Kartenwechsel erhalten und erscheint dann im Verbindungsmenue. */
 	FString LastError;
 	/** Ereignisse koennen vor der eigenen Figur ankommen, dann warten sie hier auf die Spielanzeige. */

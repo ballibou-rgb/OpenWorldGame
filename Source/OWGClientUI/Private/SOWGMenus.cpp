@@ -3,6 +3,7 @@
 #include "HAL/PlatformTime.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpResponse.h"
+#include "OWGAccount.h"
 #include "OWGBuildSettings.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -220,7 +221,29 @@ FReply SOWGConnectMenu::ConnectTo(FString Target)
 	{
 		NextConnectTime = Now + RetrySeconds;
 		Status = FString::Printf(TEXT("Verbinde mit %s ... Ohne Antwort meldet sich das Spiel nach etwa einer Minute."), *Target);
-		Player->ClientTravel(Target, TRAVEL_Absolute);
+		if (!FOWGAccount::IsNeeded())
+		{
+			Player->ClientTravel(Target, TRAVEL_Absolute);
+			return FReply::Handled();
+		}
+		const TWeakPtr<SWidget> Weak = AsShared();
+		FOWGAccount::Get().RequestTicket(Target, [this, Weak, Target](bool bReady, const FString& Message)
+		{
+			const TSharedPtr<SWidget> Alive = Weak.Pin();
+			if (!Alive)
+			{
+				return;
+			}
+			if (bReady && Player.IsValid())
+			{
+				Player->ClientTravel(Target, TRAVEL_Absolute);
+			}
+			else
+			{
+				Status = Message;
+				NextConnectTime = 0.0;
+			}
+		});
 	}
 	return FReply::Handled();
 }

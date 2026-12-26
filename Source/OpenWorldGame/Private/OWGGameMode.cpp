@@ -115,7 +115,12 @@ void AOWGGameMode::StartPlay()
 		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 		const bool bFixed = ServerConfig->EpochMode == EOWGEpochMode::Fixed;
 
-		if (!Data.AreTablesValid())
+		FString LoginError;
+		if (!PrepareLogin(LoginError))
+		{
+			ShutdownWithError(LoginError);
+		}
+		else if (!Data.AreTablesValid())
 		{
 			ShutdownWithError(TEXT("Spieldaten sind fehlerhaft, siehe oben"));
 		}
@@ -216,6 +221,7 @@ void AOWGGameMode::StartWorld()
 	ReadServerMessage();
 	Timers.SetTimer(MessageTimer, this, &AOWGGameMode::ReadServerMessage, 5.f, /*bLoop*/ true);
 	Timers.SetTimer(MeasureTimer, this, &AOWGGameMode::MeasureTicks, 2.f, /*bLoop*/ true);
+	StartAgentLink();
 }
 
 void AOWGGameMode::MeasureTicks()
@@ -282,7 +288,7 @@ void AOWGGameMode::PostLogin(APlayerController* NewPlayer)
 	{
 		UE_LOG(LogOWG, Display, TEXT("Spieler verbunden: %s (%d online)"), *GetNameSafe(NewPlayer), GetNumPlayers());
 		AOWGPlayerController* Player = CastChecked<AOWGPlayerController>(NewPlayer);
-		Player->ClientRequestKey();
+		Player->ClientRequestKey(bTicketLogin);
 		constexpr float LoginSeconds = 30.f;
 		FTimerHandle Timer;
 		GetWorldTimerManager().SetTimer(Timer,
@@ -293,6 +299,11 @@ void AOWGGameMode::PostLogin(APlayerController* NewPlayer)
 void AOWGGameMode::Logout(AController* Exiting)
 {
 	UE_LOG(LogOWG, Display, TEXT("Spieler getrennt: %s"), *GetNameSafe(Exiting));
+	const AOWGPlayerController* Player = Cast<AOWGPlayerController>(Exiting);
+	if (Player && Player->ActiveCharacter.IsSet())
+	{
+		AddAgentEvent(TEXT("spieler"), Player->ActiveCharacter->Summary.Name + TEXT(" verlässt die Welt"));
+	}
 	Super::Logout(Exiting);
 }
 
@@ -313,7 +324,12 @@ void AOWGGameMode::Authenticate(AOWGPlayerController* Player, const FString& Key
 	{
 		return;
 	}
-	// Vorlaeufig: Jeder wohlgeformte Schluessel gilt als Account. Spaeter prueft ihn hier der zentrale Key-Dienst.
+	if (bTicketLogin)
+	{
+		JoinWithTicket(Player, Key);
+		return;
+	}
+	// Entwicklermodus: Jeder wohlgeformte Schluessel gilt als Konto.
 	if (!IsValidKey(Key))
 	{
 		SendCharacters(Player, TEXT("Dieser Schlüssel ist ungültig."));
@@ -412,6 +428,7 @@ void AOWGGameMode::SelectCharacter(AOWGPlayerController* Player, const FGuid& Ch
 	}
 
 	UE_LOG(LogOWG, Display, TEXT("%s betritt die Welt"), *Record.Summary.Name);
+	AddAgentEvent(TEXT("spieler"), Record.Summary.Name + TEXT(" betritt die Welt"));
 	AOWGPlayerState* PlayerState = Player->GetPlayerState<AOWGPlayerState>();
 	PlayerState->CharacterName = Record.Summary.Name;
 	PlayerState->CharacterId = Record.Summary.Id;

@@ -1,7 +1,52 @@
 # Zentrale und automatische Server
 
-Vom Nutzer gewünscht (26.12.), noch **nicht** gebaut. Gehört zu `KEYS.md`: Die Zentrale ist der dort beschriebene Kontodienst und
-verwaltet zusätzlich alle Server.
+**Stand 26.12.:** Zentrale und Agent sind geschrieben und bestehen `Control/test.py` mit einem nachgemachten Spielserver. Anbindung von Spielserver
+und Client ist geschrieben, aber noch nie mit der Engine gebaut. Auf einem echten Rechner mit systemd lief noch nichts davon.
+Es fehlen: Verschlüsselung der Spielverbindung, die Webseite mit Zahlung, mehrere Welten je Server.
+
+| Datei in `Control/` | Zweck |
+|---|---|
+| `zentrale.py`, `zentrale_kern.py`, `zentrale_web.py` | die Zentrale, reines Python ohne Zusatzpakete |
+| `agent.py`, `owgctl` | Agent und seine Bedienung |
+| `agent-einrichten.sh`, `zentrale-einrichten.sh` | Einrichtung |
+| `test.py` | prüft alles zusammen, etwa eine Minute, vor jeder Änderung ausführen |
+
+## Entwicklermodus
+Ohne Zentrale lässt sich alles testen. Es wird dann **kein Key geprüft, jeder kommt herein**.
+
+| | Entwicklermodus | Mit Zentrale |
+|---|---|---|
+| Client | `AccountServiceUrl` in `OWGBuildSettings.h` leer, oder Start mit `-OWGDev` | Adresse eingetragen |
+| Server | `Scripts/run-server.sh` von Hand, oder Agent ohne Zentrale | Agent mit Zentrale |
+
+Das Serverprogramm verweigert den Start, wenn weder das eine noch das andere festgelegt ist. Ein Client im Entwicklermodus kommt nie auf einen
+Server mit Key-Prüfung.
+
+## Key beim ersten Start
+1. Das Spiel fragt nach dem Key. Die Zentrale legt damit ein Konto an, das Spiel merkt sich nur ein widerrufbares Kennzeichen, nie den Key.
+2. Danach prüft es bei jedem Start still im Hintergrund. **Gültig:** weiter. **Ungültig oder gesperrt:** Hinweis, dann bleibt nur "Spiel beenden".
+   **Kein Internet:** keine Prüfung, weiter zum Menü. Spielen geht trotzdem nur, wo ein Server die Prüfung bestätigt.
+3. Auf der Kontoseite lässt sich eine E-Mail-Adresse hinterlegen. Ab dann zählt das Passwort, ein weitergegebener Key öffnet das Konto nicht mehr.
+
+## Schnittstelle für Webseite und Zahlung
+Alle Aufrufe: `POST` mit JSON und `Authorization: Bearer <shop_kennzeichen aus /etc/owg/zentrale.json>`. **Nur vom Server der Webseite aufrufen, nie aus
+dem Browser**, und erst nach der bestätigten Meldung des Zahlungsanbieters. Dieselbe `order` darf beliebig oft kommen, sie wirkt nur einmal.
+
+| Aufruf | Felder | Antwort |
+|---|---|---|
+| `/v1/shop/key` | `order`, `email` (dann geht der Key auch per Mail raus) | `key` |
+| `/v1/shop/refund` | `order` | Key ungültig, der Spieler fliegt sofort |
+| `/v1/shop/server` | `order`, `email` oder `account`, `name`, `days`, `settings` | Zustand; Server startet von selbst, Adresse geht per Mail raus |
+| `/v1/shop/server/status` | `order` | `state`, `ready`, `address`, `paidUntil` |
+| `/v1/shop/server/renew` | `order`, `payment` (Nummer der neuen Zahlung), `days` | neues `paidUntil` |
+| `/v1/shop/server/cancel` | `order` | Server aus und gesperrt, Spielstand bleibt |
+
+```bash
+curl https://konto.example.com/v1/shop/server -H "Authorization: Bearer $SHOP" \
+  -d '{"order":"M-1001","email":"kunde@example.com","name":"Midgard","days":30,"settings":{"maxPlayers":16,"pvp":"War"}}'
+```
+
+Ist kein Platz, kommt Status 400 mit `error`. Dann muss die Webseite die Zahlung erstatten. Läuft die Miete ab, sperrt die Zentrale den Server von selbst.
 
 ## Aufbau
 ```text
@@ -72,7 +117,8 @@ aufheben. Verwarnen, stummschalten und rauswerfen gilt auch beim Betreiber nur a
 **Bis es die Zentrale gibt**, wirkt auch eine Sperre des Betreibers nur auf dem einen Server.
 
 ## Wenn etwas ausfällt
-- **Zentrale weg:** Alle Server laufen weiter, wer spielt, spielt weiter. Neu herein darf nur, wer dort vor kurzem geprüft wurde.
+- **Zentrale weg:** Alle Server laufen weiter, wer spielt, spielt weiter. Neu herein darf nur, wer in den letzten 3 Tagen auf genau diesem Server
+  war. Dafür bekommt der Client bei jedem Betreten einen unterschriebenen Notpass.
 - **Agent weg:** Die Spielserver laufen weiter, weil sie eigene systemd-Dienste sind. systemd startet den Agent neu.
 - **Spielserver abgestürzt:** automatischer Neustart. Nach mehreren Abstürzen kurz hintereinander bleibt er aus und wird gemeldet.
 
@@ -82,14 +128,6 @@ aufheben. Verwarnen, stummschalten und rauswerfen gilt auch beim Betreiber nur a
 - Er läuft als eigener Benutzer und darf nur Dienste namens `owg-server@...` steuern.
 - Verwaltung der Zentrale nur mit zweitem Faktor, jede Aktion steht im Protokoll.
 
-## Reihenfolge
-1. **Agent und `owgctl`** auf einem Rechner: erstellen, starten, stoppen, sperren, löschen, Port-Suche. Läuft auch ohne Zentrale.
-2. **Zentrale**, erster Teil: Rechner anmelden, Befehle, Meldungen, `servers.json`.
-3. **Spielserver meldet** Bereitschaft, Spieler und Moderation an den Agent.
-4. **Zentrale**, zweiter Teil: Konten, Keys, Sitzungen, globale Sperren. Client bekommt ein Anmeldefenster.
-5. **Webseite:** Verwaltung für uns, danach für Mieter, zuletzt Shop und Vermietung.
-
 ## Offene Fragen
-1. Wo läuft die Zentrale? Sie braucht einen Rechner mit dauerhaft laufendem Dienst und HTTPS, einfacher Webspace reicht nicht.
-2. Zweite Anmeldung mit demselben Konto: alte trennen (Vorschlag) oder neue ablehnen?
-3. Dürfen Mieter mehrere Welten auf einem Server haben, zwischen denen sie wechseln?
+1. Wo läuft die Zentrale? Sie braucht einen Rechner mit root-Zugang, einfacher Webspace reicht nicht.
+2. Dürfen Mieter mehrere Welten auf einem Server haben, zwischen denen sie wechseln?

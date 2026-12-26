@@ -44,4 +44,7 @@ python3 Scripts/validate-data.py
 ```bash
 python3 Tools/stubcheck/check.py
 ```
-Letzteres prüft gegen nachgebaute Header und ersetzt keinen echten Build. Fehler eines echten Builds zeigt `Scripts/build-errors.sh`.
+```bash
+python3 -B Control/test.py
+```
+Das letzte prüft Zentrale und Agent. `check.py` prüft gegen nachgebaute Header und ersetzt keinen echten Build. Fehler eines echten Builds zeigt `Scripts/build-errors.sh`.

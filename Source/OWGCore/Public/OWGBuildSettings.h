@@ -26,6 +26,13 @@ namespace OWGBuildSettings
 	/** Adresse der Serverliste, siehe Docs/SERVERLISTE.md. Leer = keine Liste. */
 	inline constexpr const TCHAR* ServerListUrl = TEXT("https://serverliste.uiengine.eu/servers.json");
 
+	/**
+	 * Adresse der Zentrale, z. B. TEXT("https://konto.example.com"), siehe Docs/ZENTRALE.md. Ohne Schraegstrich am Ende.
+	 * Leer = Entwicklermodus: Das Spiel fragt nach keinem Key und kommt nur auf Server, die selbst im Entwicklermodus laufen.
+	 * Mit eingebauter Adresse geht dasselbe weiterhin mit dem Startparameter -OWGDev.
+	 */
+	inline constexpr const TCHAR* AccountServiceUrl = TEXT("");
+
 	/** Steht im Feld "Oder Adresse eingeben" schon drin. */
 	inline constexpr const TCHAR* DefaultServerAddress = TEXT("127.0.0.1:7777");
 

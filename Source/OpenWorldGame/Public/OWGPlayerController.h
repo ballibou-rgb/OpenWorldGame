@@ -98,8 +98,9 @@ public:
 	bool HasSeenAll(const TMap<FName, int32>& Materials) const;
 
 	// --- Server -> Client
+	/** bTicket: Der Server verlangt eine Eintrittskarte der Zentrale. Sonst Entwicklermodus mit selbst erzeugtem Schluessel. */
 	UFUNCTION(Client, Reliable)
-	void ClientRequestKey();
+	void ClientRequestKey(bool bTicket);
 
 	UFUNCTION(Client, Reliable)
 	void ClientShowCharacters(const TArray<FOWGCharacterSummary>& Characters, const TArray<FName>& Epochs, const FString& Message);
@@ -319,6 +320,10 @@ public:
 	int64 MutedUntil = 0;
 	/** Abgewiesen oder rausgeworfen, die Verbindung endet gleich */
 	bool bRejected = false;
+	/** Die Zentrale wird gerade gefragt */
+	bool bLoginPending = false;
+	/** Kennung dieser Verbindung bei der Zentrale, leer im Entwicklermodus */
+	FString CentralSession;
 
 private:
 	UPROPERTY(Replicated)

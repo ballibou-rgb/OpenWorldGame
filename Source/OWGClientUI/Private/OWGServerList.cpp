@@ -106,7 +106,10 @@ bool OWGServerList::Parse(const FString& Json, TArray<FOWGServerInfo>& Out)
 		int32 MaxPlayers = 0;
 		if (Object.TryGetNumberField(TEXT("maxPlayers"), MaxPlayers))
 		{
-			AddDetail(Server.Details, FString::Printf(TEXT("max. %d Spieler"), MaxPlayers));
+			// Nur die Zentrale weiss, wer online ist. In einer Liste von Hand fehlt die Zahl.
+			int32 Players = 0;
+			AddDetail(Server.Details, Object.TryGetNumberField(TEXT("players"), Players)
+				? FString::Printf(TEXT("%d von %d Spielern"), Players, MaxPlayers) : FString::Printf(TEXT("max. %d Spieler"), MaxPlayers));
 		}
 		AddDetail(Server.Details, GetText(Object, TEXT("region"), 16));
 		Out.Add(Server);

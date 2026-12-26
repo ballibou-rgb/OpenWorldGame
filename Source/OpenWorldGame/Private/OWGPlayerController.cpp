@@ -11,10 +11,11 @@
 #include "OWGDataRows.h"
 #include "OWGGameMode.h"
 #include "OWGPlayerState.h"
+#include "OWGSession.h"
 
 namespace
 {
-	/** Schluessel des Spielers: Startparameter, sonst Datei, sonst wird einmalig einer erzeugt. */
+	/** Nur Entwicklermodus. Schluessel des Spielers: Startparameter, sonst Datei, sonst wird einmalig einer erzeugt. */
 	FString LoadOrCreateKey()
 	{
 		FString Key;
@@ -78,9 +79,12 @@ bool AOWGPlayerController::KnowsRecipe(FName Id, const FOWGRecipeRow& Row) const
 	return CanUse(Row.Epoch, Row.Stage) || Progress.LearnedRecipes.Contains(Id);
 }
 
-void AOWGPlayerController::ClientRequestKey_Implementation()
+void AOWGPlayerController::ClientRequestKey_Implementation(bool bTicket)
 {
-	ServerAuthenticate(LoadOrCreateKey());
+	// Die Karte gilt nur einmal, also danach vergessen.
+	const FString Ticket = MoveTemp(OWGSession::Ticket());
+	OWGSession::Ticket().Reset();
+	ServerAuthenticate(bTicket ? Ticket : LoadOrCreateKey());
 }
 
 void AOWGPlayerController::ClientShowCharacters_Implementation(

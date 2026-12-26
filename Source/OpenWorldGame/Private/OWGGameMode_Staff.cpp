@@ -1,6 +1,7 @@
 // Rollen, Strafen und das Trennen von Spielern. Plan: Docs/KEYS.md
 #include "OWGGameMode.h"
 
+#include "Dom/JsonObject.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
@@ -76,6 +77,11 @@ void AOWGGameMode::ReadStaffFiles()
 
 EOWGStaffRole AOWGGameMode::GetStaffRole(const FString& Account) const
 {
+	const EOWGStaffRole Central = EOWGStaffRole(CentralRoles.FindRef(Account));
+	if (Central != EOWGStaffRole::None)
+	{
+		return Central;
+	}
 	const FString Digits = Account.Left(OWGStaff::AccountDigits);
 	if (Operators.Contains(Digits))
 	{
@@ -155,6 +161,7 @@ void AOWGGameMode::Disconnect(AOWGPlayerController* Player, const FString& Reaso
 		}
 	}
 	Player->Account.Reset();
+	Player->CentralSession.Reset();
 	Player->StaffRole = EOWGStaffRole::None;
 	Player->bRejected = true;
 	Player->SetLifeSpan(GraceSeconds);
@@ -197,6 +204,7 @@ void AOWGGameMode::LogStaff(const AOWGPlayerController* Player, const FString& M
 		Player->ActiveCharacter.IsSet() ? *Player->ActiveCharacter->Summary.Name : TEXT("?"), OWGStaff::GetRoleName(Player->StaffRole), *Message);
 	UE_LOG(LogOWG, Display, TEXT("Moderation: %s"), *Line);
 	Database.AddStaffLog(GetUnixNow(), Line);
+	AddAgentEvent(TEXT("moderation"), Line);
 }
 
 void AOWGGameMode::Punish(AOWGPlayerController* Player, const FString& Name, EOWGPenalty Kind, int32 Minutes, const FString& Reason)
@@ -244,7 +252,18 @@ void AOWGGameMode::Punish(AOWGPlayerController* Player, const FString& Name, EOW
 	Record.CreatedAt = GetUnixNow();
 	const bool bLasting = Kind == EOWGPenalty::Mute || Kind == EOWGPenalty::Ban;
 	Record.EndsAt = bLasting && Minutes > 0 ? Record.CreatedAt + int64(Minutes) * 60 : 0;
-	if (!Database.AddPenalty(Record))
+	// Sperrt der Betreiber, gilt das ueberall. Dann merkt es sich die Zentrale und nicht diese Welt.
+	const bool bGlobal = bTicketLogin && Kind == EOWGPenalty::Ban && Player->StaffRole == EOWGStaffRole::Operator;
+	if (bGlobal)
+	{
+		const TSharedPtr<FJsonObject> Event = AddAgentEvent(TEXT("ban"), FString::Printf(TEXT("%s überall gesperrt"), *Target.Name));
+		Event->SetStringField(TEXT("account"), Target.Account);
+		Event->SetStringField(TEXT("issuer"), Player->Account);
+		Event->SetNumberField(TEXT("minutes"), Minutes);
+		Event->SetStringField(TEXT("reason"), CleanReason);
+		GlobalBans.Add(Target.Account);
+	}
+	else if (!Database.AddPenalty(Record))
 	{
 		Player->ClientNotify(TEXT("Das ließ sich nicht speichern."));
 		return;
@@ -278,10 +297,10 @@ void AOWGGameMode::Punish(AOWGPlayerController* Player, const FString& Name, EOW
 		Disconnect(Online, TEXT("Du wurdest vom Server geworfen. Grund: ") + CleanReason);
 		break;
 	case EOWGPenalty::Ban:
-		LogStaff(Player, FString::Printf(TEXT("%s gesperrt %s. Grund: %s"), *Target.Name, *End, *CleanReason));
+		LogStaff(Player, FString::Printf(TEXT("%s %sgesperrt %s. Grund: %s"), *Target.Name, bGlobal ? TEXT("überall ") : TEXT(""), *End, *CleanReason));
 		if (Online)
 		{
-			Disconnect(Online, FString::Printf(TEXT("Du bist auf diesem Server gesperrt: %s. Grund: %s"), *End, *CleanReason));
+			Disconnect(Online, FString::Printf(TEXT("Du bist %s gesperrt: %s. Grund: %s"), bGlobal ? TEXT("auf allen Servern") : TEXT("auf diesem Server"), *End, *CleanReason));
 		}
 		break;
 	}
@@ -299,6 +318,18 @@ void AOWGGameMode::LiftPenalty(AOWGPlayerController* Player, const FString& Name
 	{
 		Player->ClientNotify(TEXT("Das darfst du bei diesem Spieler nicht."));
 		return;
+	}
+	if (bTicketLogin && Kind == EOWGPenalty::Ban && GlobalBans.Contains(Target.Account))
+	{
+		if (Player->StaffRole != EOWGStaffRole::Operator)
+		{
+			Player->ClientNotify(TEXT("Diese Sperre gilt überall und kommt vom Betreiber."));
+			return;
+		}
+		const TSharedPtr<FJsonObject> Event = AddAgentEvent(TEXT("unban"), FString::Printf(TEXT("%s überall freigegeben"), *Target.Name));
+		Event->SetStringField(TEXT("account"), Target.Account);
+		Event->SetStringField(TEXT("issuer"), Player->Account);
+		GlobalBans.Remove(Target.Account);
 	}
 	if (!Database.LiftPenalties(Target.Account, Kind, GetUnixNow()))
 	{
@@ -421,6 +452,10 @@ void AOWGGameMode::SendStaffView(AOWGPlayerController* Player)
 			Entry.Name = Account.Name;
 			Entry.bOnline = bOnline;
 			Entry.Role = GetStaffRole(Account.Account);
+			if (Entry.BannedUntil == 0 && GlobalBans.Contains(Account.Account))
+			{
+				Entry.BannedUntil = -1; // Das genaue Ende kennt nur die Zentrale.
+			}
 			View.Entries.Add(Entry);
 		}
 	}

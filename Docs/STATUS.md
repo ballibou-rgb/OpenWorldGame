@@ -9,7 +9,7 @@ Neustart mit vorhandenem Spielstand und die erste Verbindung eines Clients.
 Am selben Abend liefen auch Wetter, Feuer, Kampf, Begleiter, Graben und die neuen Menüs durch den echten Build. Server und Client starten,
 die Menüs sind auf dem Rechner bestätigt, das Spielen selbst noch nicht.
 Farben und F11-Vollbild sind auf dem Rechner bestätigt. Noch nicht gebaut: Fototexturen am Boden, Infofenster, Chat, Spielerliste,
-FPS-Anzeige, Moderation, Zoom mit dem Mausrad, Splitter und Laub beim Fällen.
+FPS-Anzeige, Moderation, Key-Abfrage und Anbindung an die Zentrale (`ZENTRALE.md`), Zoom mit dem Mausrad, Splitter und Laub beim Fällen.
 Tagsüber sind Himmel, Boden, Bäume, Steine, Figur und Spielanzeige zu sehen (Bild vom 26.12.). Es fehlten alle Farben, weil die Grundformen
 ein Gittermaterial ohne Farbeinstellung haben, dazu Rillen im Boden. Behoben mit `OWGSurface`, wie der Mond noch nicht gebaut.
 
@@ -69,8 +69,8 @@ ein Gittermaterial ohne Farbeinstellung haben, dazu Rillen im Boden. Behoben mit
 - Daten als JSON statt `.uasset`: lesbar im Diff, ohne Editor änderbar
 
 ## Bekannte Lücken
-- **Key-System:** Jeder wohlgeformte Schlüssel gilt als Account, und er geht unverschlüsselt über die Leitung.
-  Vor einem öffentlichen Server braucht es den zentralen Key-Dienst und Verschlüsselung.
+- **Key-System:** Mit Zentrale prüft der Server jede Anmeldung, im Entwicklermodus gar nicht. Die Spielverbindung selbst ist noch unverschlüsselt.
+  Vor einem öffentlichen Server fehlt das noch, siehe `ZENTRALE.md`.
 - Figuren, Bäume und Felsen sind Grundformen als Platzhalter.
 - Zahlen (Schaden, Hunger, Kosten, Wachstum) sind geschätzt und noch nie ausbalanciert worden.
 - Noch nicht begonnen: Wagen, Mitfahrer auf Schiffen, Geschichte, echte Landschaft mit World Partition, Ton

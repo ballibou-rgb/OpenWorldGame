@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Interfaces/IHttpRequest.h"
 #include "OWGWorldDatabase.h"
 #include "OWGGameMode.generated.h"
 
@@ -13,6 +14,7 @@ class AOWGPlayerController;
 class AOWGPlayerState;
 class AOWGResourceNode;
 class AOWGTerrainChunk;
+class FJsonObject;
 enum class EOWGDamageType : uint8;
 enum class EOWGEquipSlot : uint8;
 struct FHitResult;
@@ -35,6 +37,7 @@ struct FOWGHit
  * OWGGameMode_Combat.cpp: Angriff auf Bauteile, Tueren, Fallen, Belagerung, Beute.
  * OWGGameMode_Fight.cpp: Kampf, Zaehmen, Begleiter. OWGGameMode_Weather.cpp: Blitze, Feuer, Regen. OWGGameMode_Dig.cpp: Graben.
  * OWGGameMode_Chat.cpp: Chat, Spielerliste. OWGGameMode_Staff.cpp: Rollen, Strafen, Zugang.
+ * OWGGameMode_Agent.cpp: Anmeldung ueber die Zentrale, Meldungen an den Agent.
  * OWGGameMode_Society.cpp: Aufgaben, Wissen, Handel, Gruppen, Diplomatie.
  */
 UCLASS()
@@ -148,6 +151,16 @@ private:
 	/** Trennt, wer sich nach dem Verbinden nicht anmeldet und nur einen Platz belegt. */
 	void CheckLogin(TWeakObjectPtr<AOWGPlayerController> Player);
 	void ReadStaffFiles();
+	/** Entscheidet zwischen Zentrale und Entwicklermodus. */
+	bool PrepareLogin(FString& OutError);
+	void StartAgentLink();
+	TSharedRef<IHttpRequest, ESPMode::ThreadSafe> MakeAgentRequest(const FString& Path, const TSharedRef<FJsonObject>& Data) const;
+	/** Merkt eine Meldung vor. Weitere Felder darf der Aufrufer noch ergaenzen. */
+	TSharedPtr<FJsonObject> AddAgentEvent(const FString& Kind, const FString& Text);
+	void JoinWithTicket(AOWGPlayerController* Player, const FString& Ticket);
+	void HandleJoinAnswer(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected, TWeakObjectPtr<AOWGPlayerController> Player);
+	void SendAgentStatus();
+	void HandleStatusAnswer(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bConnected);
 	EOWGStaffRole GetStaffRole(const FString& Account) const;
 	/** Sagt es dem Spieler auch. */
 	bool IsMuted(AOWGPlayerController* Player) const;
@@ -336,4 +349,17 @@ private:
 	TSet<FString> Owners;
 	/** Konto -> EOWGStaffRole, im Spiel vergeben */
 	TMap<FString, int32> StaffRoles;
+
+	FString AgentUrl;
+	FString AgentToken;
+	/** true: Nur wer eine Eintrittskarte der Zentrale hat, kommt herein. false: Entwicklermodus */
+	bool bTicketLogin = false;
+	bool bAgentBusy = false;
+	int32 SentEvents = 0;
+	FTimerHandle AgentTimer;
+	TArray<TSharedPtr<FJsonObject>> AgentEvents;
+	/** Konto -> EOWGStaffRole, von der Zentrale: Betreiber und Inhaber */
+	TMap<FString, int32> CentralRoles;
+	/** Konten, die der Betreiber ueberall gesperrt hat */
+	TSet<FString> GlobalBans;
 };
