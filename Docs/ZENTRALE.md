@@ -1,7 +1,8 @@
 # Zentrale und automatische Server
 
 **Stand 26.12.:** Zentrale und Agent sind geschrieben und bestehen `Control/test.py` mit einem nachgemachten Spielserver. Anbindung von Spielserver
-und Client ist geschrieben, aber noch nie mit der Engine gebaut. Auf einem echten Rechner mit systemd lief noch nichts davon.
+und Client ist geschrieben, aber noch nie mit der Engine gebaut. Die Zentrale läuft seit dem 26.12. auf dem
+Webserver unter `https://konto.uiengine.eu` hinter Apache, die Anmeldung an der Verwaltung klappt. Der Agent lief noch auf keinem echten Rechner.
 Es fehlen: Verschlüsselung der Spielverbindung, die Webseite mit Zahlung, mehrere Welten je Server.
 
 | Datei in `Control/` | Zweck |
@@ -16,7 +17,7 @@ Ohne Zentrale lässt sich alles testen. Es wird dann **kein Key geprüft, jeder 
 
 | | Entwicklermodus | Mit Zentrale |
 |---|---|---|
-| Client | `AccountServiceUrl` in `OWGBuildSettings.h` leer, oder Start mit `-OWGDev` | Adresse eingetragen |
+| Client | Start mit `./spielstart.sh -OWGDev`, oder `AccountServiceUrl` in `OWGBuildSettings.h` leeren | normaler Start |
 | Server | `Scripts/run-server.sh` von Hand, oder Agent ohne Zentrale | Agent mit Zentrale |
 
 Das Serverprogramm verweigert den Start, wenn weder das eine noch das andere festgelegt ist. Ein Client im Entwicklermodus kommt nie auf einen
@@ -129,5 +130,4 @@ aufheben. Verwarnen, stummschalten und rauswerfen gilt auch beim Betreiber nur a
 - Verwaltung der Zentrale nur mit zweitem Faktor, jede Aktion steht im Protokoll.
 
 ## Offene Fragen
-1. Wo läuft die Zentrale? Sie braucht einen Rechner mit root-Zugang, einfacher Webspace reicht nicht.
-2. Dürfen Mieter mehrere Welten auf einem Server haben, zwischen denen sie wechseln?
+1. Dürfen Mieter mehrere Welten auf einem Server haben, zwischen denen sie wechseln?
