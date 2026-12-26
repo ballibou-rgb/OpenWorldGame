@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # Richtet die Zentrale auf einem eigenen Linux-Server ein (Debian oder Ubuntu, als root). Vorher muss die Adresse auf ihn zeigen.
 #   sudo Control/zentrale-einrichten.sh konto.example.com
-# Caddy holt das HTTPS-Zertifikat selbst. Noch einmal ausgefuehrt, aktualisiert es nur das Programm.
+# Laeuft dort schon ein Webserver, bleibt er unangetastet. Das Skript zeigt dann nur, was in seine Einstellungen gehoert.
+# Sonst kommt Caddy dazu und holt das HTTPS-Zertifikat selbst. Noch einmal ausgefuehrt, aktualisiert es nur das Programm.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausfuehren." >&2; exit 1; }
 DOMAIN="${1:-}"
-[[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]+$ ]] || { sed -n '2,4p' "$0"; exit 2; }
+[[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]+$ ]] || { sed -n '2,6p' "$0"; exit 2; }
 
-command -v caddy >/dev/null || { apt-get update; apt-get install -y caddy python3; }
+# Wer belegt die Webports? Ein vorhandener nginx oder Apache darf nicht mit Caddy zusammenstossen.
+WEB="$(ss -tlnpH 'sport = :80 or sport = :443' | grep -oE '"[^"]+"' | tr -d '"' | sort -u | tr '\n' ' ')"
+OWN_CADDY=0
+if [ -z "$WEB" ] || [ "$WEB" = "caddy " ]; then OWN_CADDY=1; fi
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' || { echo "Python 3.9 oder neuer fehlt." >&2; exit 1; }
+if [ "$OWN_CADDY" = 1 ] && ! command -v caddy >/dev/null; then apt-get update; apt-get install -y caddy; fi
 id owg-zentrale >/dev/null 2>&1 || useradd --system --home-dir /var/lib/owg-zentrale --shell /usr/sbin/nologin owg-zentrale
 install -d -m 755 /opt/owg-zentrale
 install -m 644 "$ROOT"/Control/{regeln,zentrale_kern,zentrale_web}.py /opt/owg-zentrale/
@@ -53,15 +59,29 @@ chmod 600 sicherung-*.db
 ls -1 sicherung-*.db | head -n -14 | xargs -r rm --
 EOF
 chmod 755 /etc/cron.daily/owg-zentrale
+if [ "$OWN_CADDY" = 1 ]; then
 mkdir -p /etc/caddy/conf.d
 printf '%s {\n\treverse_proxy 127.0.0.1:7780\n}\n' "$DOMAIN" > /etc/caddy/conf.d/owg-zentrale.caddy
 grep -qs 'import conf.d/\*' /etc/caddy/Caddyfile || printf '\nimport conf.d/*\n' >> /etc/caddy/Caddyfile
+fi
 systemctl daemon-reload
-systemctl enable --now owg-zentrale caddy
+systemctl enable --now owg-zentrale
 systemctl restart owg-zentrale
-systemctl reload caddy
+if [ "$OWN_CADDY" = 1 ]; then systemctl enable --now caddy; systemctl reload caddy; fi
 sleep 2
 systemctl is-active --quiet owg-zentrale || { journalctl -u owg-zentrale -n 20 --no-pager >&2; exit 1; }
+if [ "$OWN_CADDY" = 0 ]; then
+  cat <<EOF
+Auf diesem Server laeuft schon ein Webserver: $WEB
+Fuer $DOMAIN mit HTTPS gehoert dort hinein:
+  nginx:   location / { proxy_pass http://127.0.0.1:7780; proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for; }
+  Apache:  ProxyPass / http://127.0.0.1:7780/      (Module proxy und proxy_http)
+Und fuer die Adresse der Serverliste, damit sie immer den aktuellen Stand zeigt:
+  nginx:   location = /servers.json { proxy_pass http://127.0.0.1:7780/servers.json; }
+  Apache:  ProxyPass /servers.json http://127.0.0.1:7780/servers.json
+
+EOF
+fi
 cat <<EOF
 Zentrale laeuft. Als Naechstes:
   sudo -u owg-zentrale python3 -B /opt/owg-zentrale/zentrale.py verwalter DEIN-NAME
