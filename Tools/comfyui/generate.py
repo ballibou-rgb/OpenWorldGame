@@ -3,6 +3,7 @@
 
 generate.py --check                          Prompts gegen die Spieldaten pruefen, ohne ComfyUI
 generate.py Items --limit 5                  die ersten 5 fehlenden Symbole
+generate.py Items --epochen                  nur die Fassungen je Epoche, z. B. Bread_Roman
 generate.py                                  alles, was noch fehlt
 generate.py --fast                           dasselbe in einem Bruchteil der Zeit, etwas ungenauer
 generate.py --improve                        nur die schnellen Bilder spaeter in voller Qualitaet neu rechnen
@@ -18,16 +19,23 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE.parent.parent / "Content/OWG/Data"
 # SDXL-Lightning: kommt mit 4 statt 30 Schritten aus und braucht ohne CFG nur den halben Aufwand je Schritt.
 FAST_LORA = "sdxl_lightning_4step_lora.safetensors"
+EPOCHS = ("Roman", "Medieval", "Norse")
 PART_DEFAULTS = {"brightness": 1.0, "tint": "FFFFFF", "tint_strength": 0.0, "glow": "", "pressed": False, "rivets": False}
 
 
+def base_name(name):
+    """Chest_Roman ist die roemische Fassung von Chest"""
+    base, _, epoch = name.rpartition("_")
+    return base if epoch in EPOCHS else name
+
+
 def check(prompts):
-    """Jeder Gegenstand und jedes Bauteil braucht genau einen Prompt."""
+    """Jeder Gegenstand und jedes Bauteil braucht einen Prompt, dazu nach Wunsch einen je Epoche."""
     ok = True
     for section in ("Items", "Buildables"):
         names = {row["Name"] for row in json.loads((DATA / f"{section}.json").read_text(encoding="utf-8"))}
-        have = set(prompts[section]["prompts"])
-        for text, diff in (("Prompt fehlt", names - have), ("nicht in den Spieldaten", have - names)):
+        have = {name if name in names else base_name(name) for name in prompts[section]["prompts"]}
+        for text, diff in (("Prompt fehlt", names - have), ("nicht in den Spieldaten", have - names), ("Grundfassung fehlt", {base_name(n) for n in prompts[section]["prompts"]} - set(prompts[section]["prompts"]))):
             if diff:
                 ok = False
                 print(f"{section}: {text}: {', '.join(sorted(diff))}")
@@ -182,6 +190,7 @@ def main():
     parser.add_argument("--variants", type=int, default=0, metavar="N", help="N zusaetzliche Versuche, nur mit --only")
     parser.add_argument("--fast", action="store_true", help=f"schnelle Fassung, braucht models/loras/{FAST_LORA}")
     parser.add_argument("--improve", action="store_true", help="schnelle Bilder durch gute ersetzen")
+    parser.add_argument("--epochen", action="store_true", help="nur Fassungen je Epoche")
     parser.add_argument("--limit", type=int, default=0, metavar="N", help="hoechstens N Bilder")
     parser.add_argument("--out", type=Path, default=Path.home() / "owg-bilder", help="Zielordner (Standard: ~/owg-bilder)")
     parser.add_argument("--url", default="http://127.0.0.1:8188", help="Adresse von ComfyUI")
@@ -209,7 +218,7 @@ def main():
     jobs = []
     for section in sections:
         for name, text in prompts[section]["prompts"].items():
-            if args.only and name not in args.only:
+            if args.only and name not in args.only or args.epochen and (section not in ("Items", "Buildables") or base_name(name) not in prompts[section]["prompts"] or base_name(name) == name):
                 continue
             last = max(variants(args.out / section, name), default=0)
             if args.improve:

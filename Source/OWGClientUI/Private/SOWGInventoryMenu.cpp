@@ -172,7 +172,7 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeRecipes()
 				.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetRecipeColor, Id)
 				.OnClicked(this, &SOWGInventoryMenu::Craft, Id)
 				[
-					MakeWithIcon(TEXT("Items"), Row->Output, 40.f, MakeText(Label, 11))
+					MakeWithIcon(TEXT("Items"), Row->Output, GetEpoch(Player), 40.f, MakeText(Label, 11))
 				], 2.f);
 		}
 	}
@@ -209,7 +209,7 @@ FText SOWGInventoryMenu::GetSlotText(int32 Slot) const
 	{
 		return FText::GetEmpty();
 	}
-	return FText::FromString(OWGArt::Find(TEXT("Items/") + Stack->Item.ToString()) ? FString::Printf(TEXT("%d"), Stack->Count)
+	return FText::FromString(GetSlotIcon(Slot) ? FString::Printf(TEXT("%d"), Stack->Count)
 		: FString::Printf(TEXT("%s\n%d"), *GetItemName(Stack->Item), Stack->Count));
 }
 
@@ -222,7 +222,7 @@ FText SOWGInventoryMenu::GetSlotTip(int32 Slot) const
 const FSlateBrush* SOWGInventoryMenu::GetSlotIcon(int32 Slot) const
 {
 	const FOWGItemStack* Stack = GetStack(Slot);
-	return OWGArt::GetBrush(Stack ? TEXT("Items/") + Stack->Item.ToString() : FString());
+	return Stack ? OWGArt::FindIcon(TEXT("Items"), Stack->Item, GetEpoch(Player)) : nullptr;
 }
 
 FSlateColor SOWGInventoryMenu::GetSlotColor(int32 Slot) const

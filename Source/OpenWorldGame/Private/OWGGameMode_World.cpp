@@ -612,7 +612,7 @@ void AOWGGameMode::KillPlayer(AOWGPlayerController* Player, AOWGCharacter* Chara
 	{
 		if (bHadBelongings)
 		{
-			Record.Grave = SpawnLoot(DeathLocation, Belongings, TEXT("Grave"), OWGSettings::Get(TEXT("GraveLifetimeMinutes")));
+			Record.Grave = SpawnLoot(DeathLocation, Belongings, TEXT("Grave"), OWGSettings::Get(TEXT("GraveLifetimeMinutes")), Record.Summary.Epoch);
 			Record.GraveLocation = DeathLocation;
 		}
 		return true;
@@ -1455,6 +1455,7 @@ void AOWGGameMode::Build(AOWGPlayerController* Player, FName BuildableId, const 
 	Record.Id = FGuid::NewGuid();
 	Record.Type = BuildableId;
 	Record.Owner = Player->ActiveCharacter->Summary.Id;
+	Record.Style = Player->ActiveCharacter->Summary.Epoch;
 	Record.Location = Location;
 	Record.Yaw = Yaw;
 	Record.Health = Row->Health;

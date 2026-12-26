@@ -74,6 +74,13 @@ const FSlateBrush* OWGArt::GetBrush(const FString& Name, float BorderX, float Bo
 	return Brush ? Brush : &Nothing;
 }
 
+const FSlateBrush* OWGArt::FindIcon(const TCHAR* Folder, FName Name, FName Epoch)
+{
+	const FString General = FString(Folder) + TEXT("/") + Name.ToString();
+	const FSlateBrush* Own = Epoch.IsNone() ? nullptr : Find(General + TEXT("_") + Epoch.ToString());
+	return Own ? Own : Find(General);
+}
+
 FSlateFontInfo OWGArt::GetFont(int32 Size, bool bBold)
 {
 	return MakeFont(bBold ? TEXT("Alegreya-Bold.ttf") : TEXT("Alegreya-Regular.ttf"), Size);

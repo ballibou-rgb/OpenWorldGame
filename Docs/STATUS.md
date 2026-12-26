@@ -16,7 +16,7 @@ Weltkugel als Karte.
 Echte Bäume, Felsen, Büsche und Gras (`Tools/models/LIESMICH.md`), hier gezeichnet und angesehen, in Unreal noch nie importiert.
 Fototexturen auf allen Bauteilen (`Surface`, Material `M_Wall`), Symbole und 3D-Modelle aus ComfyUI (`COMFYUI.md`), eigene Texturen statt Fotos.
 **Anleitung für alle Rechner: `AKTUALISIEREN.md`.**
-Landschaft mit Bergen und Wasser (`OWGLand`, geprüft mit `Tools/landtest/run.py`), Größe nach Spielerzahl, Spielstand Version 13.
+Landschaft mit Bergen und Wasser (`OWGLand`, geprüft mit `Tools/landtest/run.py`), Größe nach Spielerzahl, Spielstand Version 14.
 Welten für mehr als 20 Spieler sind noch nie auf einem Rechner gelaufen, RAM und Rechenzeit dort messen.
 **Vor dem Client `Scripts/import-textures.sh` noch einmal ausführen** (Strände, Wasser, Licht an Hängen) und einmal `Scripts/import-nature.sh`, dann **beide neu bauen**. Alte Welten passen nicht mehr.
 

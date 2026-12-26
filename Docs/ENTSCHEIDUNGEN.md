@@ -177,6 +177,12 @@ Vom Nutzer: genau wie in Valheim. Daraus folgt, von Claude ausgearbeitet:
   (`Group` in `Items.json`), z. B. `Wood` für jedes Holz oder `RawMeat` für jedes Fleisch.
 
 ## Grafik
+- **Aussehen je Epoche (vom Nutzer gewünscht, 26.12.):** Dinge, die es überall gibt (Tunika, Brot, Truhe, Bett ...), sehen je Epoche anders aus, Werte und Rezepte
+  bleiben gleich. Rohstoffe wie Holz oder Erz sehen überall gleich aus, Einzelstücke wie Gladius oder Langschwert gab es schon.
+  - **Gegenstände:** Es zählt die Epoche des Betrachters. Eine eingetauschte Tunika sieht beim neuen Besitzer also aus wie seine eigenen (Vorschlag, damit gleiche
+    Gegenstände stapelbar bleiben).
+  - **Bauteile:** Es zählt die Epoche des Erbauers, alle sehen dasselbe. Gespeichert in `building.style`, Spielstand Version 14.
+  - Bilder und Modelle heißen `Name_Roman`, `Name_Medieval`, `Name_Norse`. Fehlt eines, gilt `Name`. Fototexturen je Epoche: `EpochSurface` in `Buildables.json`.
 - **Ziel vom Nutzer bestätigt (26.12.): wirklich realistisch, "eine echte Welt".** Alles, was jetzt Klotz oder Zylinder ist, ist Platzhalter.
 - Geprüfte Quelle für Natur: Poly Haven, fotogescannt, CC0, abrufbar über eine offene Schnittstelle. Vorhanden sind unter anderem Tanne, Kiefer, Laubbäume,
   Schösslinge, Totholz, Baumstümpfe, Felsen, Klippen, Küstengestein, Farn, Moos, Gras, Sträucher, Blumen. Es fehlen Tiere, Menschen und viele Baumarten.

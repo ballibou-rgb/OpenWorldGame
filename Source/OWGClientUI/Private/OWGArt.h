@@ -18,6 +18,9 @@ namespace OWGArt
 	/** Wie Find, aber ersatzweise unsichtbar statt nullptr */
 	const FSlateBrush* GetBrush(const FString& Name, float BorderX = 0.f, float BorderY = 0.f);
 
+	/** Symbol eines Gegenstands (Folder "Items") oder Bauteils ("Buildables"), zuerst das der Epoche, dann das allgemeine. nullptr = gibt es nicht */
+	const FSlateBrush* FindIcon(const TCHAR* Folder, FName Name, FName Epoch);
+
 	FSlateFontInfo GetFont(int32 Size, bool bBold = false);
 	FSlateFontInfo GetTitleFont(int32 Size);
 

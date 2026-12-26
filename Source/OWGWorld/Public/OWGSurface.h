@@ -21,8 +21,8 @@ namespace OWGSurface
 	OWGWORLD_API UMaterialInterface* MakeWater(UObject& Owner);
 	/** Fotografiertes Modell aus Content/OWG/Nature. nullptr = nicht importiert, siehe Scripts/import-nature.sh, oder Server */
 	OWGWORLD_API UStaticMesh* FindModel(FName Model);
-	/** Mit ComfyUI erzeugtes Modell eines Bauteils aus Content/OWG/Props, nullptr = gibt es nicht */
-	OWGWORLD_API UStaticMesh* FindProp(FName Buildable);
+	/** Mit ComfyUI erzeugtes Modell eines Bauteils aus Content/OWG/Props, zuerst das der Epoche, dann das allgemeine. nullptr = gibt es nicht */
+	OWGWORLD_API UStaticMesh* FindProp(FName Buildable, FName Epoch);
 	/** Fototextur auf einem Bauteil dieser Groesse in Metern. false = nicht importiert */
 	OWGWORLD_API bool SetWall(UPrimitiveComponent& Component, FName Surface, const FVector& Size);
 	/** Farbe als Hex-Wert aus den Spieldaten */

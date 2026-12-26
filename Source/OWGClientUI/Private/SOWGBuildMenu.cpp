@@ -92,7 +92,7 @@ FReply SOWGBuildMenu::ShowCategory(FString Category)
 					.ButtonColorAndOpacity(this, &SOWGBuildMenu::GetPartColor, Id)
 					.OnClicked(this, &SOWGBuildMenu::Choose, Id)
 					[
-						MakeWithIcon(TEXT("Buildables"), Id, 56.f,
+						MakeWithIcon(TEXT("Buildables"), Id, GetEpoch(Player), 56.f,
 							SNew(STextBlock)
 							.Text(FText::FromString(FString::Printf(TEXT("%s\n%s"), *Row.DisplayName, *DescribeCost(Row.Cost))))
 							.Font(GetTextFont(11))

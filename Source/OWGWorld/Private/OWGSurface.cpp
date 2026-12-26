@@ -97,9 +97,10 @@ UStaticMesh* OWGSurface::FindModel(FName Model)
 	return FindMesh(TEXT("Nature"), Model);
 }
 
-UStaticMesh* OWGSurface::FindProp(FName Buildable)
+UStaticMesh* OWGSurface::FindProp(FName Buildable, FName Epoch)
 {
-	return FindMesh(TEXT("Props"), Buildable);
+	UStaticMesh* Own = Epoch.IsNone() ? nullptr : FindMesh(TEXT("Props"), FName(*(Buildable.ToString() + TEXT("_") + Epoch.ToString())));
+	return Own ? Own : FindMesh(TEXT("Props"), Buildable);
 }
 
 bool OWGSurface::SetWall(UPrimitiveComponent& Component, FName Surface, const FVector& Size)

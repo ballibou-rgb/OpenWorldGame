@@ -24,6 +24,7 @@ DATA = HERE.parent.parent / "Content/OWG/Data/Buildables.json"
 SHARES = (1.0, 0.25, 0.06)
 MOST_STRETCH = 1.25  # so stark darf ein Modell verzerrt werden, um in seinen Platz zu passen
 TEXTURE_SIZE = 1024
+EPOCHS = ("Roman", "Medieval", "Norse")
 
 
 def read_glb(path):
@@ -98,12 +99,13 @@ def build(name, row, folder, out, turn):
     values = np.asarray(surface)  # Gruen = Rauheit, Blau = Metall. Bei uns: Rot = Rauheit, Gruen = Metall
     Image.fromarray(np.stack([values[..., 1], values[..., 2], values[..., 2]], -1)).resize(square, Image.LANCZOS).save(out / f"{material}_R.jpg", quality=88, subsampling=0)
     size = np.ptp(points, 0)
-    print(f"{name:16} {size[0]:.2f} x {size[2]:.2f} m, {size[1]:.2f} m hoch (Platz {target[0]:.2f} x {target[2]:.2f} x {target[1]:.2f}), gedreht {angle}, Dreiecke {report}", flush=True)
+    print(f"{name:24} {size[0]:.2f} x {size[2]:.2f} m, {size[1]:.2f} m hoch (Platz {target[0]:.2f} x {target[2]:.2f} x {target[1]:.2f}), gedreht {angle}, Dreiecke {report}", flush=True)
     return {"name": name, "turn": turn, "materials": [{"name": material, "leaf": False, "metal": True}]}
 
 
 def main():
     rows = {row["Name"]: row for row in json.loads(DATA.read_text("utf-8"))}
+    rows.update({f"{name}_{epoch}": row for name, row in list(rows.items()) for epoch in EPOCHS})
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", nargs="+", default=[], choices=list(rows), metavar="NAME")
     parser.add_argument("--turn", nargs="+", default=[], metavar="NAME=GRAD")

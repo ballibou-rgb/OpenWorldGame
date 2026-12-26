@@ -230,7 +230,7 @@ void AOWGGameMode::SettleAfterRemoval(const TArray<AOWGBuilding*>& Neighbors)
 
 // ---------------------------------------------------------------- Beute
 
-FGuid AOWGGameMode::SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents, FName Type, float Minutes)
+FGuid AOWGGameMode::SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents, FName Type, float Minutes, FName Style)
 {
 	if (Contents.IsEmpty())
 	{
@@ -254,6 +254,7 @@ FGuid AOWGGameMode::SpawnLoot(const FVector& Location, const TArray<FOWGItemStac
 	FOWGBuildingRecord Record;
 	Record.Id = FGuid::NewGuid();
 	Record.Type = Type;
+	Record.Style = Style;
 	Record.Location = Ground;
 	Record.Health = 1;
 	Record.FuelUntil = FDateTime::UtcNow().ToUnixTimestamp() + int64(Minutes * 60.f); // leuchtet, solange sie liegt

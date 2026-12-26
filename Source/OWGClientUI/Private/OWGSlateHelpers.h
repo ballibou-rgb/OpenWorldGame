@@ -3,6 +3,7 @@
 #include "OWGArt.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
+#include "OWGPlayerController.h"
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateTypes.h"
 #include "Widgets/Images/SImage.h"
@@ -62,18 +63,24 @@ namespace OWGSlate
 		return SNew(SBox).WidthOverride(Width).HeightOverride(Height)[SNew(SImage).Image(OWGArt::GetBrush(Name))];
 	}
 
-	/** Symbol aus Content/OWG/UI/Items oder Buildables vor dem Text. Gibt es keines, bleibt nur der Text. */
-	inline TSharedRef<SWidget> MakeWithIcon(const TCHAR* Folder, FName Name, float Size, const TSharedRef<SWidget>& Content)
+	/** Epoche des eigenen Charakters. Danach richtet sich, wie gemeinsame Gegenstaende aussehen. */
+	inline FName GetEpoch(const TWeakObjectPtr<AOWGPlayerController>& Player)
 	{
-		const FString Picture = FString(Folder) + TEXT("/") + Name.ToString();
-		if (!OWGArt::Find(Picture))
+		return Player.IsValid() ? Player->GetProgress().Epoch : FName();
+	}
+
+	/** Symbol aus Content/OWG/UI/Items oder Buildables vor dem Text. Gibt es keines, bleibt nur der Text. */
+	inline TSharedRef<SWidget> MakeWithIcon(const TCHAR* Folder, FName Name, FName Epoch, float Size, const TSharedRef<SWidget>& Content)
+	{
+		const FSlateBrush* Picture = OWGArt::FindIcon(Folder, Name, Epoch);
+		if (!Picture)
 		{
 			return Content;
 		}
 		return SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 10.f, 0.f))
 			[
-				MakePicture(Picture, Size, Size)
+				SNew(SBox).WidthOverride(Size).HeightOverride(Size)[SNew(SImage).Image(Picture)]
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 			[

@@ -10,11 +10,11 @@ Eingang: ~/owg-bilder/Buildables/<Name>.png   Ergebnis: ~/owg-bilder/Modelle/<Na
 import argparse, json, sys, time, urllib.parse, zlib
 from pathlib import Path
 
-from generate import DATA, call, save, upload
+from generate import DATA, base_name, call, save, upload
 
 # Waende, Boeden und Tueren bleiben Kaesten mit Fototextur, sonst passen sie nicht nahtlos aneinander. Boote ebenso, dort steht man auf dem Kasten.
 FUNCTIONS = ("OpenFire", "Light", "Station", "Storage", "CoolStorage", "Siege", "Ballista", "Bed")
-EXTRA = ("StoneHearth", "Runestone", "BearTrap", "Windmill")
+EXTRA = ("Grave", "StoneHearth", "Runestone", "BearTrap", "Windmill")
 FILES = {"UNETLoader": ("unet_name", "diffusion_models"), "VAELoader": ("vae_name", "vae"), "CLIPVisionLoader": ("clip_name", "clip_vision"),
          "LoadBackgroundRemovalModel": ("bg_removal_name", "background_removal"), "LoadMoGeModel": ("model_name", "geometry_estimation")}
 
@@ -119,9 +119,13 @@ def check_files(graph, args):
 
 def main():
     rows = json.loads((DATA / "Buildables.json").read_text("utf-8"))
-    wanted = [r["Name"] for r in rows if r["Function"] in FUNCTIONS or r["Name"] in EXTRA]
+    prompts = json.loads((Path(__file__).resolve().parent / "prompts.json").read_text("utf-8"))["sections"]["Buildables"]["prompts"]
+    shapes = {r["Name"] for r in rows if r["Function"] in FUNCTIONS or r["Name"] in EXTRA}
+    wanted = [name for name in prompts if (name if name in shapes else base_name(name)) in shapes]
+    # Gibt es ein Teil in allen drei Epochen, braucht es die allgemeine Fassung nicht als Modell.
+    wanted = [name for name in wanted if f"{name}_Roman" not in prompts]
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--only", nargs="+", default=wanted, choices=[r["Name"] for r in rows], metavar="NAME")
+    parser.add_argument("--only", nargs="+", default=wanted, choices=list(prompts), metavar="NAME")
     parser.add_argument("--list", action="store_true", help="nur anzeigen, was fehlt")
     parser.add_argument("--variants", type=int, default=0, metavar="N", help="N weitere Versuche, nur mit --only")
     parser.add_argument("--detail", type=int, default=1024, choices=[1024, 1536], help="1536 ist genauer, braucht aber mehr Grafikspeicher")
@@ -135,7 +139,7 @@ def main():
     pictures, models = args.out / "Buildables", args.out / "Modelle"
     if args.list:
         for name in args.only:
-            print(f"{name:16} {'fertig' if (models / f'{name}.glb').exists() else 'Bild da, Modell fehlt' if (pictures / f'{name}.png').exists() else 'Bild fehlt'}")
+            print(f"{name:24} {'fertig' if (models / f'{name}.glb').exists() else 'Bild da, Modell fehlt' if (pictures / f'{name}.png').exists() else 'Bild fehlt'}")
         return
 
     jobs = []

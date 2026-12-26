@@ -47,6 +47,7 @@ void AOWGBuilding::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AOWGBuilding, Type);
+	DOREPLIFETIME(AOWGBuilding, Style);
 	DOREPLIFETIME(AOWGBuilding, Crop);
 	DOREPLIFETIME(AOWGBuilding, bLit);
 	DOREPLIFETIME(AOWGBuilding, bRipe);
@@ -121,6 +122,7 @@ const FOWGBuildableRow* AOWGBuilding::GetRow() const
 void AOWGBuilding::InitBuilding(const FOWGBuildingRecord& InRecord)
 {
 	Type = InRecord.Type;
+	Style = InRecord.Style;
 	OnRep_Type();
 	if (GetRow()->Function == EOWGBuildFunction::Trap)
 	{
@@ -174,12 +176,13 @@ void AOWGBuilding::OnRep_Type()
 
 	if (GetNetMode() != NM_DedicatedServer)
 	{
-		if (!OWGSurface::SetWall(*Mesh, Row->Surface, FVector(Row->SizeX, Row->SizeY, Row->SizeZ)))
+		const FName* OwnSurface = Row->EpochSurface.Find(Style);
+		if (!OWGSurface::SetWall(*Mesh, OwnSurface ? *OwnSurface : Row->Surface, FVector(Row->SizeX, Row->SizeY, Row->SizeZ)))
 		{
 			OWGSurface::SetColor(*Mesh, Row->Color);
 		}
 		// Das Modell hat schon die richtige Groesse. Gegen den unsichtbaren Kasten laeuft man weiterhin.
-		UStaticMesh* Prop = OWGSurface::FindProp(Type);
+		UStaticMesh* Prop = OWGSurface::FindProp(Type, Style);
 		Look->SetStaticMesh(Prop);
 		Look->SetVisibility(Prop != nullptr);
 		Mesh->SetVisibility(Prop == nullptr);

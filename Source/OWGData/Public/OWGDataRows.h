@@ -567,6 +567,10 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 	UPROPERTY()
 	FName Surface;
 
+	/** Abweichende Fototextur, wenn jemand aus dieser Epoche gebaut hat */
+	UPROPERTY()
+	TMap<FName, FName> EpochSurface;
+
 	UPROPERTY()
 	EOWGBuildFunction Function = EOWGBuildFunction::Structure;
 

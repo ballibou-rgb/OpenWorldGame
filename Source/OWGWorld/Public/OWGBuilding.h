@@ -69,6 +69,9 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Type)
 	FName Type;
 
+	UPROPERTY(ReplicatedUsing = OnRep_Type)
+	FName Style;
+
 	UPROPERTY(ReplicatedUsing = OnRep_State)
 	FName Crop;
 

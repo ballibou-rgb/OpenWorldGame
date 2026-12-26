@@ -7,7 +7,7 @@ Der Weg ist immer gleich: **Bild erzeugen → ansehen und auswählen → überne
 | **A** | ComfyUI einrichten, einmalig | | |
 | **B** | Symbole in Inventar, Handwerk, Truhe, Handel und Baumenü | 8 GB | 238 Gegenstände, 67 Bauteile |
 | **C** | Texturen, Menürahmen, Hintergründe | 8 GB | nach Bedarf |
-| **D** | 3D-Modelle für Werkbank, Ofen, Truhe, Bett ... | **12 GB** | 31 Bauteile |
+| **D** | 3D-Modelle für Werkbank, Ofen, Truhe, Bett ... | **12 GB** | siehe `modelle.py --list` |
 | **E** | an datanet schicken und bauen | | |
 
 **Kommt nicht aus ComfyUI:** Bäume, Felsen und Gras (Scans, `Tools/models/LIESMICH.md`), Böden, Wände und Dächer (Fotos von ambientCG). Beides ist
@@ -170,6 +170,16 @@ Tools/comfyui/generate.py --fast
 
 Das Skript merkt sich in `~/owg-bilder/schnell.json`, welche Bilder so entstanden sind. Später ersetzt `Tools/comfyui/generate.py --improve`
 genau diese durch die gute Fassung, auch nur für einzelne: `generate.py Items --only Gladius --improve`. Gute Bilder bleiben unberührt.
+
+### B3b. Fassungen je Epoche
+16 Gegenstände und 13 Bauteile sehen in Rom, im Mittelalter und bei den Wikingern verschieden aus, zusammen 87 Bilder. `generate.py Items Buildables` malt sie mit.
+Nur diese:
+
+```bash
+Tools/comfyui/generate.py Items Buildables --epochen
+```
+
+Sie heißen zum Beispiel `Bread_Roman`. Fehlt eine Fassung, zeigt das Spiel `Bread`. Eine neue anlegen: in `prompts.json` einen Eintrag mit dieser Endung ergänzen, mehr nicht.
 
 ### B4. Schlechte Bilder ersetzen
 Vier neue Versuche für einen Gegenstand:

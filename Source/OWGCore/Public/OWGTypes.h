@@ -253,6 +253,10 @@ struct OWGCORE_API FOWGBuildingRecord
 	UPROPERTY()
 	FGuid Owner;
 
+	/** Epoche des Erbauers, bestimmt nur das Aussehen. None = allgemein */
+	UPROPERTY()
+	FName Style;
+
 	UPROPERTY()
 	FVector Location = FVector::ZeroVector;
 

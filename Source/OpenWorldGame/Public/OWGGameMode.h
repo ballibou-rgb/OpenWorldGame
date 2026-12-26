@@ -260,7 +260,7 @@ private:
 	void SetOnFire(AOWGBuilding* Building, const TCHAR* Cause);
 	void Extinguish(AOWGBuilding* Building);
 	/** Type ist LootSack oder Grave. Ungueltige ID, wenn es nichts abzulegen gab. */
-	FGuid SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents, FName Type, float Minutes);
+	FGuid SpawnLoot(const FVector& Location, const TArray<FOWGItemStack>& Contents, FName Type, float Minutes, FName Style = FName());
 	/** Nimmt die Markierung von der Karte, wenn das Grab leer oder verschwunden ist. */
 	void ForgetGrave(const FGuid& GraveId);
 	/** Niemandes Eigentum oder das eines Freundes */

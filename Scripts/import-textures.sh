@@ -17,7 +17,8 @@ PY
 )"
 WALLS="$(python3 - "$ROOT/Content/OWG/Data/Buildables.json" <<'PY'
 import json, sys
-print(*sorted({row["Surface"] for row in json.load(open(sys.argv[1], encoding="utf-8"))} - {"None"}))
+rows = json.load(open(sys.argv[1], encoding="utf-8"))
+print(*sorted({name for row in rows for name in (row["Surface"], *row["EpochSurface"].values())} - {"None"}))
 PY
 )"
 # shellcheck disable=SC2086
