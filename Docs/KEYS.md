@@ -72,6 +72,7 @@ Vom Nutzer gewünscht (26.12.): Wir vermieten Server, der Mieter hat Rechte nur 
 | Admins ernennen | ja | ja | nein | nein |
 | global sperren, Keys, Server abschalten | ja | nein | nein | nein |
 
+- Sperrt der Betreiber, gilt das immer für alle Server. Sperrt jemand vom Mietserver, gilt es nur dort.
 - Niemand kann jemanden bestrafen, der gleich viel oder mehr darf. Ein Mod kann also keinen Admin rauswerfen.
 - Rollen hängen am Konto, nicht am Namen, und liegen auf dem Server. Der Client bekommt sie nur zur Anzeige.
 - Mieter, Admins und Mods sehen nie E-Mail, Key oder Adresse eines Spielers.

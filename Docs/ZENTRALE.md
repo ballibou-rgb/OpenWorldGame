@@ -64,8 +64,12 @@ niemand lädt je eine halbe. Neu darin: `players`, `status` und `version`. Gesto
 ## Sperren verteilen
 | | Gilt | Weg |
 |---|---|---|
-| Globale Sperre (wir) | überall, sofort | Zentrale an alle Agents, der Spieler fliegt innerhalb weniger Sekunden |
-| Sperre auf einem Mietserver | nur dort | bleibt dort, wird der Zentrale nur gemeldet |
+| Auszeit oder Sperre durch den **Betreiber** | **immer überall**, sofort | Zentrale an alle Agents, der Spieler fliegt innerhalb weniger Sekunden |
+| Auszeit oder Sperre durch Inhaber, Admin oder Mod | **nur auf diesem Server** | bleibt dort, wird der Zentrale nur gemeldet |
+
+Vom Nutzer so festgelegt (26.12.). Es zählt, wer sperrt, nicht auf welchem Server. Eine Sperre des Betreibers kann kein Mieter, Admin oder Mod
+aufheben. Verwarnen, stummschalten und rauswerfen gilt auch beim Betreiber nur auf dem Server, auf dem er gerade ist (Vorschlag).
+**Bis es die Zentrale gibt**, wirkt auch eine Sperre des Betreibers nur auf dem einen Server.
 
 ## Wenn etwas ausfällt
 - **Zentrale weg:** Alle Server laufen weiter, wer spielt, spielt weiter. Neu herein darf nur, wer dort vor kurzem geprüft wurde.
