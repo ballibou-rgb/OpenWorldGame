@@ -44,6 +44,12 @@ private:
 	void OnRep_Hits();
 
 	void ShowDepleted(bool bAnimate);
+	/** Zeigt das fotografierte Modell statt der Grundformen, sofern es importiert ist */
+	void UpdateLook();
+	/** Setzt ein Modell mit dieser Hoehe in Metern auf den Boden. false = nicht importiert */
+	bool SetLook(FName Model, float Height);
+	/** Blendet Grundformen oder Modell ein, je nachdem, was es gibt */
+	void ShowShape(bool bTrunk, bool bCrown, bool bStump);
 	/** Setzt den Stamm auf den Boden. Height in Metern, kleiner als normal = Stumpf */
 	void SetTrunkHeight(float Height);
 	/** Stelle am Baum in Metern ueber dem Boden, auch waehrend er kippt */
@@ -69,6 +75,11 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Crown;
+
+	/** Nur Aussehen. Zusammenstoesse regelt immer der unsichtbare Stamm, auf Server und Client gleich. */
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> Look;
+	bool bHasLook = false;
 
 	FString NodeId;
 	int32 Health = 0;

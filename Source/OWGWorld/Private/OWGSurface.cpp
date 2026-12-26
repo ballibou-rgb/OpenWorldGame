@@ -1,6 +1,7 @@
 #include "OWGSurface.h"
 
 #include "Components/PrimitiveComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CoreMisc.h"
 
@@ -79,6 +80,16 @@ UMaterialInterface* OWGSurface::MakeGround(UObject& Owner, FName Ground, const F
 		Colored->SetVectorParameterValue(TEXT("Color"), Color);
 	}
 	return Colored;
+}
+
+UStaticMesh* OWGSurface::FindModel(FName Model)
+{
+	if (Model.IsNone() || IsRunningDedicatedServer())
+	{
+		return nullptr;
+	}
+	const FString Name = TEXT("SM_") + Model.ToString();
+	return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/OWG/Nature/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
 
 UMaterialInterface* OWGSurface::MakeWater(UObject& Owner)

@@ -158,6 +158,10 @@ struct OWGDATA_API FOWGBiomeRow : public FTableRowBase
 	UPROPERTY()
 	FName Shore;
 
+	/** Bewuchs zum Anschauen: Modell aus Tools/models/natur und Anzahl je Feld von 8 x 8 m */
+	UPROPERTY()
+	TMap<FName, int32> Cover;
+
 	/** Mittlere Hoehe ueber dem Meer in Metern, negativ = Wasser. Aendert bestehende Welten! */
 	UPROPERTY()
 	float Height = 0.f;
@@ -465,6 +469,14 @@ struct OWGDATA_API FOWGResourceNodeRow : public FTableRowBase
 
 	UPROPERTY()
 	TArray<FName> Biomes;
+
+	/** Modelle aus Tools/models/natur, jeder Platz bekommt eines davon. Fehlen sie, zeigt der Client Mesh und Krone. */
+	UPROPERTY()
+	TArray<FName> Look;
+
+	/** So hoch wird das Modell, in Metern */
+	UPROPERTY()
+	float LookHeight = 0.f;
 
 	/** Anzahl je Biom-Kachel */
 	UPROPERTY()

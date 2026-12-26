@@ -14,6 +14,9 @@ esac
 if [ "$1" = client ] && [ ! -d "$ROOT/Content/OWG/World" ]; then
   echo "Hinweis: Ohne Scripts/import-textures.sh bekommt der Client nur einfarbige Boeden."
 fi
+if [ "$1" = client ] && [ ! -d "$ROOT/Content/OWG/Nature" ]; then
+  echo "Hinweis: Ohne Scripts/import-nature.sh bekommt der Client Zylinder und Kugeln statt Baeumen und Felsen."
+fi
 
 echo "Baue mit $OWG_JOBS Aufgabe(n) gleichzeitig, hoechstens $LIMIT_MB MB RAM und $LIMIT_SWAP_MB MB Auslagerung"
 LOG="$ROOT/Dist/build-$1.log"

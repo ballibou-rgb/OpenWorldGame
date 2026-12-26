@@ -116,5 +116,8 @@
 	{"Name": "CameraFar", "Value": 1000.0, "Info": "Kamera: größter Abstand zur Figur in cm. Mehr heißt mehr Übersicht, auch im Kampf"},
 	{"Name": "StationQueue", "Value": 20.0, "Info": "Handwerk: So viele Durchgänge nimmt ein Gerät höchstens auf einmal an, z. B. 20 Ladungen Erz im Schmelzofen"},
 	{"Name": "WorkTimeFactor", "Value": 1.0, "Info": "Handwerk: Arbeitszeit aller Geräte. 2 = alles dauert doppelt so lange, 0.5 = halb so lange"},
-	{"Name": "WorldTilesPerPlayer", "Value": 5.0, "Info": "Neue Welten: Land je Spielerplatz in Kacheln zu 200 x 200 m. 20 Plätze = 2,4 km, 50 = 3,6 km, 100 = 5,2 km Seitenlänge. Gilt nur beim Erzeugen"}
+	{"Name": "WorldTilesPerPlayer", "Value": 5.0, "Info": "Neue Welten: Land je Spielerplatz in Kacheln zu 200 x 200 m. 20 Plätze = 2,4 km, 50 = 3,6 km, 100 = 5,2 km Seitenlänge. Gilt nur beim Erzeugen"},
+	{"Name": "GroundCoverMeters", "Value": 45.0, "Info": "Aussehen: So weit um den Spieler wachsen Gras, Farn und kleine Steine. Kostet Bildrate"},
+	{"Name": "GroundCoverDensity", "Value": 1.0, "Info": "Aussehen: Dichte von Gras und Farn. 0 = nichts, 0.5 = halb so viel. Kostet Bildrate"},
+	{"Name": "TreeSightMeters", "Value": 300.0, "Info": "Bäume: So weit sieht man sie. Mehr kostet Bildrate beim Spieler und Rechenzeit auf dem Server"}
 ]

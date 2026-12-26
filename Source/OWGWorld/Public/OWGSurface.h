@@ -5,6 +5,7 @@
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPrimitiveComponent;
+class UStaticMesh;
 
 /** Einfarbige Oberflaeche fuer die Platzhalter. Die Grundformen von Unreal tragen selbst ein Gittermaterial ohne Farbeinstellung. */
 namespace OWGSurface
@@ -18,6 +19,8 @@ namespace OWGSurface
 	OWGWORLD_API UMaterialInterface* MakeGround(UObject& Owner, FName Ground, const FLinearColor& Color);
 	/** Durchscheinendes Wasser aus Content/OWG/World, sonst einfarbig */
 	OWGWORLD_API UMaterialInterface* MakeWater(UObject& Owner);
+	/** Fotografiertes Modell aus Content/OWG/Nature. nullptr = nicht importiert, siehe Scripts/import-nature.sh, oder Server */
+	OWGWORLD_API UStaticMesh* FindModel(FName Model);
 	/** Farbe als Hex-Wert aus den Spieldaten */
 	OWGWORLD_API void SetColor(UPrimitiveComponent& Component, const FString& Hex);
 }

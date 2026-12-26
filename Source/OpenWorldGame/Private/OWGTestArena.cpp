@@ -3,14 +3,17 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
 #include "OWGBiomeMap.h"
+#include "OWGBuilding.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
 #include "OWGGameState.h"
@@ -561,6 +564,12 @@ void AOWGTestArena::Tick(float DeltaSeconds)
 		// Wetter dort, wo der Spieler gerade ist
 		const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 		const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+		CoverCheckIn -= DeltaSeconds;
+		if (Pawn && CoverCheckIn <= 0.f)
+		{
+			CoverCheckIn = 0.5f;
+			UpdateCover(Pawn->GetActorLocation());
+		}
 		const FOWGWeather Weather = State->GetWeather(Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector);
 		constexpr float ClearSun = 10.f;
 		// 1 = senkrecht oben, unter 0 = unter dem Horizont. Der Uebergang in der Daemmerung ist weich.
@@ -574,6 +583,106 @@ void AOWGTestArena::Tick(float DeltaSeconds)
 		const FVector Eye = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
 		const bool bUnderWater = Eye.Z < 0.0 && OWGLand::IsWetField(FMath::FloorToInt32(Eye.X / OWGLand::FieldSize), FMath::FloorToInt32(Eye.Y / OWGLand::FieldSize));
 		Fog->SetFogDensity(bUnderWater ? 0.4f : 0.005f + 0.15f * FMath::Max3(Weather.Fog, Weather.Sand, Weather.Rain * 0.3f));
+	}
+}
+
+void AOWGTestArena::UpdateCover(const FVector& Center)
+{
+	constexpr double MoveBeforeUpdate = 1200.0;
+	const double Reach = OWGSettings::Get(TEXT("GroundCoverMeters")) * 100.0;
+	const double Density = OWGSettings::Get(TEXT("GroundCoverDensity"));
+
+	// Unter Haeusern und in Gruben waechst nichts.
+	TSet<int32> HoleFields;
+	for (TActorIterator<AOWGTerrainChunk> It(GetWorld()); It; ++It)
+	{
+		HoleFields.Add(It->GetChunk().Y * 4096 + It->GetChunk().X);
+	}
+	TArray<TPair<FVector, double>> Obstacles;
+	int32 Count = HoleChunks.Num();
+	for (TActorIterator<AOWGBuilding> It(GetWorld()); It; ++It)
+	{
+		++Count;
+		const FOWGBuildableRow* Row = It->GetRow();
+		if (Row && FVector::Dist2D(It->GetActorLocation(), Center) < Reach + MoveBeforeUpdate)
+		{
+			Obstacles.Add(TPair<FVector, double>(It->GetActorLocation(), FMath::Max(Row->SizeX, Row->SizeY) * 60.0 + 20.0));
+		}
+	}
+	if (FVector::Dist2D(Center, CoverCenter) < MoveBeforeUpdate && Count == CoverObstacles && CoverSeason == ShownSeason)
+	{
+		return;
+	}
+	CoverCenter = Center;
+	CoverObstacles = Count;
+	CoverSeason = ShownSeason;
+
+	TMap<FName, TArray<FTransform>> Places;
+	const int32 FieldX0 = FMath::FloorToInt32((Center.X - Reach) / OWGLand::FieldSize);
+	const int32 FieldX1 = FMath::FloorToInt32((Center.X + Reach) / OWGLand::FieldSize);
+	const int32 FieldY0 = FMath::FloorToInt32((Center.Y - Reach) / OWGLand::FieldSize);
+	const int32 FieldY1 = FMath::FloorToInt32((Center.Y + Reach) / OWGLand::FieldSize);
+	for (int32 FieldY = FieldY0; FieldY <= FieldY1; ++FieldY)
+	{
+		for (int32 FieldX = FieldX0; FieldX <= FieldX1; ++FieldX)
+		{
+			const FVector Corner(FieldX * OWGLand::FieldSize, FieldY * OWGLand::FieldSize, 0.0);
+			const FVector Middle = Corner + FVector(OWGLand::FieldSize * 0.5, OWGLand::FieldSize * 0.5, 0.0);
+			const FOWGBiomeRow* Biome = OWGBiomeMap::FindBiome(OWGBiomeMap::GetBiomeAt(Middle));
+			const bool bHole = HoleFields.Contains(FieldY * 4096 + FieldX);
+			if (!Biome || bHole || FVector::Dist2D(Middle, Center) > Reach || OWGWeather::GetAirTemperature(*Biome, ShownSeason, false) <= 0.f)
+			{
+				continue;
+			}
+			// Derselbe Platz ergibt immer dieselben Pflanzen, egal von wo man kommt.
+			FRandomStream Random(FieldX * 73856093 ^ FieldY * 19349663);
+			for (const TPair<FName, int32>& Plant : Biome->Cover)
+			{
+				for (int32 Index = 0; Index < FMath::RoundToInt32(Plant.Value * Density); ++Index)
+				{
+					FVector Place = Corner + FVector(Random.FRand() * OWGLand::FieldSize, Random.FRand() * OWGLand::FieldSize, 0.0);
+					const double Yaw = Random.FRand() * 360.0;
+					const double Size = 0.7 + Random.FRand() * 0.7;
+					Place.Z = OWGLand::GetHeight(Place.X, Place.Y);
+					const bool bBlocked = Obstacles.ContainsByPredicate([&](const TPair<FVector, double>& Obstacle)
+					{
+						return FVector::Dist2D(Obstacle.Key, Place) < Obstacle.Value && FMath::Abs(Obstacle.Key.Z - Place.Z) < 300.0;
+					});
+					constexpr double DryHeight = 60.0;
+					constexpr double MinNormal = 0.8;
+					if (!bBlocked && Place.Z > DryHeight && OWGLand::GetNormal(Place.X, Place.Y).Z > MinNormal)
+					{
+						Places.FindOrAdd(Plant.Key).Add(FTransform(FRotator(0.0, Yaw, 0.0), Place - FVector(0.0, 0.0, 3.0), FVector(Size, Size, Size)));
+					}
+				}
+			}
+		}
+	}
+
+	for (const TPair<FName, TObjectPtr<UHierarchicalInstancedStaticMeshComponent>>& Pair : Covers)
+	{
+		Pair.Value->ClearInstances();
+	}
+	for (const TPair<FName, TArray<FTransform>>& Pair : Places)
+	{
+		TObjectPtr<UHierarchicalInstancedStaticMeshComponent>& Cover = Covers.FindOrAdd(Pair.Key);
+		if (!Cover)
+		{
+			UStaticMesh* Mesh = OWGSurface::FindModel(Pair.Key);
+			if (!Mesh)
+			{
+				Covers.Remove(Pair.Key);
+				continue;
+			}
+			Cover = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+			Cover->SetupAttachment(RootComponent);
+			Cover->SetStaticMesh(Mesh);
+			Cover->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Cover->SetCastShadow(false);
+			Cover->SetCullDistances(int32(Reach * 0.7), int32(Reach));
+			Cover->RegisterComponent();
+		}
+		Cover->AddInstances(Pair.Value, /*bShouldReturnIndices*/ false, /*bWorldSpace*/ true);
 	}
 }
 

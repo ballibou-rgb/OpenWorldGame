@@ -1,7 +1,8 @@
 # Offene Themen
 
 ## Besprochen, fehlt noch
-- Geräusche für Schlag und fallenden Baum, dazu echte 3D-Bäume und Felsen mit Rinde und Laub (Client)
+- Geräusche für Schlag und fallenden Baum (Client)
+- Fehlende Pflanzenmodelle: Palme, Birke, Zypresse, Getreide, Gemüse, Pilze (Client)
 - Animationen und Geräusche für Kampf, Begleiter und Graben (Client)
 - Händler als NPC, vielleicht später
 - Echte Grafik statt Platzhalter, automatisch nach Ordnernamen gefunden (Client)

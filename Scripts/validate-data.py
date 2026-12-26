@@ -40,6 +40,9 @@ for table, field, target in REFERENCES:
 photos = set(re.findall(r'"(\w+)": "', (ROOT / "Tools/textures/fototexturen.py").read_text("utf-8")))
 errors += [f"Biomes/{row['Name']}.{field}: keine Vorlage in fototexturen.py: {row[field]}"
            for row in tables["Biomes"] for field in ("Ground", "Shore") if row[field] not in photos | {"None"}]
+models = {entry["name"] for entry in json.loads((ROOT / "Tools/models/natur/natur.json").read_text("utf-8"))}
+errors += [f"{table}/{row['Name']}.{field}: Modell fehlt in Tools/models/natur: {name}" for table, field in (("ResourceNodes", "Look"), ("Biomes", "Cover"))
+           for row in tables[table] for name in row[field] if name not in models]
 errors += [f"Biomes/{row['Name']}: Height und bOpenWater passen nicht zusammen" for row in tables["Biomes"]
            if row["bOpenWater"] != (row["Height"] + row["Relief"] <= 0) or (not row["bOpenWater"] and row["Height"] <= 0)]
 

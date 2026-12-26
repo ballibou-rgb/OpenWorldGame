@@ -2,6 +2,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -13,6 +14,12 @@ namespace
 	constexpr float ShakeSeconds = 0.25f;
 	/** Anteil des Stamms, der nach dem Faellen stehen bleibt */
 	constexpr float StumpShare = 0.08f;
+
+	/** Aus der Stelle berechnet, damit jeder Baum etwas anders aussieht, aber fuer alle Spieler gleich */
+	uint32 GetPlaceNumber(const FVector& Location)
+	{
+		return uint32(FMath::RoundToInt32(Location.X)) * 73856093u ^ uint32(FMath::RoundToInt32(Location.Y)) * 19349663u;
+	}
 
 	FLinearColor ReadColor(const FString& Hex)
 	{
@@ -43,6 +50,11 @@ AOWGResourceNode::AOWGResourceNode()
 	Crown->SetupAttachment(Pivot);
 	Crown->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Crown->SetVisibility(false);
+
+	Look = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Look"));
+	Look->SetupAttachment(Pivot);
+	Look->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Look->SetVisibility(false);
 }
 
 void AOWGResourceNode::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -65,6 +77,10 @@ void AOWGResourceNode::InitNode(const FString& InNodeId, FName InNodeType, bool 
 	NodeType = InNodeType;
 	bDepleted = bInDepleted;
 	Health = GetRow()->Health;
+	if (GetRow()->bIsTree)
+	{
+		SetNetCullDistanceSquared(FMath::Square(OWGSettings::Get(TEXT("TreeSightMeters")) * 100.f));
+	}
 	OnRep_NodeType();
 }
 
@@ -121,7 +137,72 @@ void AOWGResourceNode::OnRep_NodeType()
 		{
 			OWGSurface::SetColor(*Crown, Row->CrownColor);
 		}
+		UpdateLook();
 	}
+}
+
+void AOWGResourceNode::UpdateLook()
+{
+	const FOWGResourceNodeRow* Row = GetRow();
+	if (Row->Look.IsEmpty())
+	{
+		return;
+	}
+	const uint32 Place = GetPlaceNumber(GetActorLocation());
+	bHasLook = OWGSurface::FindModel(Row->Look[int32(Place % uint32(Row->Look.Num()))]) != nullptr;
+	if (!bHasLook)
+	{
+		return;
+	}
+	ShowDepleted(/*bAnimate*/ false);
+	Look->SetRelativeRotation(FRotator(0.0, double(Place / 11u % 360u), 0.0));
+	if (Row->RequiredTool == EOWGToolType::Pickaxe)
+	{
+		// Erze erkennt man an ihrer Farbe, sonst saehen alle Felsen gleich aus.
+		constexpr float Strength = 0.7f;
+		const FLinearColor Ore = ReadColor(Row->Color);
+		const float Brightest = FMath::Max3(Ore.R, Ore.G, FMath::Max(Ore.B, 0.08f));
+		const FLinearColor Tint = FMath::Lerp(FLinearColor::White, Ore * (1.3f / Brightest), Strength);
+		for (int32 Index = 0; Index < Look->GetNumMaterials(); ++Index)
+		{
+			if (UMaterialInstanceDynamic* Material = Look->CreateDynamicMaterialInstance(Index))
+			{
+				Material->SetVectorParameterValue(TEXT("Tint"), Tint);
+			}
+		}
+	}
+}
+
+bool AOWGResourceNode::SetLook(FName Model, float Height)
+{
+	UStaticMesh* Mesh = OWGSurface::FindModel(Model);
+	if (!Mesh)
+	{
+		return false;
+	}
+	// Die Scans sind verschieden gross und liegen nicht immer auf ihrem Nullpunkt.
+	const FBox Bounds = Mesh->GetBoundingBox();
+	const double Scale = Height * 100.0 / FMath::Max(1.0, Bounds.GetSize().Z);
+	Look->SetStaticMesh(Mesh);
+	Look->SetRelativeScale3D(FVector(Scale, Scale, Scale));
+	Look->SetRelativeLocation(FVector(0.0, 0.0, -Bounds.Min.Z * Scale));
+	return true;
+}
+
+void AOWGResourceNode::ShowShape(bool bTrunk, bool bCrown, bool bStump)
+{
+	const FOWGResourceNodeRow* Row = GetRow();
+	Trunk->SetVisibility(bTrunk && !bHasLook);
+	Crown->SetVisibility(bCrown && !bHasLook);
+	if (!bHasLook)
+	{
+		return;
+	}
+	const uint32 Place = GetPlaceNumber(GetActorLocation());
+	const FName Whole = Row->Look[int32(Place % uint32(Row->Look.Num()))];
+	const bool bFound = bStump ? SetLook(TEXT("Stump_A"), FMath::Clamp(Row->Width, 0.4f, 0.9f))
+		: SetLook(Whole, Row->LookHeight * (0.85f + float(Place / 7u % 100u) * 0.003f));
+	Look->SetVisibility(bTrunk && bFound);
 }
 
 void AOWGResourceNode::OnRep_Depleted()
@@ -202,8 +283,7 @@ void AOWGResourceNode::ShowDepleted(bool bAnimate)
 	const bool bFall = bShow && Row->bIsTree;
 	const bool bStump = bDepleted && !bFall && Row->bIsTree;
 	SetTrunkHeight(bStump ? Row->Height * StumpShare : Row->Height);
-	Trunk->SetVisibility(!bDepleted || Row->bIsTree);
-	Crown->SetVisibility((!bDepleted || bFall) && Row->bIsTree);
+	ShowShape(!bDepleted || Row->bIsTree, (!bDepleted || bFall) && Row->bIsTree, bStump);
 	SetActorTickEnabled(bFall);
 
 	if (bFall)
@@ -274,6 +354,6 @@ void AOWGResourceNode::Tick(float DeltaSeconds)
 	FallAngle = 0.f;
 	Pivot->SetRelativeRotation(FRotator::ZeroRotator);
 	SetTrunkHeight(Row->Height * StumpShare);
-	Crown->SetVisibility(false);
+	ShowShape(true, false, /*bStump*/ true);
 	SetActorTickEnabled(false);
 }

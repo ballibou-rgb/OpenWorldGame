@@ -6,6 +6,7 @@
 
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
+class UHierarchicalInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UProceduralMeshComponent;
 struct FOWGBiomeRow;
@@ -64,6 +65,8 @@ private:
 	void BuildBeyond();
 	void ColorTiles();
 	void ShowLightning(const FVector& Location);
+	/** Gras, Farn und kleine Steine rund um den Spieler. Nur Aussehen, jeder Client rechnet sie selbst aus. */
+	void UpdateCover(const FVector& Center);
 	UMaterialInterface* GetGround(FName Texture, const FString& Color);
 
 	/** Karte, fuer die Boden, Wasser und Farben zuletzt gebaut wurden */
@@ -94,6 +97,14 @@ private:
 
 	UPROPERTY()
 	TMap<FName, TObjectPtr<UMaterialInterface>> Materials;
+
+	UPROPERTY()
+	TMap<FName, TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Covers;
+	/** Wo und fuer wie viele Gebaeude und Loecher der Bewuchs zuletzt verteilt wurde */
+	FVector CoverCenter = FVector(1.0e9, 0.0, 0.0);
+	int32 CoverObstacles = -1;
+	int32 CoverSeason = -1;
+	float CoverCheckIn = 0.f;
 
 	/** Je Kachel 25 Zeilen mit je 25 Feldern zu 8 m, gesetztes Bit = Loch */
 	TMap<int32, TArray<uint32>> Holes;

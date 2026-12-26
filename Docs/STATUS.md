@@ -13,9 +13,10 @@ Boden, Zoom, Splitter beim Fällen, Chat, Spielerliste, FPS-Anzeige und Infofens
 Gebaut, aber noch nicht ausprobiert: Moderation, Anmeldung mit Eintrittskarte. Verarbeitung in Geräten mit Arbeitszeit (`ENTSCHEIDUNGEN.md`, Abschnitt "Rohstoffe verarbeiten"), Spielstand Version 11.
 Ladeanzeigen für Verbinden, Anmelden und Landschaft (`SOWGLoadingMenu`), runde Welt.
 Weltkugel als Karte.
+Echte Bäume, Felsen, Büsche und Gras (`Tools/models/LIESMICH.md`), hier gezeichnet und angesehen, in Unreal noch nie importiert.
 Landschaft mit Bergen und Wasser (`OWGLand`, geprüft mit `Tools/landtest/run.py`), Größe nach Spielerzahl, Spielstand Version 13.
 Welten für mehr als 20 Spieler sind noch nie auf einem Rechner gelaufen, RAM und Rechenzeit dort messen.
-**Vor dem Client `Scripts/import-textures.sh` noch einmal ausführen** (Strände, Wasser, Licht an Hängen), dann **beide neu bauen**. Alte Welten passen nicht mehr.
+**Vor dem Client `Scripts/import-textures.sh` noch einmal ausführen** (Strände, Wasser, Licht an Hängen) und einmal `Scripts/import-nature.sh`, dann **beide neu bauen**. Alte Welten passen nicht mehr.
 
 ## Phasen
 | Phase | Inhalt | Code | Im Spiel getestet |

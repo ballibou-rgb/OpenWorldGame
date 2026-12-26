@@ -1,0 +1,350 @@
+[
+ {
+  "name": "Fir_A",
+  "materials": [
+   {
+    "name": "fir_sapling_medium_branches",
+    "leaf": false
+   },
+   {
+    "name": "fir_sapling_medium_twigs",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Fir_B",
+  "materials": [
+   {
+    "name": "fir_sapling_medium_branches",
+    "leaf": false
+   },
+   {
+    "name": "fir_sapling_medium_twigs",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Fir_C",
+  "materials": [
+   {
+    "name": "fir_sapling_medium_branches",
+    "leaf": false
+   },
+   {
+    "name": "fir_sapling_medium_twigs",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Broadleaf_A",
+  "materials": [
+   {
+    "name": "jacaranda_tree_branches",
+    "leaf": false
+   },
+   {
+    "name": "jacaranda_tree_trunk",
+    "leaf": false
+   },
+   {
+    "name": "jacaranda_tree_leaves",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Broadleaf_B",
+  "materials": [
+   {
+    "name": "tree_small_02_branch",
+    "leaf": false
+   },
+   {
+    "name": "tree_small_02_leaves",
+    "leaf": true
+   },
+   {
+    "name": "tree_small_02",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Broadleaf_C",
+  "materials": [
+   {
+    "name": "island_tree_01",
+    "leaf": false
+   },
+   {
+    "name": "island_tree_01_leaves",
+    "leaf": true
+   },
+   {
+    "name": "island_tree_01_branches",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Broadleaf_D",
+  "materials": [
+   {
+    "name": "island_tree_02",
+    "leaf": false
+   },
+   {
+    "name": "island_tree_02_leaves",
+    "leaf": true
+   },
+   {
+    "name": "island_tree_02_branches",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Acacia_A",
+  "materials": [
+   {
+    "name": "searsia_burchellii_leaf",
+    "leaf": true
+   },
+   {
+    "name": "searsia_burchellii",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Acacia_B",
+  "materials": [
+   {
+    "name": "searsia_burchellii_leaf",
+    "leaf": true
+   },
+   {
+    "name": "searsia_burchellii",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Tropical_A",
+  "materials": [
+   {
+    "name": "pachira_aquatica_01_bark",
+    "leaf": false
+   },
+   {
+    "name": "pachira_aquatica_01_leaves",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Tropical_B",
+  "materials": [
+   {
+    "name": "pachira_aquatica_01_bark",
+    "leaf": false
+   },
+   {
+    "name": "pachira_aquatica_01_leaves",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "DeadTree_A",
+  "materials": [
+   {
+    "name": "dead_quiver_trunk",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Stump_A",
+  "materials": [
+   {
+    "name": "tree_stump_01",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Rock_A",
+  "materials": [
+   {
+    "name": "rock_moss_set_01",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Rock_B",
+  "materials": [
+   {
+    "name": "rock_moss_set_01",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Rock_C",
+  "materials": [
+   {
+    "name": "rock_moss_set_01",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Rock_D",
+  "materials": [
+   {
+    "name": "rock_moss_set_01",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Boulder_A",
+  "materials": [
+   {
+    "name": "boulder_01",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Boulder_B",
+  "materials": [
+   {
+    "name": "namaqualand_boulder_02",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Stone_A",
+  "materials": [
+   {
+    "name": "stone_01",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Stone_B",
+  "materials": [
+   {
+    "name": "rock_07",
+    "leaf": false
+   }
+  ]
+ },
+ {
+  "name": "Fern_A",
+  "materials": [
+   {
+    "name": "fern_02",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Fern_B",
+  "materials": [
+   {
+    "name": "fern_02",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Bush_A",
+  "materials": [
+   {
+    "name": "shrub_02",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Bush_B",
+  "materials": [
+   {
+    "name": "shrub_02",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Bush_C",
+  "materials": [
+   {
+    "name": "shrub_02",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Herb_A",
+  "materials": [
+   {
+    "name": "shrub_03",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Herb_B",
+  "materials": [
+   {
+    "name": "nettle_plant",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Herb_C",
+  "materials": [
+   {
+    "name": "weed_plant_02",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Flower_A",
+  "materials": [
+   {
+    "name": "dandelion_01",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Grass_A",
+  "materials": [
+   {
+    "name": "grass_medium_02",
+    "leaf": true
+   }
+  ]
+ },
+ {
+  "name": "Grass_B",
+  "materials": [
+   {
+    "name": "grass_bermuda_01",
+    "leaf": true
+   }
+  ]
+ }
+]
