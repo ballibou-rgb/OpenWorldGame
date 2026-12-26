@@ -15,6 +15,7 @@
 #include "UObject/ConstructorHelpers.h"
 
 TFunction<void(AOWGAnimal&, AActor&)> AOWGAnimal::OnStrike;
+TFunction<bool(const FOWGAnimalRow&)> AOWGAnimal::IsAbroad;
 TFunction<APawn*(const FGuid&)> AOWGAnimal::FindOwnerPawn;
 TFunction<float(const APawn&)> AOWGAnimal::GetSneakFactor;
 
@@ -115,6 +116,12 @@ void AOWGAnimal::OnRep_Type()
 	GetCapsuleComponent()->SetCapsuleSize(HalfHeight * 0.8f, HalfHeight);
 	Body->SetRelativeScale3D(FVector(Size * 1.4f, Size * 0.7f, Size));
 	GetCharacterMovement()->MaxWalkSpeed = Row->Speed;
+	if (Row->FlyHeight > 0.f)
+	{
+		GetCharacterMovement()->DefaultLandMovementMode = MOVE_Flying;
+		GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+		GetCharacterMovement()->MaxFlySpeed = Row->Speed;
+	}
 	// Wassertiere stehen auf der Schwimmhoehe, zu sehen ist nur der Ruecken.
 	const double Sunk = Row->Category == EOWGAnimalCategory::Aquatic ? FMath::Max(0.0, Size * 70.0 - OWGLand::SwimDepth) : 0.0;
 	Body->SetRelativeLocation(FVector(0.0, 0.0, -Sunk));
@@ -240,6 +247,21 @@ void AOWGAnimal::Think()
 	double Distance = 0.0;
 	APawn* Player = FindNearestPlayer(Distance);
 
+	// Nachttiere sind tagsueber weg, Winterschlaefer im Winter. Zahme bleiben immer da.
+	const bool bAbroad = IsTamed() || !IsAbroad || IsAbroad(*Row);
+	if (bAbroad == IsHidden())
+	{
+		SetActorHiddenInGame(!bAbroad);
+		SetActorEnableCollision(bAbroad);
+	}
+	if (!bAbroad)
+	{
+		GetCharacterMovement()->SetComponentTickEnabled(false);
+		MoveDirection = FVector::ZeroVector;
+		Enemy = nullptr;
+		return;
+	}
+
 	// Hier zaehlt die echte Entfernung, sonst erstarrten Tiere vor Schleichenden.
 	const bool bAwake = Player && FVector::Dist(Player->GetActorLocation(), GetActorLocation()) < SleepDistance;
 	GetCharacterMovement()->SetComponentTickEnabled(bAwake);
@@ -338,8 +360,17 @@ void AOWGAnimal::Tick(float DeltaSeconds)
 		ThinkIn = 0.5f;
 		Think();
 	}
-	if (!MoveDirection.IsNearlyZero())
+	FVector Direction = MoveDirection;
+	const float FlyHeight = GetRow()->FlyHeight;
+	if (FlyHeight > 0.f && !IsHidden())
 	{
-		AddMovementInput(MoveDirection);
+		// Ueber dem Boden bleiben, auch wenn das Land steigt. Zahme kommen herunter.
+		const FVector Location = GetActorLocation();
+		const double Wanted = OWGLand::GetStandHeight(Location.X, Location.Y) + (IsTamed() ? 100.0 : FlyHeight * 100.0);
+		Direction.Z = FMath::Clamp((Wanted - Location.Z) / 200.0, -1.0, 1.0);
+	}
+	if (!Direction.IsNearlyZero())
+	{
+		AddMovementInput(Direction);
 	}
 }

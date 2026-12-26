@@ -43,6 +43,13 @@ struct FOWGProgress
 	UPROPERTY()
 	TArray<FOWGSkill> Skills;
 
+	UPROPERTY()
+	int64 Experience = 0;
+
+	/** Berufe, die der Charakter jetzt noch waehlen darf */
+	UPROPERTY()
+	int32 FreeProfessions = 0;
+
 	/** Gegenstaende und Gattungen, die der Charakter schon einmal hatte */
 	UPROPERTY()
 	TArray<FName> KnownItems;
@@ -95,6 +102,8 @@ public:
 	bool KnowsRecipe(FName Id, const FOWGRecipeRow& Row) const;
 	bool CanUse(FName Epoch, int32 Stage) const;
 	/** Alle Materialien schon einmal gehabt. Vorher bleibt ein Rezept oder Bauteil im Menue unsichtbar. */
+	/** Stufe im Beruf, -1 = nicht erlernt */
+	int32 GetProfessionLevel(FName Profession) const;
 	bool HasSeenAll(const TMap<FName, int32>& Materials) const;
 
 	// --- Server -> Client
@@ -164,6 +173,10 @@ public:
 	/** Repariert alles an der Werkbank. */
 	UFUNCTION(Server, Reliable)
 	void ServerRepair();
+
+	/** Endgueltig, der Server prueft Stufe und Anzahl. */
+	UFUNCTION(Server, Reliable)
+	void ServerChooseProfession(FName Profession);
 
 	UFUNCTION(Server, Reliable)
 	void ServerCraft(FName Recipe);

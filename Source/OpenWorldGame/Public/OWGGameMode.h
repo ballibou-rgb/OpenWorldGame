@@ -15,9 +15,12 @@ class AOWGPlayerState;
 class AOWGResourceNode;
 class AOWGTerrainChunk;
 class FJsonObject;
+struct FOWGItemRow;
 struct FOWGRecipeRow;
+struct FOWGResourceNodeRow;
 enum class EOWGDamageType : uint8;
 enum class EOWGEquipSlot : uint8;
+enum class EOWGToolType : uint8;
 struct FHitResult;
 class AOWGProjectile;
 enum class EOWGQuestType : uint8;
@@ -28,6 +31,8 @@ struct FOWGHit
 	float Damage = 0.f;
 	EOWGDamageType Type{};
 	float Knockback = 0.f;
+	/** Schaden durch Gift, verteilt ueber mehrere Sekunden */
+	float Venom = 0.f;
 	/** Wer zuschlaegt: Spieler oder Tier */
 	AActor* Source = nullptr;
 };
@@ -39,6 +44,7 @@ struct FOWGHit
  * OWGGameMode_Fight.cpp: Kampf, Zaehmen, Begleiter. OWGGameMode_Weather.cpp: Blitze, Feuer, Regen. OWGGameMode_Dig.cpp: Graben.
  * OWGGameMode_Chat.cpp: Chat, Spielerliste. OWGGameMode_Staff.cpp: Rollen, Strafen, Zugang.
  * OWGGameMode_Agent.cpp: Anmeldung ueber die Zentrale, Meldungen an den Agent.
+ * OWGGameMode_Craft.cpp: Berufe, Erfahrung, Zerlegen, Angeln, Traenke und Gift.
  * OWGGameMode_Society.cpp: Aufgaben, Wissen, Handel, Gruppen, Diplomatie.
  */
 UCLASS()
@@ -101,6 +107,8 @@ public:
 	void Dodge(AOWGCharacter* Character, const FVector& Direction);
 	void CommandPets(AOWGCharacter* Character);
 	void Repair(AOWGPlayerController* Player);
+	void ChooseProfession(AOWGPlayerController* Player, FName Profession);
+	static int32 CountFreeProfessions(const FOWGCharacterRecord& Record);
 	void Dig(AOWGCharacter* Character, const FVector& Point, bool bFill);
 
 	/** Schaden aus der Umgebung. Ruestung mindert ihn, blocken laesst er sich nicht. */
@@ -189,6 +197,27 @@ private:
 	/** Hunter ist nullptr, wenn eine Falle das Tier erlegt hat. Dann bleibt die Beute liegen. */
 	void KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal);
 
+	// --- Handwerk, Berufe, Erfahrung, Traenke, siehe OWGGameMode_Craft.cpp
+	/** Leer, wenn dem Rezept nichts im Weg steht ausser vielleicht Zutaten */
+	FString FindRecipeProblem(const AOWGPlayerController* Player, const AOWGCharacter* Character, const FOWGRecipeRow& Recipe) const;
+	/** Uebt den Beruf und nutzt das Werkzeug ab. */
+	void FinishCraft(AOWGPlayerController* Player, AOWGCharacter* Character, const FOWGRecipeRow& Recipe, int32 Runs);
+	void AddExperience(AOWGPlayerController* Player, int32 Amount);
+	/** Pruefung bestanden und genug Erfahrung: naechste Stufe */
+	void TryAdvance(AOWGPlayerController* Player);
+	/** Legt Beute ins Inventar, so viel, wie das Messer hergibt. */
+	void Butcher(AOWGPlayerController* Hunter, const AOWGAnimal* Animal, const TArray<FName>& Products, int32 Count);
+	void Fish(AOWGPlayerController* Player, AOWGCharacter* Character, EOWGToolType Tool);
+	/** Feine und seltene Zugaben aus einem abgebauten Rohstoff */
+	void AddExtraDrops(AOWGPlayerController* Player, AOWGCharacter* Character, const FOWGResourceNodeRow& Row, float Share);
+	bool HasEffect(const AOWGCharacter* Character, FName Effect) const;
+	/** Heilung, Gegengift und Traenke */
+	bool ApplyRemedy(AOWGPlayerController* Player, AOWGCharacter* Character, const FOWGItemRow& Row);
+	/** Setzt gefundene Fragmente zu einem Rezept einer anderen Epoche zusammen. */
+	void ReadFragments(AOWGPlayerController* Player, AOWGCharacter* Character);
+	void PoisonPlayer(AOWGCharacter* Character, float Amount);
+	void TickEffects(AOWGPlayerController* Player, AOWGCharacter* Character);
+
 	// --- Fertigkeiten und Handel, siehe OWGGameMode_Trade.cpp
 	struct FTrade
 	{
@@ -216,7 +245,7 @@ private:
 	void HitPlayer(AOWGCharacter* Victim, const FOWGHit& Hit);
 	void HandleStrike(AOWGAnimal& Animal, AActor& Target);
 	void HandleImpact(AOWGProjectile& Projectile, const FHitResult& Impact);
-	void WearDown(AOWGPlayerController* Player, AOWGCharacter* Character, EOWGEquipSlot Slot);
+	void WearDown(AOWGPlayerController* Player, AOWGCharacter* Character, EOWGEquipSlot Slot, int32 Factor = 1);
 	void FeedWildAnimal(AOWGPlayerController* Player, AOWGCharacter* Character, AOWGAnimal* Animal, FName Item);
 	/** Begleiter greifen an, was ihren Besitzer angreift oder was er angreift. */
 	void CallPets(const FGuid& OwnerId, AActor* Target);

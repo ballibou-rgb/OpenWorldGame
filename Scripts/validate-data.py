@@ -17,7 +17,8 @@ REFERENCES = [("Items", "Biomes", "Biomes"), ("Items", "Group", "Items"), ("Item
               ("Recipes", "Output", "Items"), ("Recipes", "Ingredients", "Items"), ("Recipes", "Station", "Buildables"),
               ("Recipes", "Epoch", "Epochs"), ("Buildables", "Cost", "Items"), ("Buildables", "Epoch", "Epochs"),
               ("Buildables", "Ammo", "Items"), ("Buildables", "RearmCost", "Items"),
-              ("Quests", "Epoch", "Epochs")]
+              ("Quests", "Epoch", "Epochs"), ("Items", "RepairItem", "Items"), ("ResourceNodes", "ExtraDrops", "Items"), ("ResourceNodes", "RandomDrops", "Items"),
+              ("Recipes", "Byproducts", "Items"), ("Recipes", "Profession", "Skills")]
 
 errors = []
 tables = {name: json.loads((ROOT / f"Content/OWG/Data/{name}.json").read_text("utf-8")) for name in STRUCTS}
@@ -55,22 +56,34 @@ errors += [f"ResourceNodes/{row['Name']}: kein Werkzeug vom Typ {row['RequiredTo
 
 
 def check_progression(epoch):
-    """Kann ein Solo-Spieler dieser Epoche alle Aufgaben schaffen, ohne je zu handeln?"""
+    """Kann eine Gruppe aus dieser Epoche alle Aufgaben schaffen, ohne je mit einer anderen zu handeln?"""
     usable = lambda row, stage: row["Epoch"] in ("None", epoch["Name"]) and row["Stage"] <= stage
-    have = set(epoch["StarterItems"])
+    # Auch mit leeren Haenden muss es gehen, deshalb zaehlt die Startausruestung nicht. Berufe gelten als vorhanden: Eine Gruppe hat sie alle.
+    have = set()
     built = set()
     for stage in range(1, 4):
         while True:
             # Wer eine Sorte hat, hat auch ihre Gattung.
             have |= {row["Group"] for row in tables["Items"] if row["Name"] in have and row["Group"] != "None"}
             before = (len(have), len(built))
-            tool_types = {"None"} | {row["ToolType"] for row in tables["Items"] if row["Name"] in have}
-            have |= {row["DropItem"] for row in tables["ResourceNodes"] if row["RequiredTool"] in tool_types}
-            have |= {item for row in tables["Animals"] for item in row["Products"]}
+            tiers = {}
+            for row in tables["Items"]:
+                if row["Name"] in have:
+                    tiers[row["ToolType"]] = max(tiers.get(row["ToolType"], 0), row["Tier"])
+            tool = lambda kind, tier: kind == "None" or (kind in tiers and tiers[kind] >= tier)
+            heat = max((row["Heat"] for row in tables["Items"] if row["Name"] in have), default=0)
+            for row in tables["ResourceNodes"]:
+                if tool(row["RequiredTool"], row["MinTier"]) or row["bToolOptional"]:
+                    have |= {row["DropItem"], *row["ExtraDrops"]}
+            for row in tables["Animals"]:
+                if row["Category"] != "Catch" or tool(row["CatchTool"], 1):
+                    have |= {item for item in row["Products"] if not fine[item] or tiers.get("Knife", 0) >= row["KnifeTier"]}
             built |= {row["Name"] for row in tables["Buildables"] if usable(row, stage) and set(row["Cost"]) <= have
-                      and (row["Function"] != "Field" or "Hoe" in tool_types)}
-            have |= {row["Output"] for row in tables["Recipes"] if usable(row, stage)
-                     and set(row["Ingredients"]) <= have and row["Station"] in built | {"None"}}
+                      and (row["Function"] != "Field" or "Hoe" in tiers) and (not row["bNeedsHammer"] or "Hammer" in tiers)}
+            for row in tables["Recipes"]:
+                if (usable(row, stage) and set(row["Ingredients"]) <= have and row["Station"] in built | {"None"}
+                        and tool(row["Tool"], 1) and (not row["Fuel"] or heat >= row["Heat"])):
+                    have |= {row["Output"], *row["Byproducts"]}
             if before == (len(have), len(built)):
                 break
         animals = {row["Name"] for row in tables["Animals"]} | {"Boss"}
@@ -83,6 +96,7 @@ def check_progression(epoch):
         uses |= {item for row in tables["Recipes"] if usable(row, stage) for item in row["Ingredients"]}
         # Austausch geht nie allein, muss aber moeglich sein: Es gibt fremde Ware, die man verwenden kann.
         possible = {"Exchange": {"None"} if foreign & uses else set(), "Gather": have, "Craft": have, "Build": built, "Harvest": have & crops, "Tame": tameable, "Hunt": animals}
+        reached[epoch["Name"]] = have | built
         quests = [row for row in tables["Quests"] if row["Epoch"] == epoch["Name"] and row["Stage"] == stage]
         if not quests:
             errors.append(f"Quests: {epoch['Name']} hat keine Aufgaben fuer Stufe {stage}")
@@ -97,8 +111,23 @@ errors += [f"Buildables/{row['Name']}: Geschuetz ohne Schaden, Reichweite oder P
 errors += [f"Buildables: {name} fehlt, der Server braucht es" for name in ["LootSack", "Grave"]
            if name not in {row["Name"] for row in tables["Buildables"]}]
 
+fine = {row["Name"]: row["bFine"] for row in tables["Items"]}
+reached = {}
 for epoch_row in tables["Epochs"]:
     check_progression(epoch_row)
+
+# Was in keiner Epoche und auch im Tausch nicht zu bekommen ist, waere ein toter Eintrag.
+everything = set().union(*reached.values()) | {item for row in tables["ResourceNodes"] for item in row["RandomDrops"]}
+rare = {"LootSack", "Grave"}
+groups = {row["Group"] for row in tables["Items"]}
+errors += [f"Items/{row['Name']}: nirgends zu bekommen" for row in tables["Items"]
+           if row["Name"] not in everything | groups and row["VeinShare"] == 0 and row["Name"] not in {r["Output"] for r in tables["Recipes"]}
+           and row["Name"] not in {i for e in tables["Epochs"] for i in e["StarterItems"]} | {i for a in tables["Animals"] for i in a["Renewables"] + a["YoungProducts"]} | {"Earth"}]
+professions = {row["Name"] for row in tables["Skills"] if row["bProfession"]}
+errors += [f"Recipes/{row['Name']}: {row['Profession']} ist kein Beruf" for row in tables["Recipes"] if row["Profession"] not in professions | {"None"}]
+heats = {row["Heat"] for row in tables["Items"]}
+errors += [f"Recipes/{row['Name']}: kein Brennstoff schafft Stufe {row['Heat']}" for row in tables["Recipes"] if row["Fuel"] and row["Heat"] > max(heats)]
+errors += [f"Animals/{row['Name']}: Catch und CatchTool passen nicht zusammen" for row in tables["Animals"] if (row["Category"] == "Catch") != (row["CatchTool"] != "None")]
 
 water = next(row["Biomes"] for row in tables["ResourceNodes"] if row["DropItem"] == "FreshWater")
 errors += [f"Epochs/{row['Name']}: im Startbiom {row['StartBiome']} gibt es kein Suesswasser"

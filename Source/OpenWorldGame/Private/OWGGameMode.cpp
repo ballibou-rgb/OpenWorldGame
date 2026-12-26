@@ -226,6 +226,12 @@ void AOWGGameMode::StartWorld()
 		const AOWGPlayerController* Master = FindPlayer(Id);
 		return Master ? Master->GetPawn() : nullptr;
 	};
+	AOWGAnimal::IsAbroad = [this](const FOWGAnimalRow& Row)
+	{
+		const AOWGGameState* World = GetWorldState();
+		return !(Row.bHibernates && World->GetSeason() == EOWGSeason::Winter)
+			&& (Row.Active == EOWGActivity::Always || (Row.Active == EOWGActivity::Night) == World->IsNight());
+	};
 	AOWGProjectile::OnImpact = [this](AOWGProjectile& Projectile, const FHitResult& Impact) { HandleImpact(Projectile, Impact); };
 	AOWGBuilding::CanSeeTrap = [this](const AOWGBuilding& Trap, const AActor* Viewer) { return CanSeeTrap(Trap, Viewer); };
 	Timers.SetTimer(SpoilageTimer, this, &AOWGGameMode::TickSpoilage, 60.f, /*bLoop*/ true);
@@ -277,6 +283,7 @@ void AOWGGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	AOWGAnimal::FindOwnerPawn = nullptr;
 	AOWGAnimal::GetSneakFactor = nullptr;
 	AOWGProjectile::OnImpact = nullptr;
+	AOWGAnimal::IsAbroad = nullptr;
 	if (Database.IsOpen())
 	{
 		// Reittiere und Boote dort abstellen, wo ihre Reiter gerade sind

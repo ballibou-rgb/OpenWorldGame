@@ -45,6 +45,9 @@ public:
 	/** Setzt der GameMode: Figur des Besitzers, nullptr wenn er nicht da ist */
 	static TFunction<APawn*(const FGuid&)> FindOwnerPawn;
 
+	/** Setzt der GameMode: Ist diese Art gerade unterwegs? Haengt von Tageszeit und Jahreszeit ab. */
+	static TFunction<bool(const FOWGAnimalRow&)> IsAbroad;
+
 	const FOWGAnimalRow* GetRow() const;
 	FName GetType() const { return Type; }
 	int32 GetHealth() const { return Health; }

@@ -4,6 +4,7 @@
 #include "OWGTypes.h"
 #include "Widgets/SCompoundWidget.h"
 
+struct FOWGRecipeRow;
 struct FSlateBrush;
 class AOWGPlayerController;
 class SVerticalBox;
@@ -38,6 +39,8 @@ private:
 
 	FText GetSlotText(int32 Slot) const;
 	FText GetSlotTip(int32 Slot) const;
+	/** Brennstoff, Werkzeug und Beruf eines Rezepts, sonst leer */
+	FString DescribeNeeds(const FOWGRecipeRow& Row) const;
 	const FSlateBrush* GetSlotIcon(int32 Slot) const;
 	FSlateColor GetSlotColor(int32 Slot) const;
 	FText GetEquipmentText(EOWGEquipSlot Slot) const;

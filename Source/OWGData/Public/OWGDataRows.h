@@ -50,7 +50,16 @@ enum class EOWGToolType : uint8
 	Axe,
 	Pickaxe,
 	Hoe,
-	Shovel
+	Shovel,
+	Knife,       // Tiere zerlegen
+	Sickle,      // Getreide und Kraeuter ernten
+	Saw,
+	Hammer,      // bauen
+	SmithHammer, // am Amboss
+	Chisel,      // Steine behauen
+	Rod,         // angeln
+	Net,
+	Harpoon
 };
 
 UENUM()
@@ -92,7 +101,17 @@ enum class EOWGAnimalCategory : uint8
 	Game,
 	Predator,
 	Aquatic,
-	Boss
+	Boss,
+	Catch // laeuft nicht herum, man faengt es mit Angel, Netz oder Harpune
+};
+
+/** Wann ein wildes Tier zu sehen ist */
+UENUM()
+enum class EOWGActivity : uint8
+{
+	Always,
+	Day,
+	Night
 };
 
 /** Eine allgemeine Einstellung aus Settings.json. Gelesen wird sie mit OWGSettings::Get. */
@@ -205,6 +224,44 @@ struct OWGDATA_API FOWGItemRow : public FTableRowBase
 	/** Schaden pro Schlag an passenden Rohstoffen */
 	UPROPERTY()
 	int32 ToolPower = 0;
+
+	/** Werkzeug: Haerte, die es schafft, 0 bis 6. Rohstoff: Haerte beim Graben. */
+	UPROPERTY()
+	int32 Tier = 0;
+
+	/** Wird beim Reparieren verbraucht, ein Stueck je Teil. None = nur die Werkbank */
+	UPROPERTY()
+	FName RepairItem;
+
+	/** Brennstoff: hoechste Hitze-Stufe, die er schafft, 1 bis 4. 0 = kein Brennstoff */
+	UPROPERTY()
+	int32 Heat = 0;
+
+	/** Feine Beute wie Fell und Schuppen. Ein zu schlechtes Messer zerstoert sie. */
+	UPROPERTY()
+	bool bFine = false;
+
+	/** Beim Benutzen: heilt sofort so viel Leben */
+	UPROPERTY()
+	int32 Heal = 0;
+
+	UPROPERTY()
+	bool bCuresPoison = false;
+
+	/** Beim Benutzen: Warm, Cool, SmokeProof, FireProof, Rage oder Vigor, siehe OWGGameMode_Craft.cpp */
+	UPROPERTY()
+	FName Effect;
+
+	UPROPERTY()
+	float EffectMinutes = 0.f;
+
+	/** Munition und Wurfwaffen: Schaden durch Gift, verteilt ueber mehrere Sekunden */
+	UPROPERTY()
+	float Venom = 0.f;
+
+	/** Munition und Wurfwaffen: setzt Brennbares in Brand */
+	UPROPERTY()
+	bool bIncendiary = false;
 
 	UPROPERTY()
 	int32 Food = 0;
@@ -363,6 +420,29 @@ struct OWGDATA_API FOWGAnimalRow : public FTableRowBase
 	/** Anzahl im ganzen Biom */
 	UPROPERTY()
 	int32 PerBiome = 0;
+
+	/** Ab dieser Messer-Stufe bleibt feine Beute heil. 0 = geht mit blossen Haenden */
+	UPROPERTY()
+	int32 KnifeTier = 0;
+
+	/** Schaden durch Gift bei jedem Treffer, verteilt ueber mehrere Sekunden */
+	UPROPERTY()
+	float Venom = 0.f;
+
+	UPROPERTY()
+	EOWGActivity Active = EOWGActivity::Always;
+
+	/** Im Winter nicht zu sehen */
+	UPROPERTY()
+	bool bHibernates = false;
+
+	/** Voegel: Flughoehe in Metern, 0 = am Boden */
+	UPROPERTY()
+	float FlyHeight = 0.f;
+
+	/** Nur Catch: damit faengt man es */
+	UPROPERTY()
+	EOWGToolType CatchTool = EOWGToolType::None;
 };
 
 USTRUCT()
@@ -379,6 +459,10 @@ struct OWGDATA_API FOWGEpochRow : public FTableRowBase
 
 	UPROPERTY()
 	TArray<FString> Stages;
+
+	/** Erfahrung, die man zusaetzlich zur Pruefung fuer den Aufstieg in Stufe 2, 3 und 4 braucht */
+	UPROPERTY()
+	TArray<int32> StageExperience;
 
 	UPROPERTY()
 	TArray<FName> StarterItems;
@@ -411,6 +495,10 @@ struct OWGDATA_API FOWGSkillRow : public FTableRowBase
 	/** Wirkung auf Stufe 100, 0.5 = 50 Prozent besser */
 	UPROPERTY()
 	float Bonus = 0.f;
+
+	/** Beruf: muss gewaehlt werden, hoechstens MaxProfessions je Charakter */
+	UPROPERTY()
+	bool bProfession = false;
 };
 
 USTRUCT()
@@ -432,6 +520,26 @@ struct OWGDATA_API FOWGResourceNodeRow : public FTableRowBase
 
 	UPROPERTY()
 	int32 DropCount = 1;
+
+	/** Haerte: Ein Werkzeug unter dieser Stufe prallt ab. */
+	UPROPERTY()
+	int32 MinTier = 0;
+
+	/** Geht auch ohne Werkzeug, gibt dann aber nur die Haelfte */
+	UPROPERTY()
+	bool bToolOptional = false;
+
+	/** Kommt immer dazu, etwa Rinde und Aeste */
+	UPROPERTY()
+	TMap<FName, int32> ExtraDrops;
+
+	/** Eines davon kommt dazu, je groesser die Zahl, desto oefter */
+	UPROPERTY()
+	TMap<FName, int32> RandomDrops;
+
+	/** Nur auf jeder so vielten Kachel, 1 = auf allen */
+	UPROPERTY()
+	int32 EveryTiles = 1;
 
 	UPROPERTY()
 	int32 RespawnSeconds = 0;
@@ -500,6 +608,28 @@ struct OWGDATA_API FOWGRecipeRow : public FTableRowBase
 	/** Bauteil, das in der Naehe stehen muss, oder None */
 	UPROPERTY()
 	FName Station;
+
+	/** Fertigkeit aus Skills mit bProfession. Nur wer diesen Beruf hat, kann es herstellen. None = jeder */
+	UPROPERTY()
+	FName Profession;
+
+	UPROPERTY()
+	int32 ProfessionLevel = 0;
+
+	/** Werkzeug, das man dabeihaben muss. Es nutzt sich ab. */
+	UPROPERTY()
+	EOWGToolType Tool = EOWGToolType::None;
+
+	/** Noetige Hitze-Stufe und Stueck Brennstoff je Durchgang. Jeder Brennstoff ab dieser Stufe passt. */
+	UPROPERTY()
+	int32 Heat = 0;
+
+	UPROPERTY()
+	int32 Fuel = 0;
+
+	/** Faellt nebenbei an, etwa Asche */
+	UPROPERTY()
+	TMap<FName, int32> Byproducts;
 
 	/** Nur diese Epoche beherrscht das Rezept von selbst, andere muessen es lernen. None = alle. */
 	UPROPERTY()
@@ -583,6 +713,10 @@ struct OWGDATA_API FOWGBuildableRow : public FTableRowBase
 
 	UPROPERTY()
 	int32 Health = 100;
+
+	/** Dafuer braucht man einen Bauhammer */
+	UPROPERTY()
+	bool bNeedsHammer = false;
 
 	/** 0 = brennt nie, 1 = faengt sofort Feuer */
 	UPROPERTY()

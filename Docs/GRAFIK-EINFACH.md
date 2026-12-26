@@ -77,6 +77,7 @@ Malt nur, was noch fehlt. **Abgebrochen? Einfach denselben Befehl noch einmal.**
 | nur Gegenstände | `./grafik neu gegenstaende` |
 | nur Bauteile | `./grafik neu bauteile` |
 | nur Rom, Mittelalter, Wikinger | `./grafik neu epochen` |
+| nur eine Art | `./grafik neu waffen`, ebenso `kleidung`, `werkzeug`, `essen`, `pflanzen`, `medizin`, `tierisches`, `steine`, `material`, `werkstaetten` |
 | nur 3D-Modelle | `./grafik neu 3d` |
 | Rahmen und Knöpfe | `./grafik neu menue` |
 | die Bilder im Hauptmenü | `./grafik neu hintergruende` |

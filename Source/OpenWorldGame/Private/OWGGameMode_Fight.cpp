@@ -72,7 +72,8 @@ void AOWGGameMode::Attack(AOWGCharacter* Character, bool bHeavy)
 
 	FOWGHit Hit;
 	const FName Skill = Hand ? Hand->Skill : FName(TEXT("Fists"));
-	Hit.Damage = Inventory->GetAttackDamage() * (bHeavy ? OWGSettings::Get(TEXT("HeavyFactor")) : 1.f) * (1.f + GetSkillBonus(Player, Skill));
+	Hit.Damage = Inventory->GetAttackDamage() * (bHeavy ? OWGSettings::Get(TEXT("HeavyFactor")) : 1.f) * (1.f + GetSkillBonus(Player, Skill)) * (HasEffect(Character, TEXT("Rage")) ? 1.f + OWGSettings::Get(TEXT("PotionRage")) : 1.f)
+		* (Inventory->IsBlunt(EOWGEquipSlot::MainHand) ? OWGSettings::Get(TEXT("BluntFactor")) : 1.f);
 	Hit.Type = Hand ? Hand->DamageType : EOWGDamageType::Blunt;
 	Hit.Knockback = (Hand ? Hand->Knockback : 100.f) * (bHeavy ? 1.5f : 1.f);
 	Hit.Source = Character;
@@ -122,6 +123,7 @@ void AOWGGameMode::Shoot(AOWGCharacter* Character, const FVector& Direction)
 	}
 
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGItemRow* Shot = Weapon; // was fliegt
 	int32 AmmoDamage = 0;
 	FName Thrown;
 	if (Weapon->Ammo.IsNone())
@@ -137,7 +139,8 @@ void AOWGGameMode::Shoot(AOWGCharacter* Character, const FVector& Direction)
 			Player->ClientNotify(FString::Printf(TEXT("Dir fehlt Munition: %s"), *Data.Find<FOWGItemRow>(Data.Items, Weapon->Ammo)->DisplayName));
 			return;
 		}
-		AmmoDamage = Data.Find<FOWGItemRow>(Data.Items, Ammo)->Damage;
+		Shot = Data.Find<FOWGItemRow>(Data.Items, Ammo);
+		AmmoDamage = Shot->Damage;
 		WearDown(Player, Character, EOWGEquipSlot::MainHand);
 	}
 	Character->NextAttackTime = Now + 0.3;
@@ -150,7 +153,9 @@ void AOWGGameMode::Shoot(AOWGCharacter* Character, const FVector& Direction)
 	Projectile->Skill = Weapon->Skill;
 	Projectile->DamageType = Weapon->DamageType;
 	Projectile->Knockback = Weapon->Knockback;
-	Projectile->Thrown = Thrown;
+	Projectile->Venom = Shot->Venom;
+	Projectile->bIncendiary = Shot->bIncendiary;
+	Projectile->Thrown = Shot->bIncendiary ? FName() : Thrown; // Eine Brandbombe hebt niemand mehr auf.
 	Projectile->InitProjectile(Character, Aim * (Weapon->ProjectileSpeed * (0.4f + 0.6f * Draw)));
 	Projectile->FinishSpawning(Start);
 }
@@ -162,6 +167,7 @@ void AOWGGameMode::HandleImpact(AOWGProjectile& Projectile, const FHitResult& Im
 	Hit.Damage = Projectile.Damage;
 	Hit.Type = Projectile.DamageType;
 	Hit.Knockback = Projectile.Knockback;
+	Hit.Venom = Projectile.Venom;
 	Hit.Source = Shooter;
 
 	AActor* Target = Impact.GetActor();
@@ -185,6 +191,12 @@ void AOWGGameMode::HandleImpact(AOWGProjectile& Projectile, const FHitResult& Im
 			CallPets(Self, Target);
 		}
 	}
+	AOWGBuilding* Building = Cast<AOWGBuilding>(Target);
+	if (Projectile.bIncendiary && Building && Player && Player->ActiveCharacter.IsSet()
+		&& (CanHarm(Player->ActiveCharacter->Summary.Id, Building->GetRecord().Owner) || Building->GetRecord().Owner == Player->ActiveCharacter->Summary.Id))
+	{
+		SetOnFire(Building, TEXT("Brandgeschoss"));
+	}
 	if (!Projectile.Thrown.IsNone())
 	{
 		FOWGItemStack Stack;
@@ -202,7 +214,7 @@ void AOWGGameMode::HitAnimal(AOWGAnimal* Animal, const FOWGHit& Hit)
 	const AOWGCharacter* Hunter = Cast<AOWGCharacter>(Hit.Source);
 	AOWGPlayerController* Player = Hunter ? Hunter->GetController<AOWGPlayerController>() : nullptr;
 
-	float Damage = Hit.Damage * GetResistance(*Row, Hit.Type);
+	float Damage = Hit.Damage * GetResistance(*Row, Hit.Type) + Hit.Venom;
 	const TCHAR* Note = TEXT("");
 	if (Animal->IsStunned())
 	{
@@ -296,7 +308,9 @@ void AOWGGameMode::HitPlayer(AOWGCharacter* Victim, const FOWGHit& Hit)
 	{
 		Victim->LaunchCharacter((Victim->GetActorLocation() - Hit.Source->GetActorLocation()).GetSafeNormal2D() * Hit.Knockback, true, false);
 	}
-	DamagePlayer(Victim, Damage);
+	PoisonPlayer(Victim, Hit.Venom);
+	TrainSkill(Player, TEXT("ArmorWearing"));
+	DamagePlayer(Victim, Damage * (1.f - GetSkillBonus(Player, TEXT("ArmorWearing"))));
 }
 
 void AOWGGameMode::HandleStrike(AOWGAnimal& Animal, AActor& Target)
@@ -306,6 +320,7 @@ void AOWGGameMode::HandleStrike(AOWGAnimal& Animal, AActor& Target)
 	Hit.Type = Animal.GetRow()->Category == EOWGAnimalCategory::Predator ? EOWGDamageType::Slash : EOWGDamageType::Blunt;
 	Hit.Knockback = Animal.GetCurrentSize() * 150.f;
 	Hit.Source = &Animal;
+	Hit.Venom = Animal.IsYoung() ? 0.f : Animal.GetRow()->Venom;
 	if (AOWGCharacter* Victim = Cast<AOWGCharacter>(&Target))
 	{
 		HitPlayer(Victim, Hit);
@@ -316,13 +331,28 @@ void AOWGGameMode::HandleStrike(AOWGAnimal& Animal, AActor& Target)
 	}
 }
 
-void AOWGGameMode::WearDown(AOWGPlayerController* Player, AOWGCharacter* Character, EOWGEquipSlot Slot)
+void AOWGGameMode::WearDown(AOWGPlayerController* Player, AOWGCharacter* Character, EOWGEquipSlot Slot, int32 Factor)
 {
-	if (Character->GetInventory()->WearDown(Slot, GetWearPerHit()))
+	UOWGInventoryComponent* Inventory = Character->GetInventory();
+	const bool bSharpBefore = !Inventory->IsBlunt(Slot);
+	const bool bBroken = Inventory->WearDown(Slot, GetWearPerHit() * Factor);
+	if (!bBroken && bSharpBefore && Inventory->IsBlunt(Slot))
+	{
+		Player->ClientNotify(TEXT("Deine Ausrüstung ist stumpf und abgenutzt. Zeit zum Reparieren."));
+	}
+	if (bBroken)
 	{
 		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
-		const FName Item = Character->GetInventory()->GetEquipment()[int32(Slot)].Item;
-		Player->ClientNotify(FString::Printf(TEXT("%s ist kaputt. Reparieren kannst du an der Werkbank."), *Data.Find<FOWGItemRow>(Data.Items, Item)->DisplayName));
+		const FName Item = Inventory->GetEquipment()[int32(Slot)].Item;
+		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Item);
+		// Holz und Knochen zerbrechen ganz, alles andere laesst sich reparieren.
+		if (Slot == EOWGEquipSlot::MainHand && Row->ToolType != EOWGToolType::None && Row->Tier <= 1)
+		{
+			Inventory->TakeMainHand();
+			Player->ClientNotify(FString::Printf(TEXT("%s ist zerbrochen."), *Row->DisplayName));
+			return;
+		}
+		Player->ClientNotify(FString::Printf(TEXT("%s ist kaputt. Reparieren kannst du an der Werkbank, Metall am Amboss."), *Row->DisplayName));
 	}
 }
 
@@ -362,14 +392,23 @@ void AOWGGameMode::Repair(AOWGPlayerController* Player)
 	{
 		return;
 	}
-	if (!IsBuildingNear(Character->GetActorLocation(), StationRange, [](const AOWGBuilding& Building) { return Building.GetRecord().Type == TEXT("Workbench"); }))
+	if (!IsBuildingNear(Character->GetActorLocation(), StationRange, [](const AOWGBuilding& Building) { return Building.GetRecord().Type == TEXT("Workbench") || Building.GetRecord().Type == TEXT("Anvil"); }))
 	{
-		Player->ClientNotify(TEXT("Zum Reparieren brauchst du eine Werkbank in der Nähe."));
+		Player->ClientNotify(TEXT("Zum Reparieren brauchst du eine Werkbank oder einen Amboss in der Nähe."));
 		return;
 	}
-	Character->GetInventory()->RepairAll();
+	const bool bAnvil = IsBuildingNear(Character->GetActorLocation(), StationRange, [](const AOWGBuilding& Building) { return Building.GetRecord().Type == TEXT("Anvil"); });
+	int32 Repaired = 0;
+	const TArray<FName> Missing = Character->GetInventory()->RepairAll(bAnvil, Repaired);
+	FString Text;
+	for (const FName Item : Missing)
+	{
+		const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+		const FOWGItemRow* Row = Data.Find<FOWGItemRow>(Data.Items, Item);
+		Text += (Text.IsEmpty() ? TEXT(" Dafür fehlt noch: ") : TEXT(", ")) + (Row ? Row->DisplayName : FString(TEXT("ein Amboss in der Nähe")));
+	}
 	SavePlayer(Player);
-	Player->ClientNotify(TEXT("Alles repariert."));
+	Player->ClientNotify(Repaired == 0 && Text.IsEmpty() ? FString(TEXT("Hier gibt es nichts zu reparieren.")) : FString::Printf(TEXT("%d Teile repariert.%s"), Repaired, *Text));
 }
 
 // ---------------------------------------------------------------- Begleiter
@@ -435,8 +474,9 @@ void AOWGGameMode::FeedWildAnimal(AOWGPlayerController* Player, AOWGCharacter* C
 
 	Character->GetInventory()->RemoveItems({ { Item, 1 } });
 	Animal->NextFeedTime = Now + OWGSettings::Get(TEXT("FeedPause"));
-	Animal->GainTrust(100.f / FMath::Max(1, Row->TameEffort) * (Animal->IsYoung() ? OWGSettings::Get(TEXT("YoungTrustFactor")) : 1.f) * (1.f + GetSkillBonus(Player, TEXT("Taming"))));
+	Animal->GainTrust(100.f / FMath::Max(1, Row->TameEffort) * (Animal->IsYoung() ? OWGSettings::Get(TEXT("YoungTrustFactor")) : 1.f) * (1.f + GetSkillBonus(Player, TEXT("Taming")) + GetSkillBonus(Player, TEXT("Breeder")) + (Item == TEXT("AnimalFeed") ? 1.f : 0.f)));
 	TrainSkill(Player, TEXT("Taming"));
+	TrainSkill(Player, TEXT("Breeder"));
 	if (Animal->Trust < 99.5f)
 	{
 		Player->ClientNotify(FString::Printf(TEXT("%s fasst Vertrauen: %d %%"), *Name, FMath::RoundToInt32(Animal->Trust)));

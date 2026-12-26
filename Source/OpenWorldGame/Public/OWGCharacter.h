@@ -60,6 +60,11 @@ public:
 
 	/** Nur Server: So lange haengt die Figur in einer Falle fest. */
 	double HeldUntil = 0.0;
+	/** Gift, das noch wirkt, als Schaden */
+	float Poison = 0.f;
+	/** Wirkung von Traenken: Name und Ende in Serverzeit */
+	TMap<FName, double> Effects;
+	double NextFishTime = 0.0;
 
 	/** Nur Server: begrenzt, wie schnell ein Spieler zuschlagen kann */
 	double LastInteractTime = -1.0;

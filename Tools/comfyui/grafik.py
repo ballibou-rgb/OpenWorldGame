@@ -13,6 +13,9 @@ TARGET_FILE = OUT / "ziel.txt"
 SPOKEN = {"Roman": ("rom", "roemisch", "roman"), "Medieval": ("mittelalter", "medieval"), "Norse": ("wikinger", "norse")}
 GERMAN = {"Roman": "Rom", "Medieval": "Mittelalter", "Norse": "Wikinger"}
 WEB_PORT = 8190
+# Was man nach "neu" noch schreiben darf -> Art in Items.json oder Reiter in Buildables.json
+GROUPS = {"waffen": ("Weapon",), "kleidung": ("Clothing",), "werkzeug": ("Tool",), "essen": ("Food",), "pflanzen": ("Crop", "Fiber", "Wood"), "medizin": ("Alchemy",),
+          "tierisches": ("AnimalProduct",), "steine": ("Stone", "Ore"), "material": ("Material", "Liquid"), "werkstaetten": ("Handwerk",)}
 
 HELP = """
 SO GEHT'S  (immer im Ordner OpenWorldGame)
@@ -23,6 +26,8 @@ SO GEHT'S  (immer im Ordner OpenWorldGame)
     ./grafik neu gegenstaende   nur Gegenstaende
     ./grafik neu bauteile       nur Bauteile
     ./grafik neu epochen        nur die Fassungen fuer Rom, Mittelalter und Wikinger
+    ./grafik neu waffen         nur eine Art, auch: kleidung werkzeug essen pflanzen medizin
+                                tierisches steine material werkstaetten
     ./grafik neu 3d             nur die 3D-Modelle, braucht vorher die Bilder der Bauteile
     ./grafik neu texturen       Boeden und Waende (meist unnoetig, wir haben Fotos)
     ./grafik neu menue          Rahmen und Knoepfe der Menues
@@ -187,6 +192,15 @@ def make(words, names):
     what = plain(words[0]) if words else ""
     steps = {"alles": ["icons", "3d"], "icons": ["icons"], "symbole": ["icons"], "bilder": ["icons"], "gegenstaende": ["items"], "bauteile": ["buildables"], "epochen": ["epochs"],
              "3d": ["3d"], "modelle": ["3d"], "texturen": ["textures"], "menue": ["menu"], "menu": ["menu"], "hintergruende": ["scenes"]}.get(what)
+    if what in GROUPS:
+        need_comfy()
+        for section, field in (("Items", "Category"), ("Buildables", "Category")):
+            kinds = {row["Name"]: row[field] for row in json.loads((DATA / f"{section}.json").read_text("utf-8"))}
+            wanted = [name for name in names[section] if kinds[name if name in kinds else base_name(name)] in GROUPS[what]]
+            if wanted:
+                tool("generate.py", section, "--only", *wanted)
+        print("\nFERTIG GEMALT.  Ansehen: ./grafik zeigen     Danach ins Spiel: ./grafik fertig")
+        return
     if not steps:
         stop("Was denn neu? Zum Beispiel:  ./grafik neu icons     Alles Moegliche zeigt:  ./grafik")
     need_comfy()

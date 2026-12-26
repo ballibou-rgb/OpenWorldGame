@@ -166,7 +166,7 @@ TSharedRef<SWidget> SOWGInventoryMenu::MakeRecipes()
 			}
 			const float Seconds = FMath::Max(1.f, Row->Seconds * OWGSettings::Get(TEXT("WorkTimeFactor")));
 			const FString Label = FString::Printf(TEXT("%d x %s%s\n%s"), Row->Count, *GetItemName(Row->Output),
-				Row->Seconds > 0.f ? *FString::Printf(TEXT("   %d Sekunden"), int32(Seconds)) : TEXT(""), *DescribeCost(Row->Ingredients));
+				Row->Seconds > 0.f ? *FString::Printf(TEXT("   %d Sekunden"), int32(Seconds)) : TEXT(""), *DescribeCost(Row->Ingredients)) + DescribeNeeds(*Row);
 			AddRow(List,
 				SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center)
 				.ButtonColorAndOpacity(this, &SOWGInventoryMenu::GetRecipeColor, Id)
@@ -284,6 +284,10 @@ FText SOWGInventoryMenu::GetSelectedText() const
 	Add(Row->Warmth, TEXT("Wärme"));
 	Add(Stack->SpoilIn / 60, TEXT("haltbar in Minuten:"));
 	Add(Row->Block, TEXT("Block"));
+	Add(Row->Tier, TEXT("Stufe"));
+	Add(Row->Heat, TEXT("Brennstoff bis Hitze-Stufe"));
+	Add(Row->Heal, TEXT("Heilung"));
+	Add(FMath::RoundToInt32(Row->EffectMinutes), TEXT("wirkt Minuten:"));
 	if (Row->Durability > 0)
 	{
 		Text += FString::Printf(TEXT(",  Zustand %d %%"), FMath::Max(0, 100 - Stack->Wear * 100 / Row->Durability));
@@ -291,12 +295,35 @@ FText SOWGInventoryMenu::GetSelectedText() const
 	return FText::FromString(Text);
 }
 
+FString SOWGInventoryMenu::DescribeNeeds(const FOWGRecipeRow& Row) const
+{
+	static const TCHAR* const Heats[] = { TEXT(""), TEXT("Holz"), TEXT("Hartholz, Torf oder Kohle"), TEXT("Holz- oder Steinkohle"), TEXT("Steinkohle") };
+	FString Text;
+	auto Add = [&](const FString& Need) { Text += (Text.IsEmpty() ? TEXT("\n") : TEXT("  |  ")) + Need; };
+	if (Row.Fuel > 0)
+	{
+		Add(FString::Printf(TEXT("Brennstoff: %d x %s"), Row.Fuel, Heats[FMath::Clamp(Row.Heat, 0, 4)]));
+	}
+	if (Row.Tool != EOWGToolType::None)
+	{
+		Add(FString::Printf(TEXT("Werkzeug: %s"), GetToolTypeName(Row.Tool)));
+	}
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	if (const FOWGSkillRow* Profession = Data.Find<FOWGSkillRow>(Data.Skills, Row.Profession))
+	{
+		Add(FString::Printf(TEXT("%s ab Stufe %d"), *Profession->DisplayName, FMath::Max(1, Row.ProfessionLevel)));
+	}
+	return Text;
+}
+
 FSlateColor SOWGInventoryMenu::GetRecipeColor(FName Recipe) const
 {
 	const UOWGInventoryComponent* Inventory = GetInventory();
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGRecipeRow* Row = Data.Find<FOWGRecipeRow>(Data.Recipes, Recipe);
-	return Inventory && Inventory->HasItems(Row->Ingredients) ? AvailableColor : MissingColor;
+	const bool bSkilled = Row->Profession.IsNone() || (Player.IsValid() && Player->GetProfessionLevel(Row->Profession) >= Row->ProfessionLevel);
+	return Inventory && bSkilled && Inventory->HasItems(Row->Ingredients) && (Row->Fuel <= 0 || Inventory->CountFuel(Row->Heat) >= Row->Fuel)
+		&& (Row->Tool == EOWGToolType::None || Inventory->GetToolTier(Row->Tool) > 0) ? AvailableColor : MissingColor;
 }
 
 // ---------------------------------------------------------------- Aktionen

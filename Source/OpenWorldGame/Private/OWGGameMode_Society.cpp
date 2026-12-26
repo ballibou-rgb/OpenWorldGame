@@ -139,55 +139,42 @@ void AOWGGameMode::AddProgress(AOWGPlayerController* Player, EOWGQuestType Type,
 {
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	FOWGCharacterRecord& Record = Player->ActiveCharacter.GetValue();
-	bool bChanged = false;
-	bool bStageHasQuests = false;
-	bool bStageDone = true;
-	// Auf einem Server mit nur einer Epoche gibt es niemanden zum Austauschen, dort gilt diese Bedingung als erfuellt.
-	const bool bNoForeigners = GetDefault<UOWGServerConfig>()->EpochMode == EOWGEpochMode::Fixed;
-
 	Data.Quests->ForeachRow<FOWGQuestRow>(TEXT("AddProgress"), [&](const FName& Id, const FOWGQuestRow& Quest)
 	{
-		if (Quest.Epoch != Record.Summary.Epoch || Quest.Stage != Record.Summary.Stage)
+		if (Quest.Epoch != Record.Summary.Epoch || Quest.Stage != Record.Summary.Stage || Quest.Type != Type || Quest.Target != Target)
 		{
 			return;
 		}
-		bStageHasQuests = true;
 		FOWGQuestProgress* Progress = Record.Quests.FindByPredicate([&](const FOWGQuestProgress& Entry) { return Entry.Quest == Id; });
-		if (Quest.Type == EOWGQuestType::Exchange && bNoForeigners)
+		if (!Progress)
 		{
-			return;
+			Progress = &Record.Quests.AddDefaulted_GetRef();
+			Progress->Quest = Id;
 		}
-		if (Quest.Type == Type && Quest.Target == Target && (!Progress || Progress->Count < Quest.Count))
+		if (Progress->Count < Quest.Count)
 		{
-			if (!Progress)
-			{
-				Progress = &Record.Quests.AddDefaulted_GetRef();
-				Progress->Quest = Id;
-			}
 			Progress->Count = FMath::Min(Progress->Count + Count, Quest.Count);
-			bChanged = true;
 			if (Progress->Count == Quest.Count)
 			{
 				Player->ClientNotify(FString::Printf(TEXT("Aufgabe erledigt: %s"), *Quest.Description));
 			}
 		}
-		bStageDone &= Progress && Progress->Count >= Quest.Count;
 	});
-
-	if (!bChanged)
+	float Each = 0.f;
+	switch (Type)
 	{
-		return;
+	case EOWGQuestType::Gather: Each = OWGSettings::Get(TEXT("XpGather")); break;
+	case EOWGQuestType::Craft: Each = OWGSettings::Get(TEXT("XpCraft")); break;
+	case EOWGQuestType::Build: Each = OWGSettings::Get(TEXT("XpBuild")); break;
+	case EOWGQuestType::Harvest: Each = OWGSettings::Get(TEXT("XpHarvest")); break;
+	case EOWGQuestType::Tame: Each = OWGSettings::Get(TEXT("XpTame")); break;
+	case EOWGQuestType::Hunt: Each = OWGSettings::Get(TEXT("XpHunt")); break;
+	default: Each = OWGSettings::Get(TEXT("XpExchange")); break;
 	}
-	if (bStageHasQuests && bStageDone)
-	{
-		const FOWGEpochRow* Epoch = Data.Find<FOWGEpochRow>(Data.Epochs, Record.Summary.Epoch);
-		if (Record.Summary.Stage < Epoch->Stages.Num())
-		{
-			++Record.Summary.Stage;
-			Player->ClientNotify(FString::Printf(TEXT("Aufstieg! Du bist jetzt %s."), *Epoch->Stages[Record.Summary.Stage - 1]));
-		}
-	}
-	Player->SyncProgress();
+	// Grosse Mengen auf einmal zaehlen nicht endlos, sonst waere Pfeile schnitzen der schnellste Weg nach oben.
+	constexpr int32 MaxCounted = 10;
+	AddExperience(Player, Target == TEXT("Boss") ? 0 : FMath::RoundToInt32(FMath::Min(Count, MaxCounted) * Each));
+	TryAdvance(Player);
 }
 
 // ---------------------------------------------------------------- Beziehungen

@@ -57,6 +57,10 @@ public:
 	UPROPERTY(Config)
 	float AutosaveSeconds = 60.f;
 
+	/** Berufe je Charakter. Ab 3 ohne Rang-Sperre, zum Testen und fuer kleine Runden. */
+	UPROPERTY(Config)
+	int32 MaxProfessions = 2;
+
 	/** Jede Instanz braucht eine eigene Welt, sonst schreiben zwei Server in dieselbe Datei. */
 	UPROPERTY(Config)
 	FString WorldName = TEXT("World");

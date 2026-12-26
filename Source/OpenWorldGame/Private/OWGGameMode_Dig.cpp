@@ -247,6 +247,18 @@ void AOWGGameMode::Dig(AOWGCharacter* Character, const FVector& Point, bool bFil
 		const FName Ore = bRock ? GetOreAt(GetWorldState()->GetWeatherSeed(), Center) : FName();
 		const FName Item = !bRock ? FName(TEXT("Earth")) : Ore.IsNone() ? Biome->Rock : Ore;
 		const int32 Count = FMath::FloorToInt32(Amount);
+		const UOWGDataSubsystem& Table = UOWGDataSubsystem::Get();
+		const FOWGItemRow* Found = Table.Find<FOWGItemRow>(Table.Items, Item);
+		if (bRock && Found && Tool->Tier < Found->Tier)
+		{
+			WearDown(Player, Character, EOWGEquipSlot::MainHand, FMath::RoundToInt32(OWGSettings::Get(TEXT("WeakToolWear"))));
+			Player->ClientNotify(FString::Printf(TEXT("Werkzeug zu schwach. %s braucht Stufe %d, deins hat %d."), *Found->DisplayName, Found->Tier, Tool->Tier));
+			return;
+		}
+		if (!bRock && FMath::FRand() * 100.f < OWGSettings::Get(TEXT("WormChance")))
+		{
+			Inventory->AddItem(TEXT("Earthworm"), 1);
+		}
 		if (Count > 0)
 		{
 			if (!Inventory->AddItem(Item, Count))

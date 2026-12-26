@@ -141,6 +141,20 @@ namespace OWGSlate
 		return Text.IsEmpty() ? FString(TEXT("kostenlos")) : Text;
 	}
 
+	inline const TCHAR* GetToolTypeName(EOWGToolType Tool)
+	{
+		switch (Tool)
+		{
+		case EOWGToolType::Shovel: return TEXT("Schaufel");
+		case EOWGToolType::Knife: return TEXT("Messer");
+		case EOWGToolType::Saw: return TEXT("Säge");
+		case EOWGToolType::Hammer: return TEXT("Bauhammer");
+		case EOWGToolType::SmithHammer: return TEXT("Schmiedehammer");
+		case EOWGToolType::Chisel: return TEXT("Meißel");
+		default: return TEXT("Werkzeug");
+		}
+	}
+
 	inline const TCHAR* GetSlotName(EOWGEquipSlot Slot)
 	{
 		switch (Slot)

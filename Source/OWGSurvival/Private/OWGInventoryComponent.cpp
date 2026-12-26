@@ -106,7 +106,7 @@ bool UOWGInventoryComponent::Move(TArray<FOWGItemStack>& From, TArray<FOWGItemSt
 		{
 			return false;
 		}
-		if (NewFrom[Index].Wear > 0)
+		if (NewFrom[Index].Wear != 0)
 		{
 			NewTo[NewTo.Num() - 1].Wear = NewFrom[Index].Wear; // Abnutzbares stapelt nie, liegt also im neuen letzten Platz.
 		}
@@ -210,17 +210,23 @@ bool UOWGInventoryComponent::RemoveItems(const TMap<FName, int32>& Items)
 	for (const TPair<FName, int32>& Pair : Items)
 	{
 		int32 Remaining = Pair.Value;
-		for (int32 Index = Stacks.Num() - 1; Index >= 0 && Remaining > 0; --Index)
+		while (Remaining > 0)
 		{
-			if (Matches(Stacks[Index].Item, Pair.Key))
+			// Von hinten, bei Werkzeug zuerst das abgenutzteste. So schmilzt niemand sein gutes ein.
+			int32 Best = INDEX_NONE;
+			for (int32 Index = Stacks.Num() - 1; Index >= 0; --Index)
 			{
-				const int32 Taken = FMath::Min(Remaining, Stacks[Index].Count);
-				Stacks[Index].Count -= Taken;
-				Remaining -= Taken;
-				if (Stacks[Index].Count == 0)
+				if (Matches(Stacks[Index].Item, Pair.Key) && (Best == INDEX_NONE || Stacks[Index].Wear > Stacks[Best].Wear))
 				{
-					Stacks.RemoveAt(Index);
+					Best = Index;
 				}
+			}
+			const int32 Taken = FMath::Min(Remaining, Stacks[Best].Count);
+			Stacks[Best].Count -= Taken;
+			Remaining -= Taken;
+			if (Stacks[Best].Count == 0)
+			{
+				Stacks.RemoveAt(Best);
 			}
 		}
 	}
@@ -229,13 +235,108 @@ bool UOWGInventoryComponent::RemoveItems(const TMap<FName, int32>& Items)
 
 bool UOWGInventoryComponent::Exchange(const TMap<FName, int32>& Remove, FName AddedItem, int32 AddedCount)
 {
+	return Pay(Remove, 0, 0, AddedItem, AddedCount);
+}
+
+bool UOWGInventoryComponent::Pay(const TMap<FName, int32>& Remove, int32 Heat, int32 Fuel, FName AddedItem, int32 AddedCount)
+{
 	const TArray<FOWGItemStack> Backup = Stacks;
-	if (RemoveItems(Remove) && AddItem(AddedItem, AddedCount))
+	bool bPaid = RemoveItems(Remove);
+	// Der schwaechste Brennstoff, der reicht, zuerst: Gute Kohle ist fuer den Hochofen da.
+	while (bPaid && Fuel > 0)
+	{
+		int32 Best = INDEX_NONE;
+		int32 BestHeat = 0;
+		for (int32 Index = 0; Index < Stacks.Num(); ++Index)
+		{
+			const FOWGItemRow* Row = FindItemRow(Stacks[Index].Item);
+			if (Row && Row->Heat > 0 && Row->Heat >= Heat && (Best == INDEX_NONE || Row->Heat < BestHeat))
+			{
+				Best = Index;
+				BestHeat = Row->Heat;
+			}
+		}
+		bPaid = Best != INDEX_NONE;
+		if (bPaid)
+		{
+			--Fuel;
+			if (--Stacks[Best].Count <= 0)
+			{
+				Stacks.RemoveAt(Best);
+			}
+		}
+	}
+	if (bPaid && (AddedItem.IsNone() || AddItem(AddedItem, AddedCount)))
 	{
 		return true;
 	}
 	Stacks = Backup;
 	return false;
+}
+
+int32 UOWGInventoryComponent::CountFuel(int32 Heat) const
+{
+	int32 Total = 0;
+	for (const FOWGItemStack& Stack : Stacks)
+	{
+		const FOWGItemRow* Row = FindItemRow(Stack.Item);
+		Total += Row && Row->Heat > 0 && Row->Heat >= Heat ? Stack.Count : 0;
+	}
+	return Total;
+}
+
+int32 UOWGInventoryComponent::GetToolTier(EOWGToolType ToolType) const
+{
+	int32 Best = 0;
+	for (const TArray<FOWGItemStack>* Source : { &Stacks, &Equipment })
+	{
+		for (const FOWGItemStack& Stack : *Source)
+		{
+			const FOWGItemRow* Row = Stack.Count > 0 && !IsBroken(Stack) ? FindItemRow(Stack.Item) : nullptr;
+			Best = Row && Row->ToolType == ToolType ? FMath::Max(Best, Row->Tier) : Best;
+		}
+	}
+	return Best;
+}
+
+bool UOWGInventoryComponent::WearTool(EOWGToolType ToolType, int32 Amount)
+{
+	FOWGItemStack* Best = nullptr;
+	int32 BestTier = -1;
+	for (TArray<FOWGItemStack>* Source : { &Equipment, &Stacks })
+	{
+		for (FOWGItemStack& Stack : *Source)
+		{
+			const FOWGItemRow* Row = Stack.Count > 0 && !IsBroken(Stack) ? FindItemRow(Stack.Item) : nullptr;
+			if (Row && Row->ToolType == ToolType && Row->Tier > BestTier)
+			{
+				Best = &Stack;
+				BestTier = Row->Tier;
+			}
+		}
+	}
+	if (!Best || FindItemRow(Best->Item)->Durability <= 0)
+	{
+		return false;
+	}
+	Best->Wear += Amount;
+	return IsBroken(*Best);
+}
+
+void UOWGInventoryComponent::ImproveLast(FName Item, float Share)
+{
+	const FOWGItemRow* Row = FindItemRow(Item);
+	if (Row && Row->Durability > 0 && !Stacks.IsEmpty() && Stacks.Last().Item == Item && Stacks.Last().Wear == 0)
+	{
+		Stacks.Last().Wear = -FMath::RoundToInt32(Row->Durability * Share); // Unter 0 heisst: haelt laenger als ueblich
+	}
+}
+
+bool UOWGInventoryComponent::IsBlunt(EOWGEquipSlot Slot) const
+{
+	const FOWGItemRow* Row = GetWorn(Slot);
+	return Row && Row->Durability > 0
+		&& float(Row->Durability - Equipment[int32(Slot)].Wear) < Row->Durability * OWGSettings::Get(TEXT("BluntBelow")) / 100.f;
 }
 
 int32 UOWGInventoryComponent::GetToolPower(EOWGToolType ToolType) const
@@ -306,16 +407,59 @@ bool UOWGInventoryComponent::WearDown(EOWGEquipSlot Slot, int32 Amount)
 	return IsBroken(Stack);
 }
 
-void UOWGInventoryComponent::RepairAll()
+TArray<FName> UOWGInventoryComponent::RepairAll(bool bAnvil, int32& OutRepaired)
 {
-	for (FOWGItemStack& Stack : Stacks)
+	TArray<FName> Missing;
+	OutRepaired = 0;
+	auto Repair = [&](FName Item, int32& Wear)
 	{
-		Stack.Wear = 0;
-	}
+		const FOWGItemRow* Row = FindItemRow(Item);
+		// Kaum Abgenutztes lohnt kein Material.
+		if (!Row || Row->Durability <= 0 || float(Wear) < Row->Durability * OWGSettings::Get(TEXT("RepairAbove")) / 100.f)
+		{
+			return;
+		}
+		constexpr int32 MetalTier = 3;
+		if (Row->Tier >= MetalTier && !bAnvil)
+		{
+			Missing.AddUnique(TEXT("Anvil"));
+		}
+		else if (!Row->RepairItem.IsNone() && !RemoveItems({ { Row->RepairItem, 1 } }))
+		{
+			Missing.AddUnique(Row->RepairItem);
+		}
+		else
+		{
+			Wear = 0;
+			++OutRepaired;
+		}
+	};
 	for (FOWGItemStack& Stack : Equipment)
 	{
-		Stack.Wear = 0;
+		if (Stack.Count > 0)
+		{
+			Repair(Stack.Item, Stack.Wear);
+		}
 	}
+	// Das Bezahlen veraendert die Liste. Abnutzbares ist nie Material, deshalb genuegt es, jedes Teil danach wiederzufinden.
+	for (int32 Index = Stacks.Num() - 1; Index >= 0; --Index)
+	{
+		if (Stacks.IsValidIndex(Index))
+		{
+			int32 Wear = Stacks[Index].Wear;
+			const FName Item = Stacks[Index].Item;
+			const int32 Before = Wear;
+			Repair(Item, Wear);
+			if (Wear != Before)
+			{
+				if (FOWGItemStack* Same = Stacks.FindByPredicate([&](const FOWGItemStack& Stack) { return Stack.Item == Item && Stack.Wear == Before; }))
+				{
+					Same->Wear = Wear;
+				}
+			}
+		}
+	}
+	return Missing;
 }
 
 FName UOWGInventoryComponent::TakeAmmo(FName Ammo)

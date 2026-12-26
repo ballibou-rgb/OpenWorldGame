@@ -23,6 +23,7 @@ ARGS=("${DEV[@]}" -log -port="$PORT" -LOG="Server-$PORT.log"
 [ -z "${WORLD_CODE:-}" ]      || ARGS+=(-OWGWorldCode="$WORLD_CODE")
 [ -z "${PVP:-}" ]             || ARGS+=(-OWGPvp="$PVP")
 [ -z "${WAR_DELAY_MINUTES:-}" ] || ARGS+=(-OWGWarDelayMinutes="$WAR_DELAY_MINUTES")
+[ -z "${MAX_PROFESSIONS:-}" ] || ARGS+=(-OWGMaxProfessions="$MAX_PROFESSIONS")
 [ -z "${DAY_MINUTES:-}" ]     || ARGS+=(-OWGDayMinutes="$DAY_MINUTES")
 [ -z "${DAYS_PER_SEASON:-}" ] || ARGS+=(-OWGDaysPerSeason="$DAYS_PER_SEASON")
 # Direkt starten, damit ein Stopp-Signal von systemd, OpenRC oder Strg+C beim Server selbst ankommt und er noch speichert.

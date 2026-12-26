@@ -31,8 +31,13 @@ void AOWGGameMode::TrainSkill(AOWGPlayerController* Player, FName Skill) const
 	{
 		return;
 	}
+	// Berufe lernt man nicht nebenbei, siehe ChooseProfession.
 	TArray<FOWGSkill>& Skills = Player->ActiveCharacter->Skills;
 	FOWGSkill* Known = Skills.FindByPredicate([&](const FOWGSkill& Entry) { return Entry.Skill == Skill; });
+	if (!Known && Row->bProfession)
+	{
+		return;
+	}
 	if (!Known)
 	{
 		Known = &Skills.AddDefaulted_GetRef();

@@ -1,6 +1,6 @@
 # Die Welt, die wir bauen: Grundlage für die Geschichte
 
-Dieses Dokument sammelt alles, was eine Geschichte wissen muss. Stand 26.12.2026.
+Dieses Dokument sammelt alles, was eine Geschichte wissen muss. Stand 26.12.2026. Rohstoffe, Berufe, Werkzeug und Tiere ausführlich: Ordner `Spielsystem`.
 
 **So liest du es:**
 - Ohne Zeichen: steht so in den Spieldaten oder ist von dir entschieden.
@@ -181,7 +181,7 @@ Man wacht am eigenen Bett wieder auf, **mit leeren Händen**. Alles liegt 24 Stu
 ---
 
 # 6. Die Tiere
-**44 Arten.** Fast alle Beute ist verschieden: Fuchspelz, Bärenfell, Horn, Elfenbein, Walspeck.
+**111 Arten**, siehe `Spielsystem/3-tiere.md`. Fast alle Beute ist verschieden: Fuchspelz, Bärenfell, Horn, Elfenbein, Walspeck.
 
 - **Haustiere:** Huhn, Schaf, Ziege, Schwein, Rind, Biene geben Eier, Milch, Wolle, Honig.
 - **Lasttiere:** Reitpferd, Streitross, Packpferd, Esel, Maultier, Kamel, Rentier.
@@ -219,7 +219,7 @@ Das größte Bauwerk des Spiels gibt es erst auf der höchsten Stufe. Es ist ein
 | Zutat | Kann nur |
 |---|---|
 | 20 römischer Beton | **Rom** |
-| 12 Stahl | **Mittelalter** |
+| 12 Stahlträger | **Mittelalter** |
 | 6 Teer | **Wikinger** |
 | 20 Marmor, 4 Goldbarren | alle |
 
@@ -259,13 +259,16 @@ Das größte Bauwerk des Spiels gibt es erst auf der höchsten Stufe. Es ist ein
 entstehen, Fundstücke mit einem Stück Geschichte, erzählende Texte bei jedem Aufstieg und bei jedem Boss.
 Teuer sind sprechende Figuren mit Bewegung und Ton.
 
+**Neu dazu:** verschüttete Truhen, Wrackteile und **alte Rezept-Fragmente**. Jemand hat sie hinterlassen. ❓ Wer?
+
 ## Unbenutzte Dinge, die auf eine Geschichte warten
 Diese Dinge kann man sammeln, sie haben aber noch **keinen Zweck**:
 - **Boss-Trophäen**
-- **Kräuter und Gifte:** Alraune, Tollkirsche, Fliegenpilz, Salbei, Schafgarbe, Beifuß, Aloe, Schlangengift
-- **Edelsteine, Obsidian, Schwefel, Elfenbein, Gewürze**
+- **Edelsteine, Perlen, Elfenbein, Ambra**
 
-💡 Heilkunst, Magie oder Rituale hätten also schon ihre Zutaten. ❓ **Gibt es in dieser Welt Magie?** Bisher ist alles bodenständig, nur die vier Wesen nicht.
+Kräuter, Gifte und Schwefel gehören seit dem Spielsystem zur Heilkunst und zum Äther.
+
+💡 Rituale oder Magie hätten also schon ihre Zutaten. ❓ **Gibt es in dieser Welt Magie?** Bisher ist alles bodenständig, nur die vier Wesen nicht.
 
 ---
 

@@ -1,5 +1,7 @@
 # Entscheidungen zum Spiel
 
+**Seit 26.12. gilt `Spielsystem/` des Nutzers.** Wo unten zu Rezepten, Werkzeug, Tieren oder Aufstieg etwas anderes steht, zählt das dort. Umsetzung: `Spielsystem/STAND.md`.
+
 Mit dem Nutzer besprochen. "Code da" heißt geschrieben, aber noch nicht im Spiel getestet.
 
 ## Angriff und Schutz (Code da)

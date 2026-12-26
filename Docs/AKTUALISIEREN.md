@@ -58,6 +58,8 @@ Darin:
 cd /media/raid1/OpenWorldGame && BIND_IP=10.10.1.1 Scripts/run-server.sh
 ```
 
+**Allein testen?** Dann braucht man alle 12 Berufe selbst: `MAX_PROFESSIONS=12 BIND_IP=10.10.1.1 Scripts/run-server.sh`. Sonst gilt höchstens 2 je Charakter.
+
 Erfolg: `Welt bereit`. Das ist der Entwicklermodus ohne Key-Prüfung. Alte Welten passen nicht mehr zum neuen Gelände, der Server legt eine neue an.
 
 ## 3. Spielrechner: Client holen

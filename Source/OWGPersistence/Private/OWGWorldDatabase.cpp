@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 14;
+	constexpr int32 SchemaVersion = 15;
 	/** Steht bei jeder neuen Welt. Erhoehen, wenn sich die Landschaft so aendert, dass alte Welten nicht mehr passen. */
 	constexpr int32 TerrainVersion = 1;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
@@ -212,10 +212,23 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 14 && !UpgradeToVersion14())
+		{
+			return false;
+		}
+		// Version 15: Erfahrung
+		return Run(TEXT("ALTER TABLE character ADD COLUMN experience INTEGER NOT NULL DEFAULT 0"))
+			&& Run(TEXT("PRAGMA user_version = 15"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion14()
+{
+	return Transaction([this]
+	{
 		// Version 14: Epoche des Erbauers. Alte Bauteile bekommen die ihres Besitzers.
 		return Run(TEXT("ALTER TABLE building ADD COLUMN style TEXT NOT NULL DEFAULT 'None'"))
-			&& Run(TEXT("UPDATE building SET style = COALESCE((SELECT epoch FROM character WHERE character.id = building.owner), 'None')"))
-			&& Run(TEXT("PRAGMA user_version = 14"));
+			&& Run(TEXT("UPDATE building SET style = COALESCE((SELECT epoch FROM character WHERE character.id = building.owner), 'None')"));
 	});
 }
 
@@ -405,7 +418,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 	bool bFound = false;
 
 	FSQLitePreparedStatement Statement = Prepare(
-		TEXT("SELECT name, epoch, female, stage, has_location, x, y, z, yaw, health, food, water, stamina, group_id, has_start, start_x, start_y, start_z, bed_id, grave_id, grave_x, grave_y, grave_z, explored FROM character WHERE id = ?1 AND account = ?2"),
+		TEXT("SELECT name, epoch, female, stage, has_location, x, y, z, yaw, health, food, water, stamina, group_id, has_start, start_x, start_y, start_z, bed_id, grave_id, grave_x, grave_y, grave_z, explored, experience FROM character WHERE id = ?1 AND account = ?2"),
 		IdText, Account);
 	const bool bRead = ReadRows(Statement, [&]
 	{
@@ -432,6 +445,7 @@ bool FOWGWorldDatabase::LoadCharacter(const FString& Account, const FGuid& Id, F
 		Statement.GetColumnValueByIndex(23, Explored);
 		Out.Explored.SetNumZeroed(Explored.Len() / 2);
 		HexToBytes(Explored, Out.Explored.GetData());
+		Out.Experience = ReadInt64(Statement, 24);
 	});
 	if (!bRead || !bFound)
 	{
@@ -499,14 +513,14 @@ bool FOWGWorldDatabase::SaveCharacter(const FOWGCharacterRecord& Record)
 {
 	return Transaction([&]
 	{
-		return Run(TEXT("UPDATE character SET stage = ?2, has_location = ?3, x = ?4, y = ?5, z = ?6, yaw = ?7, health = ?8, food = ?9, water = ?10, stamina = ?11, group_id = ?12, has_start = ?13, start_x = ?14, start_y = ?15, start_z = ?16, bed_id = ?17, grave_id = ?18, grave_x = ?19, grave_y = ?20, grave_z = ?21, explored = ?22 WHERE id = ?1"),
+		return Run(TEXT("UPDATE character SET stage = ?2, has_location = ?3, x = ?4, y = ?5, z = ?6, yaw = ?7, health = ?8, food = ?9, water = ?10, stamina = ?11, group_id = ?12, has_start = ?13, start_x = ?14, start_y = ?15, start_z = ?16, bed_id = ?17, grave_id = ?18, grave_x = ?19, grave_y = ?20, grave_z = ?21, explored = ?22, experience = ?23 WHERE id = ?1"),
 				Record.Summary.Id.ToString(), Record.Summary.Stage, int32(Record.bHasLocation),
 				double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.Yaw,
 				double(Record.Vitals.Health), double(Record.Vitals.Food), double(Record.Vitals.Water), double(Record.Vitals.Stamina),
 				Record.Group.ToString(), int32(Record.bHasStart), double(Record.Start.X), double(Record.Start.Y), double(Record.Start.Z),
 				Record.Bed.ToString(), Record.Grave.ToString(),
 				double(Record.GraveLocation.X), double(Record.GraveLocation.Y), double(Record.GraveLocation.Z),
-				BytesToHex(Record.Explored.GetData(), Record.Explored.Num()))
+				BytesToHex(Record.Explored.GetData(), Record.Explored.Num()), Record.Experience)
 			&& WriteDetails(Record);
 	});
 }

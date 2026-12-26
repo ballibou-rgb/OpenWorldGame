@@ -7,7 +7,7 @@ Der Weg ist immer gleich: **Bild erzeugen → ansehen und auswählen → überne
 | Teil | Ergebnis im Spiel | Grafikspeicher | Menge |
 |---|---|---|---|
 | **A** | ComfyUI einrichten, einmalig | | |
-| **B** | Symbole in Inventar, Handwerk, Truhe, Handel und Baumenü | 8 GB | 238 Gegenstände, 67 Bauteile |
+| **B** | Symbole in Inventar, Handwerk, Truhe, Handel und Baumenü | 8 GB | 472 Gegenstände, 81 Bauteile |
 | **C** | Texturen, Menürahmen, Hintergründe | 8 GB | nach Bedarf |
 | **D** | 3D-Modelle für Werkbank, Ofen, Truhe, Bett ... | **12 GB** | siehe `modelle.py --list` |
 | **E** | an datanet schicken und bauen | | |

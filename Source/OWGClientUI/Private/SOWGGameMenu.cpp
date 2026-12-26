@@ -58,6 +58,7 @@ void SOWGGameMenu::Construct(const FArguments& InArgs)
 	{
 		const TSharedRef<SVerticalBox> Personal = AddColumn(Columns, TEXT("Aufgaben"));
 		AddQuests(Personal);
+		AddProfessions(Personal);
 		AddSkills(Personal);
 		const TSharedRef<SVerticalBox> Community = AddColumn(Columns, TEXT("Gemeinschaft"));
 		AddPlayers(Community);
@@ -94,10 +95,46 @@ void SOWGGameMenu::Construct(const FArguments& InArgs)
 	];
 }
 
+void SOWGGameMenu::AddProfessions(const TSharedRef<SVerticalBox>& Box)
+{
+	const FOWGProgress& Progress = Player->GetProgress();
+	AddRow(Box, MakeText(Progress.FreeProfessions > 0 ? TEXT("Beruf wählen (endgültig)") : TEXT("Berufe"), 18));
+	bool bAny = false;
+	UOWGDataSubsystem::Get().Skills->ForeachRow<FOWGSkillRow>(TEXT("AddProfessions"), [&](const FName& Id, const FOWGSkillRow& Row)
+	{
+		if (!Row.bProfession)
+		{
+			return;
+		}
+		const int32 Level = Player->GetProfessionLevel(Id);
+		if (Level >= 0)
+		{
+			const TCHAR* Rank = Level > 95 ? TEXT("Großmeister") : Level > 75 ? TEXT("Meister") : Level > 50 ? TEXT("Fachmann") : Level > 25 ? TEXT("Geselle") : TEXT("Lehrling");
+			AddRow(Box, MakeText(FString::Printf(TEXT("%s  %d, %s"), *Row.DisplayName, Level, Rank), 13), 2.f);
+			bAny = true;
+		}
+		else if (Progress.FreeProfessions > 0)
+		{
+			AddRow(Box, SNew(SButton).ButtonStyle(&OWGArt::GetButtonStyle()).HAlign(HAlign_Center).VAlign(VAlign_Center).OnClicked(this, &SOWGGameMenu::ChooseProfession, Id)
+				[MakeText(FString::Printf(TEXT("%s\n%s"), *Row.DisplayName, *Row.Info), 11)], 2.f);
+			bAny = true;
+		}
+	});
+	if (!bAny)
+	{
+		AddRow(Box, MakeText(TEXT("Den ersten Beruf lernst du ab der zweiten Stufe."), 12), 2.f);
+	}
+}
+
 void SOWGGameMenu::AddQuests(const TSharedRef<SVerticalBox>& Box)
 {
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGProgress& Progress = Player->GetProgress();
+	const FOWGEpochRow* Epoch = Data.Find<FOWGEpochRow>(Data.Epochs, Progress.Epoch);
+	if (Epoch && Epoch->StageExperience.IsValidIndex(Progress.Stage - 1))
+	{
+		AddRow(Box, MakeText(FString::Printf(TEXT("Erfahrung für den Aufstieg: %lld / %d"), Progress.Experience, Epoch->StageExperience[Progress.Stage - 1]), 13), 2.f);
+	}
 	Data.Quests->ForeachRow<FOWGQuestRow>(TEXT("AddQuests"), [&](const FName& Id, const FOWGQuestRow& Quest)
 	{
 		if (Quest.Epoch == Progress.Epoch && Quest.Stage == Progress.Stage)
@@ -115,6 +152,10 @@ void SOWGGameMenu::AddSkills(const TSharedRef<SVerticalBox>& Box)
 	const FOWGProgress& Progress = Player->GetProgress();
 	UOWGDataSubsystem::Get().Skills->ForeachRow<FOWGSkillRow>(TEXT("AddSkills"), [&](const FName& Id, const FOWGSkillRow& Row)
 	{
+		if (Row.bProfession)
+		{
+			return;
+		}
 		const FOWGSkill* Known = Progress.Skills.FindByPredicate([&](const FOWGSkill& Entry) { return Entry.Skill == Id; });
 		AddRow(Box, MakeText(FString::Printf(TEXT("%s  %d   (%s)"), *Row.DisplayName, Known ? FMath::FloorToInt32(Known->Level) : 0, *Row.Info), 12), 1.f);
 	});
@@ -229,6 +270,15 @@ void SOWGGameMenu::AddDiplomacy(const TSharedRef<SVerticalBox>& Box)
 		}
 		AddRow(Box, Buttons, 2.f);
 	}
+}
+
+FReply SOWGGameMenu::ChooseProfession(FName Profession)
+{
+	if (Player.IsValid())
+	{
+		Player->ServerChooseProfession(Profession);
+	}
+	return Close(); // Beim naechsten Oeffnen steht er in der Liste.
 }
 
 FReply SOWGGameMenu::Close()

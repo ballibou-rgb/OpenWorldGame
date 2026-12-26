@@ -409,5 +409,8 @@ struct FOWGCharacterRecord
 	/** Rezepte fremder Epochen, die der Charakter gelernt hat */
 	TArray<FName> LearnedRecipes;
 	TArray<FOWGQuestProgress> Quests;
+	/** Auch die Berufe: Wer einen hat, hat hier einen Eintrag. */
 	TArray<FOWGSkill> Skills;
+	/** Gesammelte Erfahrung ueber alle Stufen */
+	int64 Experience = 0;
 };

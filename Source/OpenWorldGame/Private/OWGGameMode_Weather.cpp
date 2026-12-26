@@ -194,7 +194,7 @@ void AOWGGameMode::TickFire()
 		for (TActorIterator<AOWGPlayerController> It(GetWorld()); It; ++It)
 		{
 			AOWGCharacter* Character = It->GetPawn<AOWGCharacter>();
-			if (Character && FVector::Dist(Character->GetActorLocation(), Building->GetActorLocation()) < BurnReach)
+			if (Character && FVector::Dist(Character->GetActorLocation(), Building->GetActorLocation()) < BurnReach && !HasEffect(Character, TEXT("FireProof")))
 			{
 				DamagePlayer(Character, OWGSettings::Get(TEXT("FirePlayerDamage")));
 			}

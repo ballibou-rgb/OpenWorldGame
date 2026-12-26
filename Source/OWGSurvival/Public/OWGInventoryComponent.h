@@ -17,7 +17,7 @@ class OWGSURVIVAL_API UOWGInventoryComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 MaxSlots = 32;
+	static constexpr int32 MaxSlots = 48;
 
 	UOWGInventoryComponent();
 
@@ -49,6 +49,19 @@ public:
 	static bool Spoil(TArray<FOWGItemStack>& Target, int32 Seconds);
 	TArray<FOWGItemStack>& GetMutableStacks() { return Stacks; }
 
+	/** Nur Server. Wie Exchange, verbraucht dazu Brennstoff ab dieser Hitze-Stufe. Ohne AddedItem nur bezahlen. */
+	bool Pay(const TMap<FName, int32>& Remove, int32 Heat, int32 Fuel, FName AddedItem = FName(), int32 AddedCount = 0);
+	/** Stueck Brennstoff, der diese Hitze-Stufe schafft */
+	int32 CountFuel(int32 Heat) const;
+	/** Stufe des besten heilen Werkzeugs dieser Art, egal wo es steckt. 0 = keins dabei */
+	int32 GetToolTier(EOWGToolType ToolType) const;
+	/** Nur Server. Nutzt das beste Werkzeug dieser Art ab. true, wenn es dabei kaputtgegangen ist. */
+	bool WearTool(EOWGToolType ToolType, int32 Amount);
+	/** Nur Server. Gute Arbeit haelt laenger: Das zuletzt hinzugefuegte Teil bekommt so viel mehr Haltbarkeit, 0.3 = 30 Prozent. */
+	void ImproveLast(FName Item, float Share);
+	/** Abgenutzt bis auf den Rest aus BluntBelow */
+	bool IsBlunt(EOWGEquipSlot Slot) const;
+
 	/** Bestes Werkzeug dieser Art, egal ob in der Hand oder im Gepaeck. 0 = keins dabei. */
 	int32 GetToolPower(EOWGToolType ToolType) const;
 
@@ -64,8 +77,8 @@ public:
 	static bool IsBroken(const FOWGItemStack& Stack);
 	/** Nur Server. Nutzt ein angelegtes Teil ab. true, wenn es dabei kaputtgegangen ist. */
 	bool WearDown(EOWGEquipSlot Slot, int32 Amount);
-	/** Nur Server. Macht alles wieder heil. */
-	void RepairAll();
+	/** Nur Server. Macht heil, wofuer Material da ist, und liefert, was gefehlt hat. bAnvil: auch Metall ab Stufe 3 */
+	TArray<FName> RepairAll(bool bAnvil, int32& OutRepaired);
 	/** Nur Server. Nimmt ein Stueck Munition dieser Gattung und liefert, welches. */
 	FName TakeAmmo(FName Ammo);
 	/** Nur Server. Leert die Haupthand, etwa beim Werfen. */

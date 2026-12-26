@@ -55,11 +55,19 @@ void AOWGPlayerController::SyncProgress()
 	Progress.Explored = Record.Explored;
 	Progress.KnownItems = Record.KnownItems;
 	Progress.Skills = Record.Skills;
+	Progress.Experience = Record.Experience;
+	Progress.FreeProfessions = AOWGGameMode::CountFreeProfessions(Record);
 }
 
 bool AOWGPlayerController::CanUse(FName Epoch, int32 Stage) const
 {
 	return (Epoch.IsNone() || Epoch == Progress.Epoch) && Stage <= Progress.Stage;
+}
+
+int32 AOWGPlayerController::GetProfessionLevel(FName Profession) const
+{
+	const FOWGSkill* Known = Progress.Skills.FindByPredicate([&](const FOWGSkill& Entry) { return Entry.Skill == Profession; });
+	return Known ? FMath::FloorToInt32(Known->Level) : -1;
 }
 
 bool AOWGPlayerController::HasSeenAll(const TMap<FName, int32>& Materials) const
@@ -131,6 +139,11 @@ void AOWGPlayerController::ServerDropItem_Implementation(FName Item)
 void AOWGPlayerController::ServerUnequip_Implementation(EOWGEquipSlot Slot)
 {
 	GetWorld()->GetAuthGameMode<AOWGGameMode>()->Unequip(this, Slot);
+}
+
+void AOWGPlayerController::ServerChooseProfession_Implementation(FName Profession)
+{
+	GetWorld()->GetAuthGameMode<AOWGGameMode>()->ChooseProfession(this, Profession);
 }
 
 void AOWGPlayerController::ServerRepair_Implementation()
