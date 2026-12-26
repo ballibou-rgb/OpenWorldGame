@@ -11,7 +11,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from regeln import Final, Problem, check_settings, check_spec, clean_text, digest, make_pass
+from regeln import Final, Problem, check_listed, check_settings, check_spec, clean_text, digest, make_pass
 
 SCHEMA = """
 CREATE TABLE account (id INTEGER PRIMARY KEY, public TEXT NOT NULL UNIQUE, email TEXT UNIQUE COLLATE NOCASE, password TEXT,
@@ -38,6 +38,8 @@ CREATE INDEX event_at ON event (at);
 CREATE INDEX ban_account ON ban (account);
 PRAGMA user_version = 1;
 """
+# Je Eintrag ein Schritt auf die naechste Version. Vorhandene Daten bleiben erhalten.
+UPGRADES = ["CREATE TABLE listed (id INTEGER PRIMARY KEY, entry TEXT NOT NULL, visible INTEGER NOT NULL DEFAULT 1)"]
 
 TICKET_SECONDS = 120
 SESSION_SECONDS = 90   # ohne Lebenszeichen gilt eine Sitzung danach als beendet
@@ -98,6 +100,11 @@ class Kern:
         self.list_written = None
         if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
             self.db.executescript(SCHEMA)
+        for version, step in enumerate(UPGRADES, 2):
+            with self.transaction() as db:
+                if db.execute("PRAGMA user_version").fetchone()[0] < version:
+                    db.execute(step)
+                    db.execute(f"PRAGMA user_version = {version}")
 
     @contextmanager
     def transaction(self):
@@ -614,7 +621,51 @@ class Kern:
                 "warDelayMinutes": values["warDelayMinutes"], "epochs": "Mixed" if values["epochMode"] == "Mixed" else values["epoch"],
                 "players": row["players"], "maxPlayers": values["maxPlayers"], "resourceMultiplier": values["resourceMultiplier"],
             })
+        # Dazu die Eintraege von Hand. Laeuft unter derselben Adresse ein Server mit Agent, zaehlt nur der.
+        taken = {(row["address"].lower(), row["port"]) for row in self.rows("SELECT address, port FROM server JOIN host ON host.id = server.host WHERE state <> 'deleted'")}
+        for row in self.rows("SELECT entry FROM listed WHERE visible = 1 ORDER BY id"):
+            entry = json.loads(row["entry"])
+            if (entry["address"].lower(), entry["port"]) not in taken:
+                servers.append(entry)
         return {"version": 1, "servers": servers}
+
+    def save_listed(self, entry, listed_id=None, visible=True):
+        """Eintrag von Hand anlegen oder aendern"""
+        entry = check_listed(entry)
+        with self.transaction() as db:
+            for row in db.execute("SELECT id, entry FROM listed").fetchall():
+                other = json.loads(row["entry"])
+                if row["id"] != listed_id and (other["address"].lower(), other["port"]) == (entry["address"].lower(), entry["port"]):
+                    raise Problem(f"{entry['address']}:{entry['port']} steht schon in der Liste")
+            if listed_id is None:
+                db.execute("INSERT INTO listed (entry, visible) VALUES (?, ?)", (json.dumps(entry), int(visible)))
+            elif db.execute("UPDATE listed SET entry = ?, visible = ? WHERE id = ?", (json.dumps(entry), int(visible), listed_id)).rowcount == 0:
+                raise Problem("Diesen Eintrag gibt es nicht")
+        self.write_list()
+
+    def delete_listed(self, listed_id):
+        with self.transaction() as db:
+            db.execute("DELETE FROM listed WHERE id = ?", (listed_id,))
+        self.write_list()
+
+    def import_list(self, text):
+        """Liest eine vorhandene servers.json ein. Was schon da ist, bleibt, wie es ist. Bei einem Fehler wird nichts uebernommen."""
+        try:
+            entries = json.loads(text)["servers"]
+            if not isinstance(entries, list):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise Problem("Das ist keine gültige servers.json") from None
+        known = {(entry["address"].lower(), entry["port"]) for entry in self.server_list()["servers"]}
+        known |= {(e["address"].lower(), e["port"]) for e in (json.loads(row["entry"]) for row in self.rows("SELECT entry FROM listed"))}
+        added = 0
+        with self.transaction():
+            for entry in map(check_listed, entries):
+                if (entry["address"].lower(), entry["port"]) not in known:
+                    known.add((entry["address"].lower(), entry["port"]))
+                    self.save_listed(entry)
+                    added += 1
+        return added
 
     def write_list(self):
         if not self.list_file:

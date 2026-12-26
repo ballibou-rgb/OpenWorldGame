@@ -5,6 +5,7 @@ zentrale.py start                          Dienst starten
 zentrale.py verwalter NAME                 Zugang zur Weboberflaeche anlegen oder Passwort neu setzen
 zentrale.py rechner NAME ADRESSE           Rechner anmelden, zeigt das Kennzeichen fuer seinen Agent
 zentrale.py keys ANZAHL [NOTIZ]            Keys erzeugen
+zentrale.py einlesen DATEI                 vorhandene servers.json in die Verwaltung uebernehmen
 zentrale.py betreiber E-MAIL [--weg]       Konto zum Betreiber machen: kommt immer herein, sperrt ueberall
 """
 import argparse
@@ -315,7 +316,7 @@ def serve(kern, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=os.environ.get("OWG_ZENTRALE", "/etc/owg/zentrale.json"))
-    parser.add_argument("befehl", choices=["start", "verwalter", "rechner", "keys", "betreiber"])
+    parser.add_argument("befehl", choices=["start", "verwalter", "rechner", "keys", "betreiber", "einlesen"])
     parser.add_argument("werte", nargs="*")
     parser.add_argument("--weg", action="store_true")
     args = parser.parse_args()
@@ -337,6 +338,9 @@ def main():
             print(f"Kennzeichen für den Agent, wird nur jetzt angezeigt:\n  {kern.add_host(args.werte[0], args.werte[1])}")
         elif args.befehl == "keys":
             print("\n".join(kern.create_keys(int(args.werte[0]), " ".join(args.werte[1:]))))
+        elif args.befehl == "einlesen":
+            # "-" = Eingabe, weil der Dienstbenutzer fremde Ordner oft nicht lesen darf
+            print(f"{kern.import_list(sys.stdin.read() if args.werte[0] == '-' else Path(args.werte[0]).read_text(encoding='utf-8'))} neue Einträge übernommen.")
         elif args.befehl == "betreiber":
             kern.set_operator(args.werte[0], not args.weg)
             print("Erledigt.")

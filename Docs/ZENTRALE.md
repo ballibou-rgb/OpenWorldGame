@@ -29,6 +29,12 @@ Server mit Key-Prüfung.
    **Kein Internet:** keine Prüfung, weiter zum Menü. Spielen geht trotzdem nur, wo ein Server die Prüfung bestätigt.
 3. Auf der Kontoseite lässt sich eine E-Mail-Adresse hinterlegen. Ab dann zählt das Passwort, ein weitergegebener Key öffnet das Konto nicht mehr.
 
+## Serverliste
+Die Zentrale schreibt `servers.json` selbst. Server mit Agent stehen von allein darin, andere trägt man in der Verwaltung unter **Serverliste** ein,
+ändert, versteckt oder entfernt sie. Eine vorhandene Datei übernimmt `sudo Control/zentrale-einrichten.sh DOMAIN PFAD/servers.json`: Danach zeigt der
+alte Pfad auf `/var/lib/owg-serverliste/servers.json`, das Original liegt daneben als `servers.json.alt`. **Die Datei nicht mehr von Hand ändern**, die
+Zentrale überschreibt sie. Läuft unter Adresse und Port eines Eintrags ein Server mit Agent, zeigt die Liste nur diesen.
+
 ## Schnittstelle für Webseite und Zahlung
 Alle Aufrufe: `POST` mit JSON und `Authorization: Bearer <shop_kennzeichen aus /etc/owg/zentrale.json>`. **Nur vom Server der Webseite aufrufen, nie aus
 dem Browser**, und erst nach der bestätigten Meldung des Zahlungsanbieters. Dieselbe `order` darf beliebig oft kommen, sie wirkt nur einmal.

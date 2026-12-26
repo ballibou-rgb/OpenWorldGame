@@ -304,6 +304,19 @@ def main():
         expect("Keys erzeugen im Browser", "OWG-" in web("/verwaltung", {"action": "keys_add", "count": "2", "csrf": csrf}, cookie)[1])
         nasty = "<script>alert(1)</script>"
         expect("fremder Text wird entschärft", nasty not in web("/verwaltung", {"action": "keys_add", "count": "1", "note": nasty, "csrf": csrf}, cookie)[1])
+        old_list = json.dumps({"version": 1, "servers": [{"name": "Von Hand", "address": "10.10.1.1", "port": 7777, "mode": "War", "region": "DE"}]})
+        send = lambda **form: web("/verwaltung", {"csrf": csrf, **form}, cookie)[1]
+        expect("vorhandene servers.json einlesen", "1 neue" in send(action="listed_import", text=old_list) and "Von Hand" in (folder / "servers.json").read_text())
+        expect("noch einmal eingelesen verdoppelt nichts", "0 neue" in send(action="listed_import", text=old_list))
+        expect("Unsinn wird abgelehnt", "keine gültige" in send(action="listed_import", text="[1]"))
+        entry = {"action": "listed_save", "name": "Umbenannt", "address": "10.10.1.1", "port": "7777", "maxPlayers": "20"}
+        send(**entry, id="1", visible="1")
+        expect("bearbeiten", [s for s in server_list() if s["address"] == "10.10.1.1"][0]["maxPlayers"] == 20)
+        expect("dieselbe Adresse geht nur einmal", "steht schon" in send(**entry))
+        send(**entry, id="1")
+        expect("ausblenden", "Umbenannt" not in (folder / "servers.json").read_text())
+        send(action="listed_delete", id="1")
+        expect("entfernen", not kern.row("SELECT 1 FROM listed"))
         status, _, player = web("/konto", {"action": "login", "email": "eins@example.com", "password": "geheim-geheim"})
         player = re.search(r"sitzung=([^;]+)", player)[1]
         expect("Kontoseite", "freigeschaltet" in web("/konto", cookie=player)[1])

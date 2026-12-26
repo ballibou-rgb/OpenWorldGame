@@ -57,6 +57,29 @@ def check_settings(values):
     return result
 
 
+def check_listed(entry):
+    """Von Hand gepflegter Eintrag der Serverliste, fuer Server ohne unseren Agent. Felder wie in Docs/SERVERLISTE.md"""
+    if not isinstance(entry, dict):
+        raise Problem("Ungültiger Eintrag")
+    name, address = clean_text(entry.get("name"), MAX_NAME), clean_text(entry.get("address"), 100)
+    if not name:
+        raise Problem("Der Name fehlt")
+    if not re.fullmatch(r"[A-Za-z0-9.-]+", address):
+        raise Problem(f"{name}: Adresse ohne http:// und ohne Port angeben")
+    result = {"name": name, "description": clean_text(entry.get("description", ""), MAX_DESCRIPTION), "address": address}
+    epochs, mode = entry.get("epochs", "Mixed"), entry.get("mode", "War")
+    if epochs not in ("Mixed", *SETTINGS["epoch"][2]) or mode not in SETTINGS["pvp"][2]:
+        raise Problem(f"{name}: Modus oder Epoche ist unbekannt")
+    try:
+        numbers = {"port": int(entry.get("port", 7777)), "warDelayMinutes": int(entry.get("warDelayMinutes", 30)),
+                   "maxPlayers": int(entry.get("maxPlayers", 16)), "resourceMultiplier": float(entry.get("resourceMultiplier", 1.0))}
+    except (TypeError, ValueError, OverflowError):
+        raise Problem(f"{name}: Bitte die Zahlen prüfen") from None
+    if not 1 <= numbers["port"] <= 65535 or not 0 <= numbers["warDelayMinutes"] <= 10080 or not 1 <= numbers["maxPlayers"] <= 1000 or not 0 < numbers["resourceMultiplier"] <= 100:
+        raise Problem(f"{name}: Bitte die Zahlen prüfen")
+    return {**result, **numbers, "mode": mode, "epochs": epochs, "region": clean_text(entry.get("region", ""), 16)}
+
+
 def check_spec(spec):
     """Sollzustand eines Servers. Beide Seiten pruefen ihn selbst, keine vertraut der anderen blind."""
     if not isinstance(spec, dict) or not isinstance(spec.get("rev"), int) or spec["rev"] < 1:

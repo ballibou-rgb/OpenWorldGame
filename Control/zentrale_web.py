@@ -14,7 +14,7 @@ from zentrale_kern import HOST_SECONDS, NOBODY, check_password, now
 
 STYLE = """body{background:#1b1510;color:#eadfc8;font:16px/1.5 system-ui,sans-serif;margin:0 auto;max-width:1150px;padding:16px}
 a{color:#e8b85c}h1,h2{color:#e8b85c;font-weight:600}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #4a3a26;padding:6px;text-align:left;vertical-align:top}
-input,select,button{background:#2a2018;color:inherit;border:1px solid #7a5c2e;border-radius:4px;padding:6px;font:inherit}button{cursor:pointer}form{display:inline-block;margin:3px}
+input,select,button,textarea{background:#2a2018;color:inherit;border:1px solid #7a5c2e;border-radius:4px;padding:6px;font:inherit}button{cursor:pointer}form{display:inline-block;margin:3px}
 .box{background:#241b14;border:1px solid #4a3a26;border-radius:6px;padding:12px;margin:12px 0}.bad{color:#ff8f7a}.good{color:#9fd68a}.mono{font-family:monospace;white-space:pre-wrap}label{display:block;margin:6px 0}"""
 STATES = {"new": "wird angelegt", "starting": "startet", "ready": "bereit", "stopping": "fährt herunter", "stopped": "aus", "crashed": "abgestürzt", "deleted": "gelöscht",
           "refused": "abgelehnt"}
@@ -109,6 +109,7 @@ class Web:
         parts.append('<div class="box"><h2>Server</h2>' + table(["Name", "Adresse", "Zustand", "Spieler", "Mieter", ""], rows)
                      + self.form(token, "server_add", "Server erstellen", f'<select name="host">{options}</select> <input name="name" placeholder="Name"> <input name="maxPlayers" size="4" value="16"> Plätze ') + "</div>")
 
+        parts.append(self.listed_box(token))
         parts.append('<div class="box"><h2>Keys</h2>' + self.form(token, "keys_add", "Keys erzeugen", '<input name="count" size="4" value="1"> <input name="note" placeholder="Notiz"> ')
                      + table(["Ende", "Zustand", "Notiz", "Bestellung", "Konto", ""], [
                          ["…" + row["hint"], {"free": "frei", "used": "eingelöst", "revoked": "zurückgezogen"}[row["state"]], escape(row["note"]), escape(row["order_id"] or ""),
@@ -123,6 +124,35 @@ class Web:
         parts.append('<div class="box"><h2>Ereignisse</h2>' + table(["Zeit", "Art", "Was"], [
             [when(row["at"]), escape(row["kind"]), escape(row["text"])] for row in kern.rows("SELECT * FROM event ORDER BY id DESC LIMIT 100")]) + "</div>")
         return page("Verwaltung", "".join(parts), message, good)
+
+    def listed_box(self, token):
+        """Serverliste ansehen, einlesen und Eintraege von Hand bearbeiten"""
+        rows = []
+        for row in self.kern.rows("SELECT * FROM listed ORDER BY id"):
+            entry = json.loads(row["entry"])
+            rows.append([escape(entry["name"]), escape(f'{entry["address"]}:{entry["port"]}'), "ja" if row["visible"] else "nein",
+                         f'<details><summary>Bearbeiten</summary>{self.listed_form(token, entry, row["visible"], row["id"])}</details>' + self.form(token, "listed_delete", "Entfernen", id=row["id"])])
+        current = json.dumps(self.kern.server_list(), ensure_ascii=False, indent=1)
+        return ('<div class="box"><h2>Serverliste (servers.json)</h2><p>Server mit Agent stehen von selbst darin. Hier kommen Einträge von Hand dazu.</p>'
+                + table(["Name", "Adresse", "Sichtbar", ""], rows)
+                + f'<details><summary>Neuer Eintrag</summary>{self.listed_form(token, {}, True)}</details>'
+                + "<details><summary>Vorhandene servers.json einlesen</summary>"
+                + self.form(token, "listed_import", "Einlesen", '<textarea name="text" rows="12" cols="80" placeholder="Inhalt der Datei hier einfügen"></textarea><br>') + "</details>"
+                + f'<details><summary>So sieht die Datei gerade aus</summary><div class="mono">{escape(current)}</div></details></div>')
+
+    def listed_form(self, token, entry, visible, listed_id=""):
+        def text(name, label, size=30, default=""):
+            return f'<label>{label} <input name="{name}" size="{size}" value="{escape(str(entry.get(name, default)))}"></label>'
+
+        def choice(name, label, values, default):
+            return f'<label>{label} <select name="{name}">' + "".join(
+                f'<option{" selected" if value == entry.get(name, default) else ""}>{value}</option>' for value in values) + "</select></label>"
+        fields = (text("name", "Name") + text("description", "Beschreibung", 60) + text("address", "Adresse") + text("port", "Port", 6, 7777)
+                  + choice("mode", "Modus", SETTINGS["pvp"][2], "War") + text("warDelayMinutes", "Vorlauf bei Krieg in Minuten", 6, 30)
+                  + choice("epochs", "Epochen", ("Mixed", *SETTINGS["epoch"][2]), "Mixed") + text("maxPlayers", "Plätze", 6, 16)
+                  + text("resourceMultiplier", "Rohstoff-Faktor", 6, 1.0) + text("region", "Region", 6, "DE")
+                  + f'<label><input type="checkbox" name="visible" value="1"{" checked" if visible else ""}> in der Liste zeigen</label>')
+        return self.form(token, "listed_save", "Speichern", fields, id=listed_id)
 
     def server_row(self, token, row, staff):
         spec = json.loads(row["spec"])
@@ -177,6 +207,12 @@ class Web:
             if not row or json.loads(row["spec"])["name"] != form.get("confirm"):
                 raise Problem("Zum Löschen bitte den genauen Namen eingeben")
             kern.change_server(server, actor, desired="deleted")
+        elif action == "listed_save":
+            kern.save_listed(form, int(server) if server else None, form.get("visible") == "1")
+        elif action == "listed_delete":
+            kern.delete_listed(int(server))
+        elif action == "listed_import":
+            return f"{kern.import_list(form.get('text', ''))} neue Einträge übernommen."
         elif action == "keys_add":
             count = int(form.get("count") or 0)
             if not 1 <= count <= 1000:

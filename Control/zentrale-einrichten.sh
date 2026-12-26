@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Richtet die Zentrale auf einem eigenen Linux-Server ein (Debian oder Ubuntu, als root). Vorher muss die Adresse auf ihn zeigen.
-#   sudo Control/zentrale-einrichten.sh konto.example.com
+#   sudo Control/zentrale-einrichten.sh konto.example.com [PFAD/servers.json]
+# Mit Pfad uebernimmt die Zentrale eine vorhandene Serverliste: Sie liest sie ein und schreibt sie danach selbst. Das Original bleibt als .alt liegen.
 # Laeuft dort schon ein Webserver, bleibt er unangetastet. Das Skript zeigt dann nur, was in seine Einstellungen gehoert.
 # Sonst kommt Caddy dazu und holt das HTTPS-Zertifikat selbst. Noch einmal ausgefuehrt, aktualisiert es nur das Programm.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ "$(id -u)" -eq 0 ] || { echo "Bitte mit sudo ausfuehren." >&2; exit 1; }
-DOMAIN="${1:-}"
-[[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]+$ ]] || { sed -n '2,6p' "$0"; exit 2; }
+DOMAIN="${1:-}"; LIST="${2:-}"
+[[ "$DOMAIN" =~ ^[a-z0-9.-]+\.[a-z]+$ ]] || { sed -n '2,7p' "$0"; exit 2; }
 
 # Wer belegt die Webports? Ein vorhandener nginx oder Apache darf nicht mit Caddy zusammenstossen.
 WEB="$(ss -tlnpH 'sport = :80 or sport = :443' | grep -oE '"[^"]+"' | tr -d '"' | sort -u | tr '\n' ' ')"
@@ -30,6 +31,17 @@ PY
   )
   chown root:owg-zentrale /etc/owg/zentrale.json; chmod 640 /etc/owg/zentrale.json
 fi
+# Die Liste liegt in einem eigenen Ordner. So braucht der Dienst kein Schreibrecht im Ordner der Webseite.
+install -d -m 755 -o owg-zentrale -g owg-zentrale /var/lib/owg-serverliste
+python3 - <<'PY'
+import json
+path = "/etc/owg/zentrale.json"
+config = json.load(open(path, encoding="utf-8"))
+if not config.get("serverliste"):
+    config["serverliste"] = "/var/lib/owg-serverliste/servers.json"
+    text = json.dumps(config, ensure_ascii=False, indent=1)
+    open(path, "w", encoding="utf-8").write(text + "\n")
+PY
 cat > /etc/systemd/system/owg-zentrale.service <<'EOF'
 [Unit]
 Description=OpenWorldGame Zentrale
@@ -45,7 +57,7 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/var/lib/owg-zentrale
+ReadWritePaths=/var/lib/owg-zentrale /var/lib/owg-serverliste
 
 [Install]
 WantedBy=multi-user.target
@@ -69,6 +81,16 @@ systemctl enable --now owg-zentrale
 systemctl restart owg-zentrale
 if [ "$OWN_CADDY" = 1 ]; then systemctl enable --now caddy; systemctl reload caddy; fi
 sleep 2
+if [ -n "$LIST" ] && [ ! -L "$LIST" ]; then
+  [ -f "$LIST" ] || { echo "Datei fehlt: $LIST" >&2; exit 1; }
+  runuser -u owg-zentrale -- python3 -B /opt/owg-zentrale/zentrale.py einlesen - < "$LIST"
+  systemctl restart owg-zentrale  # schreibt die Liste sofort neu
+  for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s /var/lib/owg-serverliste/servers.json ] && break; sleep 1; done
+  [ -s /var/lib/owg-serverliste/servers.json ] || { echo "Die neue Liste ist nicht entstanden, die alte bleibt unveraendert." >&2; exit 1; }
+  cp -a "$LIST" "$LIST.alt"
+  ln -sfn /var/lib/owg-serverliste/servers.json "$LIST"
+  echo "Serverliste uebernommen: $LIST (Original: $LIST.alt)"
+fi
 systemctl is-active --quiet owg-zentrale || { journalctl -u owg-zentrale -n 20 --no-pager >&2; exit 1; }
 if [ "$OWN_CADDY" = 0 ]; then
   cat <<EOF
@@ -76,9 +98,6 @@ Auf diesem Server laeuft schon ein Webserver: $WEB
 Fuer $DOMAIN mit HTTPS gehoert dort hinein:
   nginx:   location / { proxy_pass http://127.0.0.1:7780; proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for; }
   Apache:  ProxyPass / http://127.0.0.1:7780/      (Module proxy und proxy_http)
-Und fuer die Adresse der Serverliste, damit sie immer den aktuellen Stand zeigt:
-  nginx:   location = /servers.json { proxy_pass http://127.0.0.1:7780/servers.json; }
-  Apache:  ProxyPass /servers.json http://127.0.0.1:7780/servers.json
 
 EOF
 fi
