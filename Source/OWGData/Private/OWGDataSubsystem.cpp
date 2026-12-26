@@ -27,6 +27,7 @@ void UOWGDataSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Texts = LoadTable(TEXT("Texts"), FOWGTextRow::StaticStruct());
 	Masters = LoadTable(TEXT("Masters"), FOWGMasterRow::StaticStruct());
 	Effects = LoadTable(TEXT("Effects"), FOWGEffectRow::StaticStruct());
+	AnimalTraits = LoadTable(TEXT("AnimalTraits"), FOWGAnimalTraitRow::StaticStruct());
 	Settings = LoadTable(TEXT("Settings"), FOWGSettingRow::StaticStruct());
 }
 

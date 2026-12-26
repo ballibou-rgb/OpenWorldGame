@@ -181,5 +181,10 @@
 	{"Name": "XpForeignTrade", "Value": 15.0, "Info": "Erfahrung: Handel mit einem anderen Volk"},
 	{"Name": "AqueductMeters", "Value": 40.0, "Info": "Aquädukt: So weit bewässert ein Bogen die Äcker"},
 	{"Name": "WhetstoneShare", "Value": 25.0, "Info": "Schleifstein: So viel Prozent Schärfe kommen zurück"},
-	{"Name": "SmokeStagger", "Value": 3.0, "Info": "Rauchbombe: So viele Sekunden taumeln alle darin"}
+	{"Name": "SmokeStagger", "Value": 3.0, "Info": "Rauchbombe: So viele Sekunden taumeln alle darin"},
+	{"Name": "AnimalOldAfter", "Value": 60.0, "Info": "Alter: Nach so vielen Aufwachszeiten gilt ein Tier als alt, 60 = 5 Tage bei zwei Stunden Aufwachsen"},
+	{"Name": "AnimalOldShare", "Value": 10.0, "Info": "Alter: So viel Prozent der wilden Tiere sind beim Serverstart alt"},
+	{"Name": "ScarChance", "Value": 30.0, "Info": "Narben: Chance in Prozent je Treffer, wenn ein zahmes Tier fast stirbt"},
+	{"Name": "BreedBoost", "Value": 2.5, "Info": "Zucht: So viel öfter ein guter Rang, wenn ein Elternteil stark ist"},
+	{"Name": "BreedSurprise", "Value": 12.0, "Info": "Zucht: Chance in Prozent, dass Körperbau oder Fell nicht von den Eltern kommt"}
 ]

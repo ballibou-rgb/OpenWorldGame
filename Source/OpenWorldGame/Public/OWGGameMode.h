@@ -16,6 +16,7 @@ class AOWGPlayerState;
 class AOWGResourceNode;
 class AOWGTerrainChunk;
 class FJsonObject;
+struct FOWGAnimalRow;
 struct FOWGItemRow;
 struct FOWGRecipeRow;
 struct FOWGResourceNodeRow;
@@ -152,7 +153,12 @@ private:
 	void SpawnBuildings();
 	void SpawnAnimals();
 	AOWGBuilding* SpawnBuilding(const FOWGBuildingRecord& Record);
-	AOWGAnimal* SpawnAnimal(FName Type, const FVector& Home, int64 BornAt);
+	/** Traits nullptr: auswuerfeln */
+	AOWGAnimal* SpawnAnimal(FName Type, const FVector& Home, int64 BornAt, const FOWGAnimalTraits* Traits = nullptr);
+	/** Rang, Koerperbau, Fell und Gebrechen eines neuen Tiers. Boost: so viel oefter ein guter Rang */
+	FOWGAnimalTraits RollTraits(const FOWGAnimalRow& Row, float Boost = 1.f) const;
+	/** Koerperbau und Fell kommen von den Eltern, manchmal auch nicht. */
+	FOWGAnimalTraits InheritTraits(const FOWGAnimalRow& Row, const AOWGAnimal& Mother, const AOWGAnimal& Father) const;
 	void RespawnAnimal(FName Type, FVector Home);
 	void ScheduleAnimalRespawn(const AOWGAnimal* Animal);
 	void ScheduleRespawn(AOWGResourceNode* Node, float Seconds);

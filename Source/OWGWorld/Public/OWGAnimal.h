@@ -2,11 +2,28 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "OWGTypes.h"
 #include "Templates/Function.h"
 #include "OWGAnimal.generated.h"
 
+class UStaticMesh;
 class UStaticMeshComponent;
 struct FOWGAnimalRow;
+struct FOWGAnimalTraitRow;
+
+/** Alle Besonderheiten eines Tiers miteinander malgenommen */
+struct FOWGAnimalFactors
+{
+	float Health = 1.f;
+	float Damage = 1.f;
+	float Speed = 1.f;
+	float Size = 1.f;
+	float Width = 1.f;
+	float Loot = 1.f;
+	float Taming = 1.f;
+	int32 Experience = 0;
+	bool bLeads = false;
+};
 
 /** Tier oder Boss. Das Verhalten folgt aus der Kategorie in Animals.json und laeuft nur auf dem Server. */
 UCLASS()
@@ -21,7 +38,17 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Nur Server, vor FinishSpawning */
-	void InitAnimal(FName InType, int64 InBornAt);
+	void InitAnimal(FName InType, int64 InBornAt, const FOWGAnimalTraits& InTraits);
+	const FOWGAnimalTraits& GetTraits() const { return Traits; }
+	/** Nur Server: etwa eine neue Narbe */
+	void SetTraits(const FOWGAnimalTraits& NewTraits);
+	const FOWGAnimalFactors& GetFactors() const { return Factors; }
+	static FOWGAnimalFactors ComputeFactors(const FOWGAnimalTraits& Traits, bool bOld);
+	/** So alt, dass die Kraefte nachlassen */
+	static bool IsOldAge(const FOWGAnimalRow& Row, int64 BornAt);
+	bool IsOld() const { return bOld; }
+	/** Nur Client: passendes Modell, sonst das gewoehnliche mit Farbe. nullptr = gibt keins */
+	static UStaticMesh* FindLook(FName Type, const FOWGAnimalTraits& Traits, bool bOld, bool bYoung, FLinearColor& OutTint);
 	/** Nur Server. true, wenn das Tier daran stirbt. Es merkt sich, wer es war. */
 	bool ApplyHit(int32 Damage, AActor* Attacker);
 	/** Nur Server: haengt fest oder taumelt */
@@ -110,6 +137,7 @@ private:
 	/** Passt Koerper und Tempo an Art und Alter an. */
 	UFUNCTION()
 	void OnRep_Type();
+	void UpdateLook(float Size, double Bottom);
 
 	UPROPERTY(ReplicatedUsing = OnRep_Type)
 	FName Type;
@@ -117,6 +145,14 @@ private:
 	/** 0 = neugeboren, 1 = ausgewachsen */
 	UPROPERTY(ReplicatedUsing = OnRep_Type)
 	float Growth = 1.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Type)
+	FOWGAnimalTraits Traits;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Type)
+	bool bOld = false;
+
+	FOWGAnimalFactors Factors;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Body;

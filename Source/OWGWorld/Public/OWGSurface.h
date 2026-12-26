@@ -25,6 +25,8 @@ namespace OWGSurface
 	OWGWORLD_API UStaticMesh* FindProp(FName Buildable, FName Epoch);
 	/** Fototextur auf einem Bauteil dieser Groesse in Metern. false = nicht importiert */
 	OWGWORLD_API bool SetWall(UPrimitiveComponent& Component, FName Surface, const FVector& Size);
+	/** Faerbt ein Modell aus Props um. Weiss = wie gemalt, ueber 1 heller */
+	OWGWORLD_API void SetTint(UPrimitiveComponent& Component, const FLinearColor& Tint);
 	/** Farbe als Hex-Wert aus den Spieldaten */
 	OWGWORLD_API void SetColor(UPrimitiveComponent& Component, const FString& Hex);
 }

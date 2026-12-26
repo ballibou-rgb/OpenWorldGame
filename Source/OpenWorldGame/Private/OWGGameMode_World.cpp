@@ -298,10 +298,12 @@ void AOWGGameMode::SpawnBuildings()
 	UpdateSupport(All);
 }
 
-AOWGAnimal* AOWGGameMode::SpawnAnimal(FName Type, const FVector& Home, int64 BornAt)
+AOWGAnimal* AOWGGameMode::SpawnAnimal(FName Type, const FVector& Home, int64 BornAt, const FOWGAnimalTraits* Traits)
 {
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
-	const float Size = Data.Find<FOWGAnimalRow>(Data.Animals, Type)->Size;
+	const FOWGAnimalRow* Row = Data.Find<FOWGAnimalRow>(Data.Animals, Type);
+	const FOWGAnimalTraits Own = Traits ? *Traits : RollTraits(*Row);
+	const float Size = Row->Size * AOWGAnimal::ComputeFactors(Own, AOWGAnimal::IsOldAge(*Row, BornAt)).Size;
 	const double HalfHeight = Size * 50.0 + 5.0;
 	// Zahme Tiere koennen auch im Keller oder Tunnel stehen, alle anderen auf dem Boden oder im Wasser.
 	const bool bUnderground = OWGLand::GetDepth(Home) > 150.0 && OWGLand::GetWaterDepth(Home.X, Home.Y) <= 0.0;
@@ -309,7 +311,7 @@ AOWGAnimal* AOWGGameMode::SpawnAnimal(FName Type, const FVector& Home, int64 Bor
 	const FTransform Transform(FVector(Home.X, Home.Y, FMath::Max(Home.Z, Lowest)));
 	AOWGAnimal* Animal = GetWorld()->SpawnActorDeferred<AOWGAnimal>(AOWGAnimal::StaticClass(), Transform, nullptr, nullptr,
 		ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
-	Animal->InitAnimal(Type, BornAt);
+	Animal->InitAnimal(Type, BornAt, Own);
 	Animal->Home = Home;
 	Animal->FinishSpawning(Transform);
 	return Animal;
@@ -356,7 +358,8 @@ void AOWGGameMode::SpawnAnimals()
 				const int32 Tile = Tiles[Random.Next(Tiles.Num())];
 				// Beim Serverstart gemischtes Alter: etwa jedes dritte Tier waechst noch.
 				const int64 GrowSeconds = int64(Row.GrowUpMinutes * 60 * OWGSettings::Get(TEXT("AnimalGrowFactor")));
-				const int64 Age = GrowSeconds > 0 ? FMath::RandRange(int64(0), GrowSeconds * 3) : 0;
+				const bool bElder = FMath::FRand() * 100.f < OWGSettings::Get(TEXT("AnimalOldShare"));
+				const int64 Age = GrowSeconds <= 0 ? 0 : bElder ? int64(GrowSeconds * (OWGSettings::Get(TEXT("AnimalOldAfter")) + 1.0)) : FMath::RandRange(int64(0), GrowSeconds * 3);
 				FVector Place;
 				const bool bAquatic = Row.Category == EOWGAnimalCategory::Aquatic;
 				if (!FindRandomPlace(Random, Tile, bAquatic ? EPlace::Water : EPlace::Land, Place))
@@ -381,7 +384,7 @@ void AOWGGameMode::SpawnAnimals()
 
 AOWGAnimal* AOWGGameMode::SpawnTamedAnimal(const FOWGTamedAnimalRecord& Record)
 {
-	AOWGAnimal* Animal = SpawnAnimal(Record.Type, Record.Location, Record.BornAt);
+	AOWGAnimal* Animal = SpawnAnimal(Record.Type, Record.Location, Record.BornAt, &Record.Traits);
 	Animal->TamedId = Record.Id;
 	Animal->OwnerCharacter = Record.Owner;
 	Animal->ProductReadyAt = Record.ProductReadyAt;
@@ -564,12 +567,13 @@ void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 	// Tragkraft: Grundwert, dazu die Stufe und das Reittier
 	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
 	const FOWGAnimalRow* Mount = Character->RiddenAnimal.IsSet() ? Data.Find<FOWGAnimalRow>(Data.Animals, Character->RiddenAnimal->Type) : nullptr;
+	const FOWGAnimalFactors MountFactors = Mount ? AOWGAnimal::ComputeFactors(Character->RiddenAnimal->Traits, AOWGAnimal::IsOldAge(*Mount, Character->RiddenAnimal->BornAt)) : FOWGAnimalFactors();
 	const AOWGPlayerController* Player = Character->GetController<AOWGPlayerController>();
 	const int32 Stage = Player && Player->ActiveCharacter.IsSet() ? Player->ActiveCharacter->Summary.Stage : 1;
 	// Ein Karren im Gepaeck haengt sich an jedes Lasttier.
 	const bool bCart = Mount && Mount->CarryBonus > 0 && Character->GetInventory()->CountItem(TEXT("Cart")) > 0;
 	Character->GetInventory()->SetCarryLimit(OWGSettings::Get(TEXT("CarryBase")) + (Stage - 1) * OWGSettings::Get(TEXT("CarryPerStage"))
-		+ GetSkillBonus(Player, TEXT("Carrying")) + (Mount ? Mount->CarryBonus : 0) + (bCart ? OWGSettings::Get(TEXT("CartCarry")) : 0.f));
+		+ GetSkillBonus(Player, TEXT("Carrying")) + (Mount ? Mount->CarryBonus * MountFactors.Damage : 0.f) + (bCart ? OWGSettings::Get(TEXT("CartCarry")) : 0.f));
 	Character->SetCart(bCart);
 	Character->SetClimbAngle(OWGSettings::Get(TEXT("ClimbAngle")) * (1.f + GetSkillBonus(Player, TEXT("Climbing"))));
 
@@ -591,7 +595,7 @@ void AOWGGameMode::UpdateMoveSpeed(AOWGCharacter* Character) const
 	}
 	else if (Mount && !bInWater)
 	{
-		Speed = Mount->Speed * Character->GetInventory()->GetSpeedFactor() * (1.f + GetSkillBonus(Player, TEXT("Riding"))) * (bCart ? OWGSettings::Get(TEXT("CartSpeed")) : 1.f);
+		Speed = Mount->Speed * MountFactors.Speed * Character->GetInventory()->GetSpeedFactor() * (1.f + GetSkillBonus(Player, TEXT("Riding"))) * (bCart ? OWGSettings::Get(TEXT("CartSpeed")) : 1.f);
 	}
 	if (HasEffect(Character, TEXT("Poisoned")))
 	{
@@ -1159,7 +1163,7 @@ void AOWGGameMode::KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal)
 {
 	const FOWGAnimalRow* Row = Animal->GetRow();
 	// Grosse Tiere geben mehr als kleine, Jungtiere weniger und anderes als ausgewachsene.
-	const int32 Count = ScaleYield(FMath::Max(1.f, Animal->GetCurrentSize() * OWGSettings::Get(TEXT("AnimalLootPerMeter"))));
+	const int32 Count = ScaleYield(FMath::Max(1.f, Animal->GetCurrentSize() * Animal->GetFactors().Loot * OWGSettings::Get(TEXT("AnimalLootPerMeter"))));
 	const TArray<FName>& Products = Animal->IsYoung() ? Row->YoungProducts : Row->Products;
 	const FGuid TamedId = Animal->TamedId;
 
@@ -1180,6 +1184,7 @@ void AOWGGameMode::KillAnimal(AOWGPlayerController* Hunter, AOWGAnimal* Animal)
 			Hunter->GetPawn<AOWGCharacter>()->DirtyAt -= OWGSettings::Get(TEXT("BloodyMinutes")) * 60.0;
 		}
 		AddLuckyFind(Hunter, Row->RandomDrops);
+		AddExperience(Hunter, Animal->GetFactors().Experience);
 		HandleStoryKill(Hunter, Animal);
 		AddProgress(Hunter, EOWGQuestType::Hunt, Animal->GetType(), 1);
 		if (Row->Category == EOWGAnimalCategory::Boss)
@@ -1228,9 +1233,9 @@ void AOWGGameMode::MountAnimal(AOWGPlayerController* Player, AOWGCharacter* Char
 	}
 	// In der Datenbank bleibt das Tier stehen, wo es war. Selbst nach einem Absturz geht es nicht verloren.
 	FOWGTamedAnimalRecord Record = MakeRecord(Animal);
-	Animal->Destroy();
-	Character->SetMount(Record.Type);
+	Character->SetMount(Record.Type, Record.Traits, Animal->IsOld());
 	Character->RiddenAnimal = MoveTemp(Record);
+	Animal->Destroy();
 	UpdateMoveSpeed(Character);
 	Player->ClientNotify(TEXT("Aufgesessen. Mit C steigst du ab."));
 }

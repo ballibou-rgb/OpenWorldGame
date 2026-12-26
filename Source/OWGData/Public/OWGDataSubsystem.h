@@ -58,6 +58,9 @@ public:
 	UPROPERTY(Transient)
 	TObjectPtr<UDataTable> Effects;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UDataTable> AnimalTraits;
+
 	/** nullptr, wenn es die ID nicht gibt */
 	template <typename RowType>
 	static const RowType* Find(const UDataTable* Table, FName Id)

@@ -3,7 +3,7 @@
 import difflib, functools, http.server, json, os, re, shutil, socket, subprocess, sys, urllib.parse, urllib.request
 from pathlib import Path
 
-from generate import DATA, EPOCHS, FIGURES, add_own_texts, base_name, load_fast, load_origins, variants
+from generate import DATA, EPOCHS, FIGURES, add_own_texts, base_name, load_fast, load_origins, variants, VARIETY
 
 HERE = Path(__file__).resolve().parent
 ROOT = DATA.parent.parent.parent
@@ -14,7 +14,7 @@ SPOKEN = {"Roman": ("rom", "roemisch", "roman"), "Medieval": ("mittelalter", "me
 GERMAN = {"Roman": "Rom", "Medieval": "Mittelalter", "Norse": "Wikinger"}
 WEB_PORT = 8190
 # Woraus 3D-Modelle entstehen: Wort des Nutzers -> Bereich
-MODELS = {"bauteile": "Buildables", "tiere": "Animals", "menschen": "People", "pflanzenmodelle": "Nature", "natur": "Nature"}
+MODELS = {"bauteile": "Buildables", "tiere": "Animals", "menschen": "People", "pflanzenmodelle": "Nature", "natur": "Nature", "vielfalt": "Variety"}
 # Was man nach "neu" noch schreiben darf -> Art in Items.json oder Reiter in Buildables.json
 GROUPS = {"waffen": ("Weapon",), "kleidung": ("Clothing",), "werkzeug": ("Tool",), "essen": ("Food",), "pflanzen": ("Crop", "Fiber", "Wood"), "medizin": ("Alchemy",),
           "tierisches": ("AnimalProduct",), "steine": ("Stone", "Ore"), "material": ("Material", "Liquid"), "werkstaetten": ("Handwerk",)}
@@ -34,10 +34,11 @@ SO GEHT'S  (immer im Ordner OpenWorldGame)
     ./grafik neu waffen         nur eine Art, auch: kleidung werkzeug essen pflanzen medizin
                                 tierisches steine material werkstaetten
     ./grafik neu tiere          Vorlagen aller Tiere malen (daraus werden 3D-Modelle)
+    ./grafik neu vielfalt       Tiere jung, alt, gescheckt, vernarbt und als Alphatier
     ./grafik neu menschen       die 12 Meister und die Zurueckgelassenen
     ./grafik neu natur          Pflanzen, Inschriften, Karren
     ./grafik neu 3d             alle 3D-Modelle, braucht vorher die Bilder
-    ./grafik neu 3d tiere       nur die Modelle der Tiere, auch: menschen natur bauteile
+    ./grafik neu 3d tiere       nur die Modelle der Tiere, auch: vielfalt menschen natur bauteile
     ./grafik neu texturen       Boeden und Waende (meist unnoetig, wir haben Fotos)
     ./grafik neu menue          Rahmen und Knoepfe der Menues
     ./grafik neu hintergruende  die drei Bilder im Hauptmenue
@@ -151,6 +152,7 @@ def load_names():
         names[section] = {name: shown[name] if name in shown else f"{shown[base_name(name)]} {GERMAN[name.rsplit('_', 1)[1]]}" for name in prompts[section]["prompts"]}
     shown = {f"Animal_{row['Name']}": row["DisplayName"] for row in json.loads((DATA / "Animals.json").read_text("utf-8"))}
     shown.update({f"Master{row['Name']}": row["DisplayName"] for row in json.loads((DATA / "Masters.json").read_text("utf-8"))})
+    shown.update({name: f"{shown[name.rpartition('_')[0]]} {VARIETY[name.rpartition('_')[2]]}" for name in prompts["Variety"]["prompts"]})
     # Weizen gibt es als Ware und als Pflanze, deshalb der Zusatz.
     shown.update({row["Name"]: row["DisplayName"] + " Modell" for row in json.loads((DATA / "ResourceNodes.json").read_text("utf-8"))}, CartModel="Karren Modell")
     for section in FIGURES:
@@ -250,7 +252,7 @@ def try_again(section, name, shown):
 
 def make(words, names):
     what = plain(words[0]) if words else ""
-    if what in ("tiere", "menschen", "natur", "pflanzenmodelle"):
+    if what in ("tiere", "menschen", "natur", "pflanzenmodelle", "vielfalt"):
         need_painting()
         paint("generate.py", MODELS[what])
         print(f"\nFERTIG GEMALT.  Ansehen: ./grafik zeigen     Danach die Modelle: ./grafik neu 3d {what}")
@@ -357,7 +359,7 @@ def state(names):
         every = [name for name in names[section] if test(name)]
         painted = sum((OUT / section / f"{n}.png").exists() for n in every)
         print(f"{title:24}{painted:>7} von {len(every):<4}{sum((icons / section / f'{n}.png').exists() for n in every):>7} von {len(every)}")
-    for title, section in (("Tiere", "Animals"), ("Menschen", "People"), ("Pflanzen und Steine", "Nature")):
+    for title, section in (("Tiere", "Animals"), ("Tiere, Spielarten", "Variety"), ("Menschen", "People"), ("Pflanzen und Steine", "Nature")):
         print(f"{title:24}{sum((OUT / section / f'{n}.png').exists() for n in names[section]):>7} von {len(names[section]):<4}     (Vorlage fuer 3D)")
     figures = {name for section in ("Buildables", *FIGURES) for name in names[section]}
     print(f"{'3D-Modelle':24}{len([p for p in (OUT / 'Modelle').glob('*.glb') if p.stem in figures]):>7}{'':9}{len(list((ROOT / 'Tools/models/bauteile').glob('*_LOD0.glb'))):>7}")

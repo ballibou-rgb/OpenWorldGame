@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int32 SchemaVersion = 16;
+	constexpr int32 SchemaVersion = 17;
 	/** Steht bei jeder neuen Welt. Erhoehen, wenn sich die Landschaft so aendert, dass alte Welten nicht mehr passen. */
 	constexpr int32 TerrainVersion = 1;
 	/** Angelegte Teile liegen in derselben Tabelle wie das Inventar, ab diesem Platz. */
@@ -220,13 +220,30 @@ bool FOWGWorldDatabase::UpgradeSchema(int32 FromVersion)
 		{
 			return false;
 		}
+		if (FromVersion < 16 && !UpgradeToVersion16())
+		{
+			return false;
+		}
+		// Version 17: Besonderheiten zahmer Tiere
+		return Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN rank TEXT NOT NULL DEFAULT 'None'"))
+			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN build TEXT NOT NULL DEFAULT 'None'"))
+			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN coat TEXT NOT NULL DEFAULT 'None'"))
+			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN mark TEXT NOT NULL DEFAULT 'None'"))
+			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN shade INTEGER NOT NULL DEFAULT 128"))
+			&& Run(TEXT("PRAGMA user_version = 17"));
+	});
+}
+
+bool FOWGWorldDatabase::UpgradeToVersion16()
+{
+	return Transaction([this]
+	{
 		// Version 16: Schloesser, Rezeptrollen, Futter, Aera
 		return Run(TEXT("ALTER TABLE building ADD COLUMN lock INTEGER NOT NULL DEFAULT 0"))
 			&& Run(TEXT("ALTER TABLE building_item ADD COLUMN note TEXT NOT NULL DEFAULT 'None'"))
 			&& Run(TEXT("ALTER TABLE inventory ADD COLUMN note TEXT NOT NULL DEFAULT 'None'"))
 			&& Run(TEXT("ALTER TABLE tamed_animal ADD COLUMN fed_until INTEGER NOT NULL DEFAULT 0"))
-			&& Run(TEXT("ALTER TABLE world_info ADD COLUMN era INTEGER NOT NULL DEFAULT 0"))
-			&& Run(TEXT("PRAGMA user_version = 16"));
+			&& Run(TEXT("ALTER TABLE world_info ADD COLUMN era INTEGER NOT NULL DEFAULT 0"));
 	});
 }
 
@@ -712,14 +729,15 @@ bool FOWGWorldDatabase::DeleteBuilding(const FGuid& Id)
 
 bool FOWGWorldDatabase::SaveAnimal(const FOWGTamedAnimalRecord& Record)
 {
-	return Run(TEXT("INSERT OR REPLACE INTO tamed_animal (id, type, owner, x, y, z, product_ready_at, born_at, following, fed_until) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"),
+	return Run(TEXT("INSERT OR REPLACE INTO tamed_animal (id, type, owner, x, y, z, product_ready_at, born_at, following, fed_until, rank, build, coat, mark, shade) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"),
 		Record.Id.ToString(), Record.Type.ToString(), Record.Owner.ToString(),
-		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.ProductReadyAt, Record.BornAt, int32(Record.bFollowing), Record.FedUntil);
+		double(Record.Location.X), double(Record.Location.Y), double(Record.Location.Z), Record.ProductReadyAt, Record.BornAt, int32(Record.bFollowing), Record.FedUntil,
+		Record.Traits.Rank.ToString(), Record.Traits.Build.ToString(), Record.Traits.Coat.ToString(), Record.Traits.Mark.ToString(), int32(Record.Traits.Shade));
 }
 
 bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
 {
-	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, type, owner, x, y, z, product_ready_at, born_at, following, fed_until FROM tamed_animal"));
+	FSQLitePreparedStatement Statement = Prepare(TEXT("SELECT id, type, owner, x, y, z, product_ready_at, born_at, following, fed_until, rank, build, coat, mark, shade FROM tamed_animal"));
 	return ReadRows(Statement, [&]
 	{
 		FOWGTamedAnimalRecord& Record = Out.AddDefaulted_GetRef();
@@ -731,6 +749,11 @@ bool FOWGWorldDatabase::LoadAnimals(TArray<FOWGTamedAnimalRecord>& Out)
 		Record.BornAt = ReadInt64(Statement, 7);
 		Record.bFollowing = ReadInt(Statement, 8) != 0;
 		Record.FedUntil = ReadInt64(Statement, 9);
+		Record.Traits.Rank = ReadName(Statement, 10);
+		Record.Traits.Build = ReadName(Statement, 11);
+		Record.Traits.Coat = ReadName(Statement, 12);
+		Record.Traits.Mark = ReadName(Statement, 13);
+		Record.Traits.Shade = uint8(ReadInt(Statement, 14));
 	});
 }
 

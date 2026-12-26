@@ -52,6 +52,8 @@ void AOWGAnimal::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AOWGAnimal, Type);
 	DOREPLIFETIME(AOWGAnimal, Growth);
+	DOREPLIFETIME(AOWGAnimal, Traits);
+	DOREPLIFETIME(AOWGAnimal, bOld);
 }
 
 const FOWGAnimalRow* AOWGAnimal::GetRow() const
@@ -60,10 +62,52 @@ const FOWGAnimalRow* AOWGAnimal::GetRow() const
 	return Data.Find<FOWGAnimalRow>(Data.Animals, Type);
 }
 
-void AOWGAnimal::InitAnimal(FName InType, int64 InBornAt)
+FOWGAnimalFactors AOWGAnimal::ComputeFactors(const FOWGAnimalTraits& Traits, bool bOld)
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	FOWGAnimalFactors Result;
+	for (const FName Id : { Traits.Rank, Traits.Build, Traits.Coat, Traits.Mark, bOld ? FName(TEXT("Old")) : FName() })
+	{
+		if (const FOWGAnimalTraitRow* Row = Id.IsNone() ? nullptr : Data.Find<FOWGAnimalTraitRow>(Data.AnimalTraits, Id))
+		{
+			Result.Health *= Row->Health;
+			Result.Damage *= Row->Damage;
+			Result.Speed *= Row->Speed;
+			Result.Size *= Row->Size;
+			Result.Width *= Row->Width;
+			Result.Loot *= Row->Loot;
+			Result.Taming *= Row->Taming;
+			Result.Experience += Row->Experience;
+			Result.bLeads |= Row->bLeads;
+		}
+	}
+	return Result;
+}
+
+bool AOWGAnimal::IsOldAge(const FOWGAnimalRow& Row, int64 BornAt)
+{
+	// BornAt 0 stammt aus alten Spielstaenden und heisst nur: ausgewachsen.
+	const double GrowSeconds = Row.GrowUpMinutes * 60.0 * OWGSettings::Get(TEXT("AnimalGrowFactor"));
+	return GrowSeconds > 0.0 && BornAt > 0 && double(FDateTime::UtcNow().ToUnixTimestamp() - BornAt) > GrowSeconds * OWGSettings::Get(TEXT("AnimalOldAfter"));
+}
+
+void AOWGAnimal::SetTraits(const FOWGAnimalTraits& NewTraits)
+{
+	const float OldSize = GetCurrentSize();
+	Traits = NewTraits;
+	Factors = ComputeFactors(Traits, bOld);
+	Health = FMath::Min(Health, GetMaxHealth());
+	AddActorWorldOffset(FVector(0.0, 0.0, FMath::Max(0.0, (GetCurrentSize() - OldSize) * 50.0)));
+	OnRep_Type();
+}
+
+void AOWGAnimal::InitAnimal(FName InType, int64 InBornAt, const FOWGAnimalTraits& InTraits)
 {
 	Type = InType;
 	BornAt = InBornAt;
+	Traits = InTraits;
+	bOld = IsOldAge(*GetRow(), BornAt);
+	Factors = ComputeFactors(Traits, bOld);
 	Growth = 0.f;
 	UpdateGrowth();
 	Health = GetMaxHealth();
@@ -75,6 +119,11 @@ void AOWGAnimal::UpdateGrowth()
 	const float GrowSeconds = GetRow()->GrowUpMinutes * 60.f * OWGSettings::Get(TEXT("AnimalGrowFactor"));
 	const float Age = float(FDateTime::UtcNow().ToUnixTimestamp() - BornAt);
 	const float NewGrowth = GrowSeconds > 0.f ? FMath::Clamp(Age / GrowSeconds, 0.f, 1.f) : 1.f;
+	if (const bool bNowOld = IsOldAge(*GetRow(), BornAt); bNowOld != bOld)
+	{
+		bOld = bNowOld;
+		SetTraits(Traits);
+	}
 	if (NewGrowth == Growth)
 	{
 		return;
@@ -94,13 +143,13 @@ void AOWGAnimal::UpdateGrowth()
 float AOWGAnimal::GetCurrentSize() const
 {
 	const float BirthSize = OWGSettings::Get(TEXT("AnimalBirthSize"));
-	return GetRow()->Size * (BirthSize + (1.f - BirthSize) * Growth);
+	return GetRow()->Size * Factors.Size * (BirthSize + (1.f - BirthSize) * Growth);
 }
 
 int32 AOWGAnimal::GetMaxHealth() const
 {
 	const FOWGAnimalRow* Row = GetRow();
-	return FMath::Max(1, FMath::RoundToInt32(Row->Health * GetCurrentSize() / Row->Size));
+	return FMath::Max(1, FMath::RoundToInt32(Row->Health * Factors.Health * GetCurrentSize() / Row->Size));
 }
 
 bool AOWGAnimal::IsYoung() const
@@ -110,7 +159,17 @@ bool AOWGAnimal::IsYoung() const
 
 FString AOWGAnimal::GetDisplayName() const
 {
-	return IsYoung() ? GetRow()->DisplayName + TEXT(" (Jungtier)") : GetRow()->DisplayName;
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	FString Extra = IsYoung() ? TEXT("Jungtier") : TEXT("");
+	for (const FName Id : { Traits.Rank, bOld ? FName(TEXT("Old")) : FName(), Traits.Build, Traits.Coat, Traits.Mark })
+	{
+		const FOWGAnimalTraitRow* Row = Id.IsNone() ? nullptr : Data.Find<FOWGAnimalTraitRow>(Data.AnimalTraits, Id);
+		if (Row && !Row->DisplayName.IsEmpty())
+		{
+			Extra += (Extra.IsEmpty() ? TEXT("") : TEXT(", ")) + Row->DisplayName;
+		}
+	}
+	return Extra.IsEmpty() ? GetRow()->DisplayName : FString::Printf(TEXT("%s (%s)"), *GetRow()->DisplayName, *Extra);
 }
 
 void AOWGAnimal::OnRep_Type()
@@ -121,16 +180,17 @@ void AOWGAnimal::OnRep_Type()
 		return;
 	}
 
+	Factors = ComputeFactors(Traits, bOld); // Der Client rechnet dasselbe wie der Server.
 	const float Size = GetCurrentSize();
 	const float HalfHeight = Size * 50.f;
 	GetCapsuleComponent()->SetCapsuleSize(HalfHeight * 0.8f, HalfHeight);
-	Body->SetRelativeScale3D(FVector(Size * 1.4f, Size * 0.7f, Size));
-	GetCharacterMovement()->MaxWalkSpeed = Row->Speed;
+	Body->SetRelativeScale3D(FVector(Size * 1.4f, Size * 0.7f * Factors.Width, Size));
+	GetCharacterMovement()->MaxWalkSpeed = Row->Speed * Factors.Speed;
 	if (Row->FlyHeight > 0.f)
 	{
 		GetCharacterMovement()->DefaultLandMovementMode = MOVE_Flying;
 		GetCharacterMovement()->SetMovementMode(MOVE_Flying);
-		GetCharacterMovement()->MaxFlySpeed = Row->Speed;
+		GetCharacterMovement()->MaxFlySpeed = Row->Speed * Factors.Speed;
 	}
 	// Wassertiere stehen auf der Schwimmhoehe, zu sehen ist nur der Ruecken.
 	const double Sunk = Row->Category == EOWGAnimalCategory::Aquatic ? FMath::Max(0.0, Size * 70.0 - OWGLand::SwimDepth) : 0.0;
@@ -139,17 +199,59 @@ void AOWGAnimal::OnRep_Type()
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		OWGSurface::SetColor(*Body, Row->Color);
-		// Das Modell ist so gross wie ein ausgewachsenes Tier und steht auf seinem Nullpunkt.
-		if (UStaticMesh* Model = OWGSurface::FindProp(FName(*(TEXT("Animal_") + Type.ToString())), FName()))
-		{
-			const double Share = Size / FMath::Max(0.01f, Row->Size);
-			Look->SetStaticMesh(Model);
-			Look->SetRelativeScale3D(FVector(Share, Share, Share));
-			Look->SetRelativeLocation(FVector(0.0, 0.0, -HalfHeight - Sunk));
-			Look->SetVisibility(true);
-			Body->SetVisibility(false);
-		}
+		UpdateLook(Size, -HalfHeight - Sunk);
 	}
+}
+
+UStaticMesh* AOWGAnimal::FindLook(FName Type, const FOWGAnimalTraits& Traits, bool bOld, bool bYoung, FLinearColor& OutTint)
+{
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FString Base = TEXT("Animal_") + Type.ToString();
+	auto GetTrait = [&](FName Id) { return Id.IsNone() ? nullptr : Data.Find<FOWGAnimalTraitRow>(Data.AnimalTraits, Id); };
+	auto FindOwn = [&](FName Ending) { return Ending.IsNone() ? nullptr : OWGSurface::FindProp(FName(*(Base + TEXT("_") + Ending.ToString())), FName()); };
+
+	// Was am meisten auffaellt, geht vor. Fehlt das Modell, kommt das naechste, zuletzt das gewoehnliche.
+	UStaticMesh* Model = bYoung ? FindOwn(TEXT("Young")) : nullptr;
+	const FName Order[] = { Traits.Rank, Traits.Mark, bOld ? FName(TEXT("Old")) : FName(), Traits.Coat };
+	const FOWGAnimalTraitRow* Coat = GetTrait(Traits.Coat);
+	bool bOwnCoat = false;
+	for (int32 Index = 0; Index < 4 && !Model && !bYoung; ++Index)
+	{
+		const FOWGAnimalTraitRow* Row = GetTrait(Order[Index]);
+		Model = Row ? FindOwn(Row->Model) : nullptr;
+		bOwnCoat = Model && Row == Coat;
+	}
+	Model = Model ? Model : OWGSurface::FindProp(FName(*Base), FName());
+
+	// Keine zwei sind genau gleich: bis zu 15 Prozent heller oder dunkler, etwas waermer oder kuehler
+	const float Shade = (float(Traits.Shade) - 128.f) / 128.f;
+	const float Warm = (float(Traits.Shade % 16) - 7.5f) / 7.5f * 0.05f;
+	const FLinearColor Tint = Coat && !bOwnCoat && !Coat->Tint.IsEmpty() ? FLinearColor(FColor::FromHex(Coat->Tint)) : FLinearColor(1.f, 1.f, 1.f);
+	const float Light = (1.f + Shade * 0.15f) * (Coat && !bOwnCoat ? Coat->Brightness : 1.f);
+	OutTint = FLinearColor(Tint.R * Light * (1.f + Warm), Tint.G * Light, Tint.B * Light * (1.f - Warm));
+	return Model;
+}
+
+void AOWGAnimal::UpdateLook(float Size, double Bottom)
+{
+	FLinearColor Tint = FLinearColor::White;
+	UStaticMesh* Model = FindLook(Type, Traits, bOld, IsYoung(), Tint);
+	Look->SetVisibility(Model != nullptr);
+	Body->SetVisibility(Model == nullptr);
+	if (!Model)
+	{
+		return;
+	}
+	if (Look->GetStaticMesh() != Model)
+	{
+		Look->EmptyOverrideMaterials();
+		Look->SetStaticMesh(Model);
+	}
+	// Das Modell ist so gross wie ein ausgewachsenes Tier und steht auf seinem Nullpunkt.
+	const double Share = Size / FMath::Max(0.01f, GetRow()->Size);
+	Look->SetRelativeScale3D(FVector(Share, Share * Factors.Width, Share));
+	Look->SetRelativeLocation(FVector(0.0, 0.0, Bottom));
+	OWGSurface::SetTint(*Look, Tint);
 }
 
 double AOWGAnimal::GetTimeNow() const
@@ -186,8 +288,8 @@ void AOWGAnimal::Assist(AActor* Target)
 
 int32 AOWGAnimal::GetStrikeDamage() const
 {
-	const int32 Own = GetRow()->Damage;
-	return IsTamed() ? FMath::Max(Own, FMath::RoundToInt32(GetCurrentSize() * OWGSettings::Get(TEXT("PetDamagePerMeter")))) : Own;
+	const int32 Own = FMath::RoundToInt32(GetRow()->Damage * Factors.Damage);
+	return IsTamed() ? FMath::Max(Own, FMath::RoundToInt32(GetCurrentSize() * Factors.Damage * OWGSettings::Get(TEXT("PetDamagePerMeter")))) : Own;
 }
 
 APawn* AOWGAnimal::FindNearestPlayer(double& OutDistance) const
@@ -244,7 +346,7 @@ void AOWGAnimal::FollowOwner(const APawn& OwnerPawn)
 	const FVector ToOwner = OwnerPawn.GetActorLocation() - GetActorLocation();
 	Home = OwnerPawn.GetActorLocation();
 	// Auch ein langsames Tier haelt mit seinem Menschen Schritt.
-	GetCharacterMovement()->MaxWalkSpeed = FMath::Max(GetRow()->Speed, OWGSettings::Get(TEXT("WalkSpeed")) * 1.1f);
+	GetCharacterMovement()->MaxWalkSpeed = FMath::Max(GetRow()->Speed * Factors.Speed, OWGSettings::Get(TEXT("WalkSpeed")) * 1.1f);
 	if (ToOwner.Size() > LostDistance)
 	{
 		// Zu weit zurueckgeblieben, etwa an einem Fluss oder im Tunnel: aufschliessen.
@@ -385,7 +487,7 @@ void AOWGAnimal::Tick(float DeltaSeconds)
 		return;
 	}
 
-	if (Growth < 1.f && GetWorld()->GetTimeSeconds() >= NextGrowthCheck)
+	if (GetRow()->GrowUpMinutes > 0 && GetWorld()->GetTimeSeconds() >= NextGrowthCheck)
 	{
 		NextGrowthCheck = GetWorld()->GetTimeSeconds() + 60.0;
 		UpdateGrowth();

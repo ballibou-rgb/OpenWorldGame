@@ -377,6 +377,30 @@ struct OWGCORE_API FOWGDig
 	double GetRadius() const { return Radius * Step; }
 };
 
+/** Was ein Tier von seinen Artgenossen unterscheidet. IDs aus AnimalTraits.json, None = gewoehnlich */
+USTRUCT()
+struct OWGCORE_API FOWGAnimalTraits
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName Rank;
+
+	UPROPERTY()
+	FName Build;
+
+	UPROPERTY()
+	FName Coat;
+
+	/** Narben und Gebrechen */
+	UPROPERTY()
+	FName Mark;
+
+	/** Kleine Abweichung der Farbe, 128 = keine */
+	UPROPERTY()
+	uint8 Shade = 128;
+};
+
 /** Ein gezaehmtes Tier. Wilde Tiere werden nicht gespeichert. */
 struct FOWGTamedAnimalRecord
 {
@@ -391,6 +415,7 @@ struct FOWGTamedAnimalRecord
 	bool bFollowing = false;
 	/** Bis dahin satt. Nur satte Tiere geben etwas und bekommen Nachwuchs. */
 	int64 FedUntil = 0;
+	FOWGAnimalTraits Traits;
 };
 
 /** Vollstaendiger Spielstand eines Charakters. Verlaesst den Server nie. */

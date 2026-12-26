@@ -250,7 +250,7 @@ void AOWGGameMode::HandleAlert(AOWGAnimal& Animal, AActor& Target)
 	{
 		for (TActorIterator<AOWGAnimal> It(GetWorld()); It; ++It)
 		{
-			if (*It != &Animal && It->GetType() == Animal.GetType() && !It->IsTamed() && !It->IsYoung() && FVector::Dist(It->GetActorLocation(), Location) < Earshot)
+			if (*It != &Animal && It->GetType() == Animal.GetType() && !It->IsTamed() && !It->IsYoung() && FVector::Dist(It->GetActorLocation(), Location) < Earshot * (Animal.GetFactors().bLeads ? 2.0 : 1.0))
 			{
 				It->Join(&Target);
 			}
@@ -283,12 +283,13 @@ void AOWGGameMode::HandleStoryKill(AOWGPlayerController* Hunter, const AOWGAnima
 	}
 	else if (Row->bPack)
 	{
-		// Faellt einer, verlieren die anderen manchmal den Mut.
+		// Faellt einer, verlieren die anderen manchmal den Mut. Faellt das Alphatier, fliehen alle.
+		const bool bLeader = Animal->GetFactors().bLeads;
 		for (TActorIterator<AOWGAnimal> It(GetWorld()); It; ++It)
 		{
-			if (*It != Animal && It->GetType() == Animal->GetType() && !It->IsTamed() && FVector::Dist(It->GetActorLocation(), Animal->GetActorLocation()) < 2500.0 && FMath::RandBool())
+			if (*It != Animal && It->GetType() == Animal->GetType() && !It->IsTamed() && FVector::Dist(It->GetActorLocation(), Animal->GetActorLocation()) < (bLeader ? 6000.0 : 2500.0) && (bLeader || FMath::RandBool()))
 			{
-				It->Scare(20.0);
+				It->Scare(bLeader ? 60.0 : 20.0);
 			}
 		}
 	}

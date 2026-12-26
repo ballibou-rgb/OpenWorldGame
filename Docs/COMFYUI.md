@@ -298,7 +298,7 @@ Wände, Böden, Dächer, Türen und Boote bekommen mit Absicht keine: Sie müsse
 Zweiter Versuch: `modelle.py --only Chest --variants 2`, das beste in `Chest.glb` umbenennen.
 
 ### D3b. Tiere, Menschen, Pflanzen
-Sie haben eigene Bereiche in `prompts.json`: `Animals` (94), `People` (12 Meister und 3 Zurückgelassene), `Nature` (Pflanzen, Inschriften, Karren). Erst malen, dann Modelle:
+Sie haben eigene Bereiche in `prompts.json`: `Animals` (94), `Variety` (236 Spielarten davon), `People` (12 Meister und 3 Zurückgelassene), `Nature` (Pflanzen, Inschriften, Karren). Erst malen, dann Modelle:
 
 ```bash
 Tools/comfyui/generate.py Animals People Nature

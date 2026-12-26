@@ -20,6 +20,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Net/UnrealNetwork.h"
+#include "OWGAnimal.h"
 #include "OWGBiomeMap.h"
 #include "OWGDataRows.h"
 #include "OWGDataSubsystem.h"
@@ -246,6 +247,8 @@ void AOWGCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AOWGCharacter, Epoch);
 	DOREPLIFETIME(AOWGCharacter, bFemale);
 	DOREPLIFETIME(AOWGCharacter, Mount);
+	DOREPLIFETIME(AOWGCharacter, MountTraits);
+	DOREPLIFETIME(AOWGCharacter, bMountOld);
 	DOREPLIFETIME(AOWGCharacter, MoveSpeed);
 	DOREPLIFETIME(AOWGCharacter, ClimbAngle);
 	DOREPLIFETIME(AOWGCharacter, bHasCart);
@@ -259,9 +262,11 @@ void AOWGCharacter::SetIdentity(const FOWGCharacterSummary& Summary)
 	OnRep_Appearance();
 }
 
-void AOWGCharacter::SetMount(FName MountId)
+void AOWGCharacter::SetMount(FName MountId, const FOWGAnimalTraits& Traits, bool bOld)
 {
 	Mount = MountId;
+	MountTraits = Traits;
+	bMountOld = bOld;
 	OnRep_Appearance();
 }
 
@@ -318,16 +323,22 @@ void AOWGCharacter::OnRep_Appearance()
 	{
 		MountMesh->SetRelativeScale3D(MountSize);
 		MountMesh->SetRelativeLocation(FVector(0.0, 0.0, MountSize.Z * 50.0 - 90.0));
-		UStaticMesh* Model = bBoat ? nullptr : OWGSurface::FindProp(FName(*(TEXT("Animal_") + Mount.ToString())), FName());
+		FLinearColor Tint = FLinearColor::White;
+		UStaticMesh* Model = bBoat ? nullptr : AOWGAnimal::FindLook(Mount, MountTraits, bMountOld, /*bYoung*/ false, Tint);
+		const FOWGAnimalFactors Factors = AOWGAnimal::ComputeFactors(MountTraits, bMountOld);
 		if (Model)
 		{
 			// Modelle stehen auf ihrem Nullpunkt und haben schon die richtige Groesse.
-			MountMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+			MountMesh->SetRelativeScale3D(FVector(Factors.Size, Factors.Size * Factors.Width, Factors.Size));
 			MountMesh->SetRelativeLocation(FVector(0.0, 0.0, -90.0));
 		}
 		MountMesh->EmptyOverrideMaterials();
 		MountMesh->SetStaticMesh(Model ? Model : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-		if (!Model)
+		if (Model)
+		{
+			OWGSurface::SetTint(*MountMesh, Tint);
+		}
+		else
 		{
 			OWGSurface::SetColor(*MountMesh, MountColor);
 		}

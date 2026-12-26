@@ -254,6 +254,17 @@ void AOWGGameMode::HitAnimal(AOWGAnimal* Animal, const FOWGHit& Hit)
 		KillAnimal(Rewarded && Rewarded->GetPawn() ? Rewarded : nullptr, Animal);
 		return;
 	}
+	// Wer knapp ueberlebt, traegt manchmal eine Narbe davon.
+	const UOWGDataSubsystem& Data = UOWGDataSubsystem::Get();
+	const FOWGAnimalTraitRow* Scar = Data.Find<FOWGAnimalTraitRow>(Data.AnimalTraits, TEXT("Scarred"));
+	FOWGAnimalTraits Traits = Animal->GetTraits();
+	if (Animal->IsTamed() && Traits.Mark.IsNone() && Scar && Row->Size >= Scar->MinSize && Animal->GetHealth() < Animal->GetMaxHealth() * 0.2f && FMath::FRand() * 100.f < OWGSettings::Get(TEXT("ScarChance")))
+	{
+		Traits.Mark = TEXT("Scarred");
+		Animal->SetTraits(Traits);
+		Database.SaveAnimal(MakeRecord(Animal));
+		NotifyParty(GetPartyOf(Animal->OwnerCharacter), FString::Printf(TEXT("%s hat eine Narbe fürs Leben davongetragen."), *Animal->GetRow()->DisplayName), /*bRemember*/ true);
+	}
 	if (Player)
 	{
 		Player->ClientNotify(FString::Printf(TEXT("%s: %d / %d%s"), *Animal->GetDisplayName(), Animal->GetHealth(), Animal->GetMaxHealth(), Note));
@@ -456,6 +467,7 @@ FOWGTamedAnimalRecord AOWGGameMode::MakeRecord(const AOWGAnimal* Animal) const
 	Record.BornAt = Animal->GetBornAt();
 	Record.bFollowing = Animal->bFollowing;
 	Record.FedUntil = Animal->FedUntil;
+	Record.Traits = Animal->GetTraits();
 	return Record;
 }
 
@@ -500,7 +512,7 @@ void AOWGGameMode::FeedWildAnimal(AOWGPlayerController* Player, AOWGCharacter* C
 
 	Character->GetInventory()->RemoveItems({ { Item, 1 } });
 	Animal->NextFeedTime = Now + OWGSettings::Get(TEXT("FeedPause"));
-	Animal->GainTrust(100.f / FMath::Max(1, Row->TameEffort) * (Animal->IsYoung() ? OWGSettings::Get(TEXT("YoungTrustFactor")) : 1.f) * (1.f + GetSkillBonus(Player, TEXT("Taming")) + GetSkillBonus(Player, TEXT("Breeder")) + (Item == TEXT("AnimalFeed") ? 1.f : 0.f)));
+	Animal->GainTrust(100.f / FMath::Max(1, Row->TameEffort) / Animal->GetFactors().Taming * (Animal->IsYoung() ? OWGSettings::Get(TEXT("YoungTrustFactor")) : 1.f) * (1.f + GetSkillBonus(Player, TEXT("Taming")) + GetSkillBonus(Player, TEXT("Breeder")) + (Item == TEXT("AnimalFeed") ? 1.f : 0.f)));
 	TrainSkill(Player, TEXT("Taming"));
 	TrainSkill(Player, TEXT("Breeder"));
 	if (Animal->Trust < 99.5f)

@@ -972,3 +972,79 @@ struct OWGDATA_API FOWGEffectRow : public FTableRowBase
 	UPROPERTY()
 	bool bGood = false;
 };
+
+UENUM()
+enum class EOWGTraitKind : uint8
+{
+	Rank,
+	Build,
+	Coat,
+	Mark,
+	Age
+};
+
+/** Besonderheit eines einzelnen Tiers. Alle Faktoren: 1 = wie die Art in Animals.json */
+USTRUCT()
+struct OWGDATA_API FOWGAnimalTraitRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** Je Art hat ein Tier hoechstens eine, Age nur "Old" */
+	UPROPERTY()
+	EOWGTraitKind Kind = EOWGTraitKind::Rank;
+
+	/** Steht in Klammern hinter dem Namen, leer = wird nicht genannt */
+	UPROPERTY()
+	FString DisplayName;
+
+	/** So viel Prozent der Tiere haben sie */
+	UPROPERTY()
+	float Chance = 0.f;
+
+	/** Nur Tiere ab dieser Hoehe in Metern */
+	UPROPERTY()
+	float MinSize = 0.f;
+
+	UPROPERTY()
+	float Health = 1.f;
+
+	UPROPERTY()
+	float Damage = 1.f;
+
+	UPROPERTY()
+	float Speed = 1.f;
+
+	UPROPERTY()
+	float Size = 1.f;
+
+	/** Breite des Koerpers, nur Aussehen */
+	UPROPERTY()
+	float Width = 1.f;
+
+	UPROPERTY()
+	float Loot = 1.f;
+
+	/** So viel schwerer zu zaehmen */
+	UPROPERTY()
+	float Taming = 1.f;
+
+	/** Zusaetzliche Erfahrung fuer den Jaeger */
+	UPROPERTY()
+	int32 Experience = 0;
+
+	/** Fuehrt das Rudel: ruft es von weiter her, und faellt er, fliehen alle */
+	UPROPERTY()
+	bool bLeads = false;
+
+	/** Endung des eigenen Modells, etwa Scarred fuer Animal_Wolf_Scarred. None = keins */
+	UPROPERTY()
+	FName Model;
+
+	/** Faerbt das gewoehnliche Modell, solange es kein eigenes gibt */
+	UPROPERTY()
+	FString Tint;
+
+	/** Helligkeit der Farbe, ueber 1 wird es heller als das Bild */
+	UPROPERTY()
+	float Brightness = 1.f;
+};

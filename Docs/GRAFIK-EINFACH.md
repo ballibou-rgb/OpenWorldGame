@@ -73,6 +73,14 @@ Fertig geschaut? **Strg+C** drücken. Gefällt dir etwas nicht: weiter unten bei
 ./grafik neu natur
 ```
 
+**Spielarten der Tiere** (Jungtier, Alt, zwei andere Felle, Narben, Alpha), 236 Bilder, rund anderthalb Stunden:
+
+```bash
+./grafik neu vielfalt
+```
+
+Einzeln heißen sie `Wolf Jungtier`, `Wolf Alt`, `Wolf Fell A`, `Wolf Fell B`, `Wolf Narben`, `Wolf Alpha`, also zum Beispiel `./grafik versuch Wolf Alpha`.
+
 Wieder **ansehen**. Wichtig: Das Tier muss **ganz** zu sehen sein, mit allen Beinen. Fehlt etwas: `./grafik versuch Wolf`, dann `./grafik nimm Wolf 3`.
 
 **3. 3D-Modelle machen** (erst wenn die Bilder gut sind, denn daraus entstehen sie)
@@ -83,7 +91,7 @@ Zuerst **eines zur Probe**, das zeigt auch, wie lange deine Karte braucht:
 ./grafik 3d Wolf
 ```
 
-Gut geworden? Dann alle. Das sind 237 Modelle und dauert **mehr als einen Tag**. Du darfst jederzeit abbrechen und später weitermachen:
+Gut geworden? Dann alle. Das sind 473 Modelle und dauert **mehrere Tage**. Du darfst jederzeit abbrechen und später weitermachen:
 
 ```bash
 ./grafik neu 3d
@@ -126,7 +134,7 @@ Malt nur, was noch fehlt. **Abgebrochen? Einfach denselben Befehl noch einmal.**
 | nur eine Art | `./grafik neu waffen`, ebenso `kleidung`, `werkzeug`, `essen`, `pflanzen`, `medizin`, `tierisches`, `steine`, `material`, `werkstaetten` |
 | nur 3D-Modelle | `./grafik neu 3d` |
 | Bilder der Tiere, Menschen, Pflanzen | `./grafik neu tiere`, `./grafik neu menschen`, `./grafik neu natur` |
-| nur die 3D-Modelle davon | `./grafik neu 3d tiere`, ebenso `menschen`, `natur`, `bauteile` |
+| nur die 3D-Modelle davon | `./grafik neu 3d tiere`, ebenso `vielfalt`, `menschen`, `natur`, `bauteile` |
 | Rahmen und Knöpfe | `./grafik neu menue` |
 | die Bilder im Hauptmenü | `./grafik neu hintergruende` |
 | Böden und Wände | `./grafik neu texturen` (meist unnötig, wir haben echte Fotos) |

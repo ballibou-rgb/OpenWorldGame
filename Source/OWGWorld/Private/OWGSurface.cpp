@@ -122,6 +122,21 @@ UMaterialInterface* OWGSurface::MakeWater(UObject& Owner)
 	return Water ? Water : MakeGround(Owner, FName(), FLinearColor(0.02f, 0.10f, 0.16f));
 }
 
+void OWGSurface::SetTint(UPrimitiveComponent& Component, const FLinearColor& Tint)
+{
+	UMaterialInterface* Base = IsRunningDedicatedServer() ? nullptr : Component.GetMaterial(0);
+	if (Base)
+	{
+		UMaterialInstanceDynamic* Material = Cast<UMaterialInstanceDynamic>(Base);
+		if (!Material)
+		{
+			Material = UMaterialInstanceDynamic::Create(Base, &Component);
+			Component.SetMaterial(0, Material);
+		}
+		Material->SetVectorParameterValue(TEXT("Tint"), Tint);
+	}
+}
+
 void OWGSurface::SetColor(UPrimitiveComponent& Component, const FString& Hex)
 {
 	SetColor(Component, FLinearColor(FColor::FromHex(Hex)));

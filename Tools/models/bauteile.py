@@ -27,6 +27,7 @@ TEXTURE_SIZE = 1024
 EPOCHS = ("Roman", "Medieval", "Norse")
 # Laenge in Metern, wo die uebliche Rechnung nicht passt. Sonst ist ein Tier anderthalbmal so lang wie seine Hoehe in Animals.json.
 LENGTHS = {"Animal_Bee": 0.6, "Animal_Whale": 9.0, "Animal_Orca": 5.5, "Animal_Shark": 3.2, "Animal_Dolphin": 2.4, "Animal_Ostrich": 2.2, "Animal_WaspNest": 0.4, "Animal_Crocodile": 3.0}
+VARIETY = ("Young", "Old", "CoatA", "CoatB", "Scarred", "Alpha")  # alle so gross wie das erwachsene Tier, das Spiel macht sie kleiner oder groesser
 
 
 def load_rows():
@@ -37,6 +38,7 @@ def load_rows():
     for row in read("Animals"):
         name = f"Animal_{row['Name']}"
         rows[name] = {"height": row["Size"]} if row["bHuman"] else {"length": LENGTHS.get(name, row["Size"] * 1.5)}
+    rows.update({f"{name}_{kind}": row for name, row in list(rows.items()) if name.startswith("Animal_") for kind in VARIETY})
     rows.update({f"Master{row['Name']}": {"height": 1.8} for row in read("Masters")})
     rows.update({row["Name"]: {"height": row["LookHeight"] or row["Height"]} for row in read("ResourceNodes")})
     rows["CartModel"] = {"length": 3.0}

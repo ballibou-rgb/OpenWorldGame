@@ -21,7 +21,9 @@ DATA = HERE.parent.parent / "Content/OWG/Data"
 FAST_LORA = "sdxl_lightning_4step_lora.safetensors"
 EPOCHS = ("Roman", "Medieval", "Norse")
 # Diese Bilder sind nur Vorlagen fuer 3D-Modelle, als Symbole braucht sie niemand.
-FIGURES = ("Animals", "People", "Nature")
+FIGURES = ("Animals", "People", "Nature", "Variety")
+# Spielarten eines Tiers: Endung des Modells -> Zusatz zum Namen. Die Endungen stehen in AnimalTraits.json unter Model, dazu das Jungtier
+VARIETY = {"Young": "Jungtier", "Old": "Alt", "CoatA": "Fell A", "CoatB": "Fell B", "Scarred": "Narben", "Alpha": "Alpha"}
 PART_DEFAULTS = {"brightness": 1.0, "tint": "FFFFFF", "tint_strength": 0.0, "glow": "", "pressed": False, "rivets": False}
 
 
@@ -58,6 +60,11 @@ def check(prompts):
         if diff:
             ok = False
             print(f"Tiere, Menschen, Pflanzen: {text}: {', '.join(sorted(diff))}")
+    endings = {row["Model"] for row in json.loads((DATA / "AnimalTraits.json").read_text(encoding="utf-8"))} - {"None"} | {"Young"}
+    wrong = sorted(n for n in prompts["Variety"]["prompts"] if n.rpartition("_")[0] not in animals or n.rpartition("_")[2] not in endings)
+    if wrong or endings != set(VARIETY):
+        ok = False
+        print(f"Spielarten passen nicht zu den Tieren oder zu AnimalTraits.json: {', '.join(wrong) or sorted(endings ^ set(VARIETY))}")
     print("Prompts vollstaendig" if ok else "Prompts unvollstaendig")
     return ok
 

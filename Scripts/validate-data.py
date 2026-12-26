@@ -10,7 +10,7 @@ STRUCTS = {"Biomes": "FOWGBiomeRow", "Items": "FOWGItemRow", "Animals": "FOWGAni
            "Epochs": "FOWGEpochRow", "ResourceNodes": "FOWGResourceNodeRow",
            "Recipes": "FOWGRecipeRow", "Buildables": "FOWGBuildableRow", "Quests": "FOWGQuestRow",
            "Settings": "FOWGSettingRow", "Skills": "FOWGSkillRow",
-           "Texts": "FOWGTextRow", "Masters": "FOWGMasterRow", "Effects": "FOWGEffectRow"}
+           "Texts": "FOWGTextRow", "Masters": "FOWGMasterRow", "Effects": "FOWGEffectRow", "AnimalTraits": "FOWGAnimalTraitRow"}
 # Tabelle, Feld -> Zieltabelle
 REFERENCES = [("Items", "Biomes", "Biomes"), ("Items", "Group", "Items"), ("Items", "Ammo", "Items"), ("Items", "Skill", "Skills"), ("Biomes", "Rock", "Items"), ("Animals", "Biomes", "Biomes"), ("Animals", "Products", "Items"),
               ("Animals", "Renewables", "Items"), ("Animals", "YoungProducts", "Items"), ("Epochs", "StarterItems", "Items"), ("Epochs", "StartBiome", "Biomes"),
@@ -145,6 +145,12 @@ errors += [f"Quests/{row['Name']}: Entdeckung {row['Target']} kennt der Server n
 errors += [f"Quests/{row['Name']}: Titel ohne Text" for row in tables["Quests"] if bool(row["Title"]) != bool(row["Text"])]
 effects = set(re.findall(r'(?:GiveEffect\([^;]*?|HasEffect\([^;]*?)TEXT\("(\w+)"\)', "".join(path.read_text("utf-8") for path in (ROOT / "Source/OpenWorldGame/Private").glob("OWGGameMode*.cpp"))))
 errors += [f"Effects: {name} fehlt, der Code braucht es" for name in effects - {row["Name"] for row in tables["Effects"]}]
+
+for kind in {row["Kind"] for row in tables["AnimalTraits"]}:
+    total = sum(row["Chance"] for row in tables["AnimalTraits"] if row["Kind"] == kind)
+    errors += [f"AnimalTraits: {kind} ergibt zusammen {total} Prozent"] if total > 100 else []
+errors += [f"AnimalTraits/{row['Name']}: Faktoren muessen ueber 0 liegen" for row in tables["AnimalTraits"] if min(row[f] for f in ("Health", "Damage", "Speed", "Size", "Width", "Loot", "Taming", "Brightness")) <= 0]
+errors += [f"AnimalTraits: {name} fehlt, der Code braucht es" for name in {"Old", "Scarred"} - {row["Name"] for row in tables["AnimalTraits"]}]
 
 water = next(row["Biomes"] for row in tables["ResourceNodes"] if row["DropItem"] == "FreshWater")
 errors += [f"Epochs/{row['Name']}: im Startbiom {row['StartBiome']} gibt es kein Suesswasser"

@@ -330,16 +330,16 @@ void AOWGGameMode::TickLivestock()
 			continue;
 		}
 		int32 Herd = 0;
-		bool bMate = false;
+		const AOWGAnimal* Father = nullptr;
 		for (const AOWGAnimal* Other : Tamed)
 		{
 			if (Other->GetType() == Mother->GetType() && FVector::Dist(Other->GetActorLocation(), Mother->GetActorLocation()) < MateRange)
 			{
 				++Herd;
-				bMate |= Other != Mother && !Other->IsYoung() && Other->FedUntil >= Now;
+				Father = Other != Mother && !Other->IsYoung() && Other->FedUntil >= Now ? Other : Father;
 			}
 		}
-		if (!bMate || Herd >= MaxHerd)
+		if (!Father || Herd >= MaxHerd)
 		{
 			continue;
 		}
@@ -348,11 +348,56 @@ void AOWGGameMode::TickLivestock()
 		Young.BornAt = Now;
 		Young.ProductReadyAt = 0;
 		Young.bFollowing = false;
+		Young.Traits = InheritTraits(*Mother->GetRow(), *Mother, *Father);
 		Young.Location = Mother->GetActorLocation() + FVector(120.0, 0.0, 0.0);
 		SpawnTamedAnimal(Young);
 		Database.SaveAnimal(Young);
 		NotifyParty(GetPartyOf(Mother->OwnerCharacter), FString::Printf(TEXT("Nachwuchs im Stall: %s"), *Mother->GetRow()->DisplayName), /*bRemember*/ true);
 	}
+}
+
+FOWGAnimalTraits AOWGGameMode::RollTraits(const FOWGAnimalRow& Row, float Boost) const
+{
+	FOWGAnimalTraits Traits;
+	Traits.Shade = uint8(FMath::RandRange(0, 255));
+	if (Row.bHuman || Row.Category == EOWGAnimalCategory::Boss)
+	{
+		Traits.Shade = 128;
+		return Traits;
+	}
+	float Dice[] = { FMath::FRand() * 100.f, FMath::FRand() * 100.f, FMath::FRand() * 100.f, FMath::FRand() * 100.f };
+	FName* const Slots[] = { &Traits.Rank, &Traits.Build, &Traits.Coat, &Traits.Mark };
+	UOWGDataSubsystem::Get().AnimalTraits->ForeachRow<FOWGAnimalTraitRow>(TEXT("RollTraits"), [&](const FName& Id, const FOWGAnimalTraitRow& Trait)
+	{
+		const int32 Kind = int32(Trait.Kind);
+		if (Trait.Kind == EOWGTraitKind::Age || Row.Size < Trait.MinSize || !Slots[Kind]->IsNone())
+		{
+			return;
+		}
+		Dice[Kind] -= Trait.Chance * (Trait.Kind == EOWGTraitKind::Rank && Trait.Health > 1.f ? Boost : 1.f);
+		if (Dice[Kind] < 0.f)
+		{
+			*Slots[Kind] = Id;
+		}
+	});
+	return Traits;
+}
+
+FOWGAnimalTraits AOWGGameMode::InheritTraits(const FOWGAnimalRow& Row, const AOWGAnimal& Mother, const AOWGAnimal& Father) const
+{
+	const bool bStrongLine = Mother.GetFactors().Health > 1.f || Father.GetFactors().Health > 1.f;
+	FOWGAnimalTraits Traits = RollTraits(Row, bStrongLine ? OWGSettings::Get(TEXT("BreedBoost")) : 1.f);
+	Traits.Mark = FName(); // Narben vererben sich nicht.
+	const float Surprise = OWGSettings::Get(TEXT("BreedSurprise"));
+	if (!Roll(Surprise))
+	{
+		Traits.Build = (FMath::RandBool() ? Mother : Father).GetTraits().Build;
+	}
+	if (!Roll(Surprise))
+	{
+		Traits.Coat = (FMath::RandBool() ? Mother : Father).GetTraits().Coat;
+	}
+	return Traits;
 }
 
 bool AOWGGameMode::GnawAt(AOWGBuilding* Storage, FOWGBuildingRecord& Record)

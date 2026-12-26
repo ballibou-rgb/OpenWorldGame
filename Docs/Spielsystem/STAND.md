@@ -45,6 +45,21 @@ Vorgabe des Nutzers vom 26.12.: `1-rohstoffe-raenge-berufe.md`, `2-werkzeuge-hit
 | **22 Gegenstände ohne Zweck** | alle haben Rezepte oder Regeln |
 | **Modelle** | Tiere, Meister, Zurückgelassene, 51 Pflanzen, Steine und der Karren haben Bildvorlagen und eine Kette bis ins Spiel. Ohne Modell bleiben die alten Platzhalter |
 
+## Vielfalt der Tiere (Wunsch des Nutzers)
+Jedes Tier würfelt beim Entstehen eigene Eigenschaften, Werte und Häufigkeit in `Content/OWG/Data/AnimalTraits.json`. Zahme behalten sie, auch über Neustarts.
+
+| Art | Was es gibt |
+|---|---|
+| **Rang** | Schwächling, gewöhnlich, kräftig, Veteran, **Alphatier** (doppeltes Leben, 60 % mehr Schaden, größer, mehr Beute und Erfahrung, ruft das Rudel von doppelt so weit, stirbt es, fliehen alle) |
+| **Körperbau** | mager, wohlgenährt, flink, träge, muskulös |
+| **Fell** | zwei weitere Fassungen je Art mit eigener Augenfarbe, dazu selten Schwärzling und Albino |
+| **Narben und Gebrechen** | vernarbt, einäugig, lahmt, verwachsen. Zahme Tiere, die fast sterben, können eine Narbe behalten |
+| **Alter** | Jungtier, erwachsen, alt. Alte sind etwas schwächer, sterben aber nicht am Alter |
+
+Körperbau und Fell vererben sich, starke Eltern haben öfter starken Nachwuchs. Reitpferd und Ochse: Tempo und Tragkraft hängen von den Werten ab.
+Eigene Modelle hat eine Auswahl von 46 Arten (Bereich `Variety` in `prompts.json`), sonst färbt und streckt das Spiel das gewöhnliche Modell. Mensch und Ur-Bestien sind ausgenommen.
+Augenfarben gibt es nur in den gemalten Fassungen, einzeln umfärben geht nicht.
+
 ## Anders als im Feinschliff
 | Im Dokument | Umgesetzt | Grund |
 |---|---|---|

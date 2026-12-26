@@ -5,6 +5,7 @@
 | Hunger, Durst, Tempo, Wetter, Feuer, Kampf, Zähmen, Graben, Ackerbau, alle Zeiten auf einmal | `Content/OWG/Data/Settings.json` | beide neu bauen* |
 | Haltbarkeit, Nährwert, Wachstumszeit, Schaden, Rüstung je Gegenstand | `Content/OWG/Data/Items.json` | beide neu bauen* |
 | Tiere: Leben, Größe, Beute, Wiederkehr, Heranwachsen, Anzahl | `Content/OWG/Data/Animals.json` | beide neu bauen* |
+| Tiere: Rang, Körperbau, Fell, Narben, Häufigkeit und Werte | `Content/OWG/Data/AnimalTraits.json` | beide neu bauen* |
 | Bäume, Felsen, Pflanzen: Nachwachsen, Ertrag, Dichte, Aussehen | `Content/OWG/Data/ResourceNodes.json` | beide neu bauen* |
 | Fertigkeiten: Lerntempo und Wirkung | `Content/OWG/Data/Skills.json` | beide neu bauen* |
 | Rezepte | `Content/OWG/Data/Recipes.json` | beide neu bauen* |

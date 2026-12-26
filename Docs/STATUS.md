@@ -16,7 +16,7 @@ Weltkugel als Karte.
 Echte Bäume, Felsen, Büsche und Gras (`Tools/models/LIESMICH.md`), hier gezeichnet und angesehen, in Unreal noch nie importiert.
 Fototexturen auf allen Bauteilen (`Surface`, Material `M_Wall`), Symbole und 3D-Modelle aus ComfyUI (`COMFYUI.md`), eigene Texturen statt Fotos.
 **Spielsystem des Nutzers** (Härte, Werkzeug, Hitze, 12 Berufe, Erfahrung, 111 Tiere, Alchemie), Spielstand Version 15: `Spielsystem/STAND.md`.
-**Geschichte des Nutzers** (`Geschichte/`) und Feinschliff: 12 Meister, Zurückgelassene, Inschriften, 65 Aufgaben, 20 Zustände, Zucht, Ratten, Schlösser, neue Ära, Spielstand Version 16.
+**Geschichte des Nutzers** (`Geschichte/`) und Feinschliff: 12 Meister, Zurückgelassene, Inschriften, 65 Aufgaben, 20 Zustände, Zucht, Ratten, Schlösser, neue Ära, eigene Eigenschaften je Tier, Spielstand Version 17.
 Was genau und was fehlt: `Spielsystem/STAND.md`. Eigene Modelle für Tiere, Menschen und Pflanzen: Kette fertig, noch kein Modell in Unreal gesehen.
 **Anleitung für alle Rechner: `AKTUALISIEREN.md`.**
 Landschaft mit Bergen und Wasser (`OWGLand`, geprüft mit `Tools/landtest/run.py`), Größe nach Spielerzahl, Spielstand Version 14.

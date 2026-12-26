@@ -41,7 +41,7 @@ public:
 
 	// --- Reiten und Boote, nur Server
 	/** Aendert Aussehen und Tempo. MountId ist eine ID aus Animals oder Buildables, None = zu Fuss. */
-	void SetMount(FName MountId);
+	void SetMount(FName MountId, const FOWGAnimalTraits& Traits = FOWGAnimalTraits(), bool bOld = false);
 	void SetMoveSpeed(float Speed);
 	TOptional<FOWGTamedAnimalRecord> RiddenAnimal;
 	TOptional<FOWGBuildingRecord> SailedBoat;
@@ -172,6 +172,12 @@ private:
 	void OnRep_Appearance();
 	UFUNCTION()
 	void OnRep_MoveSpeed();
+	UPROPERTY(ReplicatedUsing = OnRep_Appearance)
+	FOWGAnimalTraits MountTraits;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Appearance)
+	bool bMountOld = false;
+
 	/** Fackel und Laterne in der Hand */
 	void UpdateHandLight();
 
